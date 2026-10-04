@@ -12,12 +12,15 @@ Read `README.md` for the user view and `docs/checks.md` for every rule.
 
 - `src/fetch.ts`: fetch wrapper (status 0 = no answer) and manual redirect
   chains. `src/html.ts`: regex HTML reading, `parsePage`, `normPhone`.
-  `src/robots.ts`: robots.txt groups and per-crawler verdicts.
+  `src/robots.ts`: REP groups, per-crawler summaries, and per-URL verdicts.
   `src/sitemap.ts`: sitemaps and indexes. `src/checks.ts`: pure rules, data
   in, issues out. `src/score.ts`: the explainable score. `src/audit.ts`:
   `runAudit`, the only orchestrator. `src/report/`: text and Markdown.
-  `src/cli.ts`: argument parsing and exit codes. `src/index.ts`: public API.
-- `tests/`: vitest, against an in-memory fake site (`tests/helpers.ts`).
+  `src/compare.ts`: baseline validation and conservative audit comparisons.
+  `src/report/html.ts`: self-contained browser report with escaped content.
+  `src/cli.ts`: argument parsing, baseline/regression gates, and exit codes. `src/index.ts`: public API.
+- `tests/`: vitest, against an in-memory fake site (`tests/helpers.ts`), plus CLI integration
+  tests using a temporary loopback-only HTTP server.
 - `action.yml`: composite GitHub Action that runs the published package.
 
 ## Commands
@@ -39,6 +42,13 @@ tool working as designed, never "site down".
 - Checks stay pure functions; network only in `fetch.ts` and `audit.ts`.
 - "Not measured" is never "missing": unreadable robots.txt is `unknown`, a
   home with no answer throws `UnreachableError` (exit 2).
+- Search crawlers, training crawlers, and user-triggered fetchers are separate.
+  User-fetch restrictions are informational. Never equate crawl blocks with a
+  guarantee that a URL cannot appear in search.
+- Comparisons must distinguish a confirmed fix from an unmeasured page or rule.
+  Preserve stable ids and support older JSON baselines without coverage fields.
+- HTML reports are offline artifacts: escape all site-supplied content and use
+  no external runtime assets.
 - Every rule has a stable id, a row in `docs/checks.md` and a test.
 - Never use client sites or client data in tests, fixtures, docs or the
   README: invent `example.com` sites.

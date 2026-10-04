@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Self-contained HTML reports with severity/category filters, search, readable
+  page evidence, and explicit coverage limits. Reports work offline.
+- `--baseline` JSON audit comparisons in text, Markdown, JSON, and HTML.
+- `--fail-on-new` CI gate for new or severity-escalated findings; missing
+  measurements and smaller samples are not reported as confirmed fixes.
+- Per-URL search crawler rules, canonical target status/redirect/noindex checks,
+  and informational noindex findings outside the sitemap.
+- Public `formatHtml`, `compareAudits`, `readBaseline`, and `evaluateRobots` APIs.
+
+### Fixed
+
+- Robots wildcard/end-anchor matching, repeated matching groups, Allow precedence,
+  and encoded paths. Failed robots responses leave rules unknown.
+- User-triggered fetch restrictions are informational, not search penalties.
+- Internal links are explored even when a sitemap exists; actual sitemap
+  membership is used for noindex conflicts.
+- Crawler summaries no longer count partial restrictions as fully allowed.
+
 ## [0.1.0]
 
 ### Added

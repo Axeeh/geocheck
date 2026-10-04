@@ -32,7 +32,7 @@ export interface Hop {
   error?: string;
 }
 
-export type BotKind = "search" | "training";
+export type BotKind = "search" | "training" | "user";
 export type BotStatus = "allowed" | "partial" | "blocked" | "unknown";
 
 export interface BotVerdict {
@@ -85,7 +85,15 @@ export interface PageData {
 
 export type PageResult =
   | { ok: false; url: string; status: number; error?: string }
-  | ({ ok: true; url: string; status: number; finalUrl: string; ms: number; kb: number; xRobots: string | null } & PageData);
+  | ({ ok: true; url: string; status: number; finalUrl: string; ms: number; kb: number; xRobots: string | null; inSitemap?: boolean } & PageData);
+
+export interface CanonicalTarget {
+  url: string;
+  status: number;
+  finalUrl: string;
+  noindex: boolean;
+  error?: string;
+}
 
 export interface PageSpeed {
   performance?: number;
@@ -111,6 +119,9 @@ export interface SiteData {
   llmsTxt: { status: number; present: boolean };
   sitemap: { read: Hop[]; count: number; crawled: boolean };
   sitemapStatus: { url: string; status: number; location: string | null }[];
+  /** Audit sampling limits, not proof that every page on the site was discovered. */
+  coverage?: { discovered: number; audited: number; truncated: boolean; sitemapChecked: number; sitemapTruncated: boolean };
+  canonicalTargets?: CanonicalTarget[];
   nap: { phonesInLinks: string[]; phonesInJsonLd: string[]; emails: string[]; whatsapp: boolean };
   geo: { questionHeadings: number; answerBlocks: number; nearAnswerBlocks: number; blocksMeasured: number };
   pageSpeed?: PageSpeed;
@@ -126,6 +137,20 @@ export interface AuditResult {
   pages: PageResult[];
   issues: Issue[];
   score: ScoreCard;
+  comparison?: AuditComparison;
+}
+
+export interface AuditComparison {
+  before: { url: string; date: string };
+  after: { url: string; date: string };
+  scoreDelta: ScoreCard;
+  added: Issue[];
+  resolved: Issue[];
+  unchanged: Issue[];
+  changed: { before: Issue; after: Issue }[];
+  /** A finding absent in a smaller or failed sample is not a confirmed fix. */
+  unverified: Issue[];
+  warnings: string[];
 }
 
 export interface AuditOptions {

@@ -1,0 +1,81 @@
+import type { AuditComparison, AuditResult, Category, Issue } from "./types.js";
+import { CATEGORIES } from "./score.js";
+import { pathOf } from "./checks.js";
+
+const key = (issue: Issue) => JSON.stringify([
+  issue.id, issue.category, issue.scope, issue.where ?? "",
+  // This legacy id is shared by Googlebot and Bingbot, including in 0.1.0 JSON.
+  issue.id === "search-bot-blocked" ? issue.message.match(/^(Googlebot|Bingbot)\b/)?.[1] ?? "" : "",
+]);
+const pagePaths = (result: AuditResult) => new Set(result.pages.filter((p) => p.ok).map((p) => pathOf(p.url)));
+const sameSet = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((v) => b.has(v));
+
+/** Compare stable rule locations, keeping measurement changes out of added/resolved. */
+export function compareAudits(before: AuditResult, after: AuditResult): AuditComparison {
+  if (new URL(before.site.start).origin !== new URL(after.site.start).origin) {
+    throw new Error("Cannot compare audits of different origins.");
+  }
+  const beforePaths = pagePaths(before);
+  const afterPaths = pagePaths(after);
+  const samePages = sameSet(beforePaths, afterPaths);
+  const warnings: string[] = [];
+  const comparable = samePages && !before.site.coverage?.truncated && !after.site.coverage?.truncated &&
+    before.pages.every((p) => p.ok) && after.pages.every((p) => p.ok);
+  if (!comparable) warnings.push("Page coverage differs, is truncated, or includes failed fetches. Absence of a site-wide finding is not a confirmed fix.");
+  if (before.site.coverage?.sitemapTruncated || after.site.coverage?.sitemapTruncated) warnings.push("Sitemap status checks were limited; this comparison does not cover every sitemap URL.");
+  const observed = (i: Issue): boolean => {
+    if (i.id.includes("bot-blocked") || i.id.startsWith("robots-") || i.id.startsWith("user-fetch-restricted:")) {
+      if (after.site.bots.some((b) => b.status === "unknown")) return false;
+    }
+    if (i.id.startsWith("canonical-target-") && after.issues.some((j) => j.id === "canonical-target-unverified" && j.where === i.where)) return false;
+    if (i.id.startsWith("pagespeed-") && after.site.pageSpeed?.performance === undefined) return false;
+    if (i.id === "llms-txt-missing" && after.site.llmsTxt.status === 0) return false;
+    if (i.id.startsWith("sitemap-") && (after.site.sitemapStatus.some((s) => s.status === 0) || after.site.coverage?.sitemapTruncated || after.site.sitemap.read.some((s) => s.status === 0))) return false;
+    return i.scope === "page" ? afterPaths.has(i.where ?? "") : comparable;
+  };
+  // Several findings can share a rule and location (e.g. Googlebot and Bingbot).
+  // Match equal measurements first, then compare the remaining occurrences.
+  const remaining = [...before.issues];
+  const pending: Issue[] = [];
+  const added: Issue[] = [];
+  const unchanged: Issue[] = [];
+  const changed: AuditComparison["changed"] = [];
+  for (const i of after.issues) {
+    const index = remaining.findIndex((old) => key(old) === key(i) && old.message === i.message && old.severity === i.severity);
+    if (index < 0) pending.push(i);
+    else { remaining.splice(index, 1); unchanged.push(i); }
+  }
+  for (const i of pending) {
+    const index = remaining.findIndex((old) => key(old) === key(i));
+    if (index < 0) added.push(i);
+    else changed.push({ before: remaining.splice(index, 1)[0], after: i });
+  }
+  const disappeared = remaining;
+  return {
+    before: { url: before.site.start, date: before.site.date }, after: { url: after.site.start, date: after.site.date },
+    scoreDelta: { overall: after.score.overall - before.score.overall,
+      categories: Object.fromEntries(CATEGORIES.map((c) => [c, after.score.categories[c] - before.score.categories[c]])) as Record<Category, number> },
+    added, resolved: disappeared.filter(observed), unverified: disappeared.filter((i) => !observed(i)), unchanged, changed, warnings,
+  };
+}
+
+/** Validate JSON baselines before network work or comparison. Old 0.1.0 reports work too. */
+export function readBaseline(value: unknown): AuditResult {
+  const fail = (): never => { throw new Error("Baseline must be a geocheck JSON audit report (--format json)."); };
+  if (!value || typeof value !== "object") return fail();
+  const r = value as AuditResult;
+  if (!r.site || !r.score || !Array.isArray(r.pages) || !Array.isArray(r.issues)) return fail();
+  try { if (!/^https?:$/.test(new URL(r.site.start).protocol)) return fail(); } catch { return fail(); }
+  if (typeof r.site.date !== "string" || !r.site.sitemap || !Array.isArray(r.site.sitemap.read) || !Array.isArray(r.site.sitemapStatus) ||
+    !r.site.llmsTxt || typeof r.site.llmsTxt.status !== "number" || !Array.isArray(r.site.bots)) return fail();
+  const score = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100;
+  if (!score(r.score.overall) || !r.score.categories || !CATEGORIES.every((c) => score(r.score.categories[c]))) return fail();
+  if (!r.pages.every((p) => p && typeof p.url === "string" && typeof p.ok === "boolean" && typeof p.status === "number")) return fail();
+  if (!r.issues.every((i) => i && typeof i.id === "string" && typeof i.message === "string" &&
+    ["high", "medium", "low", "info"].includes(i.severity) && CATEGORIES.includes(i.category) &&
+    ["page", "site"].includes(i.scope) && (i.where === undefined || typeof i.where === "string"))) return fail();
+  if (!r.site.bots.every((b) => b && ["allowed", "partial", "blocked", "unknown"].includes(b.status)) ||
+    !r.site.sitemap.read.every((s) => s && typeof s.status === "number") ||
+    !r.site.sitemapStatus.every((s) => s && typeof s.status === "number")) return fail();
+  return r;
+}

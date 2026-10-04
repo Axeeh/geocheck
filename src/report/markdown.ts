@@ -2,13 +2,15 @@ import { CATEGORIES } from "../score.js";
 import { pathOf } from "../checks.js";
 import { CATEGORY_LABEL } from "./labels.js";
 import type { AuditResult } from "../types.js";
+import { formatComparison } from "./comparison.js";
 
 const cell = (s: string) => s.replace(/\|/g, "\\|");
 
-export function formatMarkdown({ site, pages, issues, score }: AuditResult): string {
+export function formatMarkdown({ site, pages, issues, score, comparison }: AuditResult): string {
   const L: string[] = [];
   L.push(`# geocheck report: ${site.start}`, "");
-  L.push(`Date: ${site.date} · pages audited: ${pages.length}${site.sitemap.crawled ? " (crawled from links, no sitemap)" : " (from the sitemap)"} · URLs in sitemap: ${site.sitemap.count}`, "");
+  L.push(`Date: ${site.date} · pages audited: ${pages.length}${site.sitemap.crawled ? " (crawled from links, no sitemap)" : " (sitemap and internal links)"} · URLs in sitemap: ${site.sitemap.count}`, "");
+  if (site.coverage?.truncated || site.coverage?.sitemapTruncated) L.push("Coverage limited by --max-pages or --max-check. This report is a sample, not the whole site.", "");
 
   L.push("## Score", "", "| Category | Score |", "|---|---|");
   for (const c of CATEGORIES) L.push(`| ${CATEGORY_LABEL[c]} | ${score.categories[c]} |`);
@@ -54,6 +56,7 @@ export function formatMarkdown({ site, pages, issues, score }: AuditResult): str
   L.push("## Issues", "");
   if (!issues.length) L.push("None measured.");
   for (const i of issues) L.push(`- **[${i.severity}]** (${i.category}) ${i.message}${i.where ? ` · _${i.where}_` : ""} \`${i.id}\``);
+  if (comparison) L.push("", formatComparison(comparison, true));
   L.push("");
   return L.join("\n");
 }

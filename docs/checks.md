@@ -15,13 +15,17 @@ contained work, **low** is hygiene, **info** is context with no score cost.
 | `http-not-https` | high | site | `http://` never reaches `https://`: browsers warn, engines may index the insecure copy. |
 | `redirect-chain` | low | site | More than two hops from `http://`. Each hop costs time and crawl budget. |
 | `duplicate-host` | medium | site | `www` and the apex both answer 200 without redirecting: two copies of the same site compete. Skipped on localhost. |
-| `robots-missing` | medium | site | No robots.txt. Not fatal, but it is where the sitemap and crawler rules are declared. Not reported when the file could not be fetched at all. |
+| `robots-missing` | medium | site | No robots.txt. Not fatal, but it is where the sitemap and crawler rules are declared. Only reported for 404/410 (or an HTML fallback). Unreadable responses are separate. |
+| `robots-unavailable` | medium / info | site | Rules could not be read: server errors, rate limits, and other unavailable responses are medium; no network response is info. Bot verdicts remain unknown. |
+| `page-bot-blocked:<bot>` | high | page | A specific audited URL is disallowed for a search crawler, including wildcard rules and Allow exceptions. Whole-site blocks are reported once instead. |
+| `user-fetch-restricted:<bot>` | info | site | User-triggered fetcher is disallowed. Kept separate from search eligibility, with no score cost. |
 | `robots-no-sitemap` | low | site | robots.txt has no `Sitemap:` line. |
-| `search-bot-blocked` | high | site | Googlebot or Bingbot is blocked from the whole site. |
+| `search-bot-blocked` | high | site | Googlebot or Bingbot is blocked from crawling the whole site. URLs may still be indexed without their content. |
 | `sitemap-missing` | medium | site | No readable sitemap at the robots.txt location or the usual paths. |
 | `sitemap-foreign-urls` | high | site | Sitemap URLs on another host or protocol, usually a leftover from a migration. |
 | `sitemap-url-redirect` | medium | site | Sitemap URLs that redirect. List the final URL. |
 | `sitemap-url-error` | high | site | Sitemap URLs that answer 4xx/5xx or nothing. |
+| `page-noindex` | info | page | An audited page outside the sitemap has noindex or none, via meta or X-Robots-Tag. Verify the exclusion is intentional. |
 | `noindex-in-sitemap` | high | page | The page asks not to be indexed but the sitemap asks for it. |
 
 ## On-page
@@ -36,7 +40,11 @@ contained work, **low** is hygiene, **info** is context with no score cost.
 | `description-duplicate` | medium | site | The same description on several pages. |
 | `canonical-missing` | medium | page | No canonical link. |
 | `canonical-foreign` | high | page | Canonical points to another origin: the page asks to be ignored in favour of another site. |
-| `canonical-invalid` | high | page | Canonical is not a valid URL. |
+| `canonical-target-error` | high | page | Same-origin canonical target was fetched and did not answer 200. |
+| `canonical-target-noindex` | high | page | A canonical pointing to another same-origin URL selects a target with noindex, via meta or X-Robots-Tag. An intentionally excluded page with its own self canonical is not flagged. |
+| `canonical-target-redirect` | medium | page | Same-origin canonical target redirects: use its final URL. |
+| `canonical-target-unverified` | info | page | Canonical target could not be fetched. This is not proof the target is broken. |
+| `canonical-invalid` | high | page | Canonical is not a valid HTTP(S) URL. |
 | `viewport-missing` | high | page | No meta viewport. Check the layout on a phone before calling it broken. |
 | `lang-missing` | low | page | No `lang` on `<html>`. |
 | `og-image-missing` / `og-image-relative` | low | page | Shared links get no preview, or a broken one. |
@@ -52,7 +60,7 @@ contained work, **low** is hygiene, **info** is context with no score cost.
 
 | Id | Severity | Scope | What and why |
 |---|---|---|---|
-| `ai-bot-blocked:<bot>` | high | site | An AI **search** crawler (OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot, Claude-User) is blocked: that engine cannot fetch the page to answer. Training crawlers are listed but never flagged. |
+| `ai-bot-blocked:<bot>` | high | site | An AI **search** crawler (OAI-SearchBot, PerplexityBot, Claude-SearchBot) is blocked: that engine cannot fetch the page to answer. Training crawlers are listed but never flagged. |
 | `js-rendered-content` | high | page | Under 60 words in the served HTML and 5+ scripts: the content is drawn by JavaScript, which AI crawlers generally do not run. |
 | `jsonld-missing-home` | medium | site | No JSON-LD on the home page: the business is not described as an entity (name, address, phone, same-as profiles). |
 | `entity-split` | medium | site | Business-type JSON-LD with different `@id`s across pages: one business looks like several. |
@@ -66,3 +74,19 @@ contained work, **low** is hygiene, **info** is context with no score cost.
 |---|---|---|---|
 | `phone-mismatch` | medium | site | The JSON-LD phone differs from the clickable ones. Use `--phone-prefix` so local and international formats compare equal. |
 | `no-click-to-call` | medium | site | No `tel:` or WhatsApp link on the audited pages. |
+
+## Interpretation and sources
+
+The audit follows internal links even with a sitemap, within `--max-pages`.
+Sitemap membership is recorded per page. Canonical targets are fetched once per
+unique same-origin HTTP(S) URL; foreign targets are flagged without fetching them.
+An audit is a sample when the page or sitemap-check limit is reached.
+
+- [Google robots.txt specification](https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec)
+- [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html)
+- [OpenAI crawler purposes](https://developers.openai.com/api/docs/bots)
+- [Anthropic crawler purposes](https://privacy.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler)
+
+Crawler access, content heuristics, and llms.txt presence do not prove citation
+by an answer engine. [Google's AI features guidance](https://developers.google.com/search/docs/appearance/ai-features)
+requires no special AI file or dedicated schema.

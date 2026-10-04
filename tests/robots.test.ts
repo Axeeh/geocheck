@@ -41,3 +41,20 @@ describe("parseRobots", () => {
     expect(parseRobots("Sitemap: https://example.com/sitemap.xml").sitemaps).toEqual(["https://example.com/sitemap.xml"]);
   });
 });
+
+describe("REP edge cases", () => {
+  it("recognizes wildcard blocks and merges repeated matching groups", () => {
+    expect(status("User-agent: *\nDisallow: /*", "Googlebot")).toBe("blocked");
+    expect(status("User-agent: *\nDisallow: /*$", "Googlebot")).toBe("blocked");
+    expect(status("User-agent: Googlebot\nDisallow: /private/\nUser-agent: Googlebot\nDisallow: /", "Googlebot")).toBe("blocked");
+    expect(status("User-agent: *\nDisallow: /\nUser-agent: Googlebot/1.2\nAllow: /", "Googlebot")).toBe("allowed");
+  });
+  it("does not terminate a user-agent group on an unsupported directive", () => {
+    expect(status("User-agent: Googlebot\nSitemap: https://example.com/sitemap.xml\nUser-agent: Bingbot\nDisallow: /", "Googlebot")).toBe("blocked");
+  });
+  it("distinguishes root-only and site-wide restrictions with exceptions", () => {
+    expect(status("User-agent: *\nDisallow: /$", "Googlebot")).toBe("partial");
+    expect(status("User-agent: *\nDisallow: /\nAllow: /public/", "Googlebot")).toBe("partial");
+    expect(status("User-agent: *\nAllow: /\nDisallow: /private/", "Googlebot")).toBe("partial");
+  });
+});

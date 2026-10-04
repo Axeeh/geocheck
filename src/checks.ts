@@ -3,9 +3,10 @@
  * measurement, not an opinion: the message says what was seen and where.
  * Rule ids are documented in docs/checks.md.
  */
-import { CLASSIC_SEARCH } from "./robots.js";
+import { CLASSIC_SEARCH, evaluateRobots } from "./robots.js";
+import type { Robots } from "./robots.js";
 import { normPhone } from "./html.js";
-import type { BotVerdict, Category, Hop, Issue, PageResult, PageSpeed, Scope, Severity, SiteData } from "./types.js";
+import type { BotVerdict, CanonicalTarget, Category, Hop, Issue, PageResult, PageSpeed, Scope, Severity, SiteData } from "./types.js";
 
 type OkPage = Extract<PageResult, { ok: true }>;
 
@@ -14,7 +15,8 @@ const issue = (id: string, severity: Severity, category: Category, scope: Scope,
 
 export const pathOf = (u: string): string => {
   try {
-    return new URL(u).pathname;
+    const url = new URL(u);
+    return url.pathname + url.search;
   } catch {
     return u;
   }
@@ -44,17 +46,45 @@ export function checkRobots(robots: SiteData["robots"], bots: BotVerdict[], orig
   const where = `${origin}/robots.txt`;
   if (robots.status === 200) {
     if (!robots.sitemaps.length) out.push(issue("robots-no-sitemap", "low", "crawl", "site", "robots.txt does not point to a sitemap (no Sitemap: line)", where));
-  } else if (robots.status !== 0) {
+  } else if (robots.status === 404 || robots.status === 410) {
     out.push(issue("robots-missing", "medium", "crawl", "site", `robots.txt not found (status ${robots.status})`, where));
+  } else {
+    out.push(issue("robots-unavailable", robots.status === 0 ? "info" : "medium", "crawl", "site", `robots.txt could not be read (status ${robots.status || "no answer"}): declared crawler rules are unknown`, where));
   }
   for (const b of bots) {
+    if (b.status === "blocked" && b.kind === "user") {
+      out.push(issue(`user-fetch-restricted:${b.name}`, "info", "ai", "site", `${b.name} is disallowed in robots.txt for user-triggered fetches; this is not a search indexing verdict`, where));
+    }
     if (b.status !== "blocked" || b.kind !== "search") continue;
     if (CLASSIC_SEARCH.has(b.name)) {
-      out.push(issue("search-bot-blocked", "high", "crawl", "site", `${b.name} is blocked in robots.txt: the site cannot appear in that search engine`, where));
+      out.push(issue("search-bot-blocked", "high", "crawl", "site", `${b.name} is blocked in robots.txt: crawling the site's content is disallowed (URLs may still be indexed)`, where));
     } else {
       out.push(issue(`ai-bot-blocked:${b.name}`, "high", "ai", "site", `${b.name} is blocked in robots.txt: the site cannot be fetched to answer questions in that engine`, where));
     }
   }
+  return out;
+}
+
+export const hasNoindex = (value: string | null): boolean => /(?:^|[\s,;:])(noindex|none)(?=$|[\s,;])/i.test(value ?? "");
+
+export function checkPageRobots(p: OkPage, robots: Robots): Issue[] {
+  return robots.bots.filter((b) => b.kind === "search" && b.status !== "blocked").flatMap((b) => {
+    const verdict = evaluateRobots(robots, b.name, p.finalUrl);
+    return verdict.allowed ? [] : [issue(`page-bot-blocked:${b.name}`, "high", CLASSIC_SEARCH.has(b.name) ? "crawl" : "ai", "page",
+      `${b.name} is disallowed for this URL by robots.txt (${verdict.rule})`, pathOf(p.url))];
+  });
+}
+
+export function checkCanonicalTarget(p: OkPage, target: CanonicalTarget): Issue[] {
+  const add = (id: string, severity: Severity, message: string) => issue(id, severity, "onpage", "page", message, pathOf(p.url));
+  const out: Issue[] = [];
+  if (target.status === 0) return [add("canonical-target-unverified", "info", `Canonical target could not be fetched: ${target.url} (${target.error ?? "no answer"})`)];
+  if (target.status !== 200) out.push(add("canonical-target-error", "high", `Canonical target answers ${target.status}: ${target.url}`));
+  const self = new URL(p.finalUrl);
+  self.hash = "";
+  // An intentionally excluded page can legitimately retain its own canonical.
+  if (target.noindex && target.url !== self.href) out.push(add("canonical-target-noindex", "high", `Canonical target asks not to be indexed: ${target.url}`));
+  if (target.url !== target.finalUrl) out.push(add("canonical-target-redirect", "medium", `Canonical target redirects to ${target.finalUrl}: use the final URL`));
   return out;
 }
 
@@ -93,8 +123,11 @@ export function checkPage(p: OkPage, { origin, isLocal, crawled }: { origin: str
   const w = pathOf(p.url);
   const add = (id: string, severity: Severity, category: Category, message: string) => out.push(issue(id, severity, category, "page", message, w));
 
-  const noindex = /noindex/i.test(p.robots || "") || /noindex/i.test(p.xRobots || "");
-  if (noindex && !crawled) add("noindex-in-sitemap", "high", "crawl", "Page is in the sitemap but has noindex");
+  const noindex = hasNoindex(p.robots) || hasNoindex(p.xRobots);
+  if (noindex) {
+    if (p.inSitemap ?? !crawled) add("noindex-in-sitemap", "high", "crawl", "Page is in the sitemap but has noindex");
+    else add("page-noindex", "info", "crawl", "Page asks not to be indexed; verify that this exclusion is intentional");
+  }
 
   if (!p.title) add("title-missing", "high", "onpage", "No <title>");
   else if (p.titleLen > 65) add("title-long", "low", "onpage", `Title is ${p.titleLen} characters (Google cuts around 60)`);
@@ -107,7 +140,8 @@ export function checkPage(p: OkPage, { origin, isLocal, crawled }: { origin: str
   else {
     try {
       const c = new URL(p.canonical, p.finalUrl);
-      if (!isLocal && c.origin !== origin) add("canonical-foreign", "high", "onpage", `Canonical points to another origin: ${c.href}`);
+      if (!/^https?:$/.test(c.protocol)) add("canonical-invalid", "high", "onpage", `Canonical must be an HTTP(S) URL: ${c.href}`);
+      else if (!isLocal && c.origin !== origin) add("canonical-foreign", "high", "onpage", `Canonical points to another origin: ${c.href}`);
     } catch {
       add("canonical-invalid", "high", "onpage", `Canonical is not a valid URL: ${p.canonical}`);
     }

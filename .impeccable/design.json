@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-04T18:02:27.382954+00:00",
+  "title": "Design System: GeoCheck HTML reports",
+  "extensions": {
+    "breakpoints": [
+      {
+        "name": "compact-report",
+        "value": "40rem"
+      }
+    ],
+    "typographyMeta": {
+      "display": {
+        "displayName": "Document heading",
+        "purpose": "Offline report title."
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Finding search",
+      "kind": "input",
+      "refersTo": "filter-field",
+      "description": "Search the visible findings by page, rule, or message.",
+      "html": "<label for=\"ds-query\">Find a page or issue</label><input class=\"ds-search\" id=\"ds-query\" type=\"search\" placeholder=\"Search findings\">",
+      "css": ".ds-search{display:block;width:100%;min-height:44px;background:var(--white);color:var(--ink);border:1px solid var(--line);border-radius:4px;font:inherit;padding:.5rem}.ds-search:focus-visible{outline:3px solid var(--accent);outline-offset:3px}"
+    }
+  ],
+  "narrative": {
+    "overview": "An offline document for reading measured findings and comparing audit runs.",
+    "keyCharacteristics": [
+      "Flat document sections",
+      "Explicit severity labels",
+      "Readable mobile evidence"
+    ],
+    "dos": [
+      "Escape untrusted site content.",
+      "Show measurement coverage."
+    ],
+    "donts": [
+      "Do not equate a technical score with actual search visibility."
+    ]
+  }
+}

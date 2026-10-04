@@ -1,6 +1,7 @@
 import { CATEGORIES } from "../score.js";
 import { CATEGORY_LABEL } from "./labels.js";
 import type { AuditResult, Severity } from "../types.js";
+import { formatComparison } from "./comparison.js";
 
 export interface TextOptions {
   color?: boolean;
@@ -20,7 +21,8 @@ export function formatText(result: AuditResult, { color = false, limit = 15 }: T
   const L: string[] = [];
   L.push(`${c("bold", "geocheck")}  ${site.start}  ${c("dim", site.date)}`);
   if (site.redirectedFrom) L.push(c("dim", `(${site.redirectedFrom} redirects here, so this is the host audited)`));
-  L.push(c("dim", `${pages.length} pages audited (${site.sitemap.crawled ? "crawled from links, no sitemap" : "from the sitemap"}), ${site.sitemap.count} URLs in sitemap`));
+  L.push(c("dim", `${pages.length} pages audited (${site.sitemap.crawled ? "crawled from links, no sitemap" : "sitemap and internal links"}), ${site.sitemap.count} URLs in sitemap`));
+  if (site.coverage?.truncated || site.coverage?.sitemapTruncated) L.push("Coverage limited by --max-pages or --max-check; this is a sample, not the whole site.");
   L.push("");
   L.push(`${c("bold", "Score")}  ${c(tone(score.overall), c("bold", `${score.overall}/100`))}`);
   for (const cat of CATEGORIES) {
@@ -33,7 +35,7 @@ export function formatText(result: AuditResult, { color = false, limit = 15 }: T
   const unknown = site.bots.some((b) => b.status === "unknown");
   L.push(unknown
     ? `Crawlers: ${c("yellow", "robots.txt could not be read, rules unknown")}`
-    : `Crawlers: ${site.bots.length - blocked.length} allowed${blocked.length ? `, ${c("red", `${blocked.length} blocked`)} (${blocked.map((b) => `${b.name}${b.kind === "training" ? " [training]" : ""}`).join(", ")})` : ""}`);
+    : `Crawlers: ${site.bots.filter((b) => b.status === "allowed").length} allowed, ${site.bots.filter((b) => b.status === "partial").length} partial${blocked.length ? `, ${c("red", `${blocked.length} blocked`)} (${blocked.map((b) => `${b.name} [${b.kind}]`).join(", ")})` : ""}`);
   L.push(`AI signals: ${site.geo.questionHeadings} question headings, ${site.geo.answerBlocks} answer blocks, llms.txt ${site.llmsTxt.present ? "present" : "absent"}`);
   if (site.pageSpeed) {
     L.push(site.pageSpeed.error ? `PageSpeed: ${c("dim", site.pageSpeed.error)}` : `PageSpeed mobile: ${site.pageSpeed.performance}/100, LCP ${site.pageSpeed.lcp}`);
@@ -47,5 +49,6 @@ export function formatText(result: AuditResult, { color = false, limit = 15 }: T
     L.push(`  ${sevLabel[i.severity]} ${c("dim", i.category.padEnd(6))} ${i.message}${i.where ? c("dim", `  ${i.where}`) : ""}`);
   }
   if (issues.length > limit) L.push(c("dim", `  ... and ${issues.length - limit} more. Use --format md or --format json for the full list.`));
+  if (result.comparison) L.push("", formatComparison(result.comparison));
   return L.join("\n");
 }

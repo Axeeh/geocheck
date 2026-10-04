@@ -4,9 +4,10 @@ import { parseRobots, unknownBots } from "./robots.js";
 import { readSitemaps } from "./sitemap.js";
 import {
   checkHome, checkPage, checkPageSpeed, checkRedirects, checkRobots, checkSitemap, checkSiteWide, sortIssues, summarize,
+  checkPageRobots, checkCanonicalTarget, hasNoindex,
 } from "./checks.js";
 import { computeScore } from "./score.js";
-import type { AuditOptions, AuditResult, Issue, PageResult, PageSpeed, SiteData } from "./types.js";
+import type { AuditOptions, AuditResult, CanonicalTarget, FetchResult, Issue, PageResult, PageSpeed, SiteData } from "./types.js";
 
 export const DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; geocheck; +https://github.com/Axeeh/geocheck)";
 
@@ -69,8 +70,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const robotsParsed = parseRobots(robotsReadable ? robotsRes.body : "");
   const robots: SiteData["robots"] = { status: robotsReadable ? 200 : robotsRes.status === 200 ? 404 : robotsRes.status, sitemaps: robotsParsed.sitemaps };
   if (robotsReadable) robots.raw = robotsRes.body.slice(0, 3000);
-  if (robotsRes.status === 0) robots.note = `robots.txt not read (${robotsRes.error}): crawler rules are unknown, not absent`;
-  const bots = robotsRes.status === 0 ? unknownBots() : robotsParsed.bots;
+  const robotsAbsent = robots.status === 404 || robots.status === 410;
+  const robotsUnknown = !robotsReadable && !robotsAbsent;
+  if (robotsUnknown) robots.note = `robots.txt not read (${robotsRes.error ?? robotsRes.status}): crawler rules are unknown, not absent`;
+  const bots = robotsUnknown ? unknownBots() : robotsParsed.bots;
   issues.push(...checkRobots(robots, bots, origin));
 
   // llms.txt
@@ -103,7 +106,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   }
   issues.push(...checkSitemap({ count: sm.urls.length, candidates, urls: sm.urls }, sitemapStatus, { origin, isLocal }));
 
-  // Pages: same-origin sitemap URLs, otherwise crawl from the home page links.
+  // Seed from the sitemap and also follow internal links, within the page limit.
   let pageUrls = isLocal ? smUrls : smUrls.filter((u) => {
     try {
       return new URL(u).origin === origin;
@@ -115,8 +118,11 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   pageUrls = [start.href, ...pageUrls.filter((u) => pageKey(u) !== pageKey(start.href))];
 
   const pages: PageResult[] = [];
+  const fetched = new Map<string, FetchResult>();
+  const sitemapKeys = new Set(smUrls.map(pageKey));
   const seen = new Set<string>();
   const queue = [...pageUrls];
+  const discovered = new Set(queue.map(pageKey));
   while (queue.length && pages.length < maxPages) {
     const u = queue.shift()!;
     const key = pageKey(u);
@@ -124,6 +130,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     seen.add(key);
     progress(`page ${pages.length + 1}: ${u}`);
     const r = u === start.href ? home : await http.get(u);
+    fetched.set(u, r);
+    fetched.set(r.url, r);
     // A URL that redirects to a page already audited (a sitemap URL that moved) is not a new page.
     const finalKey = pageKey(r.url);
     if (finalKey !== key) {
@@ -141,12 +149,36 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     }
     const p = parsePage(r.url, r.body, { origin, phonePrefix: options.phonePrefix });
     const url = u === start.href ? u : r.url;
-    pages.push({ ok: true, url, finalUrl: r.url, status: r.status, ms: r.ms, kb: Math.round(r.body.length / 1024), xRobots: r.headers?.get("x-robots-tag") ?? null, ...p });
-    if (crawled) for (const l of p.internal) if (!seen.has(pageKey(l))) queue.push(l);
+    pages.push({ ok: true, url, finalUrl: r.url, status: r.status, ms: r.ms, kb: Math.round(r.body.length / 1024), xRobots: r.headers?.get("x-robots-tag") ?? null,
+      inSitemap: sitemapKeys.has(key) || sitemapKeys.has(finalKey), ...p });
+    for (const l of p.internal) {
+      const linkKey = pageKey(l);
+      if (!discovered.has(linkKey)) { discovered.add(linkKey); queue.push(l); }
+    }
   }
 
   const ok = pages.filter((p): p is Extract<PageResult, { ok: true }> => p.ok);
-  for (const p of ok) issues.push(...checkPage(p, { origin, isLocal, crawled }));
+  const canonicalTargets = new Map<string, CanonicalTarget>();
+  for (const p of ok) {
+    issues.push(...checkPage(p, { origin, isLocal, crawled }));
+    if (robotsReadable) issues.push(...checkPageRobots(p, robotsParsed));
+    if (!p.canonical) continue;
+    let targetUrl: URL;
+    try { targetUrl = new URL(p.canonical, p.finalUrl); } catch { continue; }
+    // Only fetch same-origin HTTP(S) targets. Foreign canonicals are already flagged.
+    if (!/^https?:$/.test(targetUrl.protocol) || targetUrl.origin !== origin) continue;
+    targetUrl.hash = "";
+    const url = targetUrl.href;
+    if (!canonicalTargets.has(url)) {
+      progress(`canonical target: ${url}`);
+      const r = fetched.get(url) ?? await http.get(url);
+      const data = /html/i.test(r.headers?.get("content-type") ?? "text/html") ? parsePage(r.url, r.body, { origin }) : null;
+      canonicalTargets.set(url, { url, status: r.status, finalUrl: r.url,
+        noindex: hasNoindex(data?.robots ?? null) || hasNoindex(r.headers?.get("x-robots-tag") ?? null),
+        ...(r.error ? { error: r.error } : {}) });
+    }
+    issues.push(...checkCanonicalTarget(p, canonicalTargets.get(url)!));
+  }
   const { nap, geo } = summarize(ok, options.phonePrefix);
   issues.push(...checkSiteWide(ok, { nap, geo, llmsTxt }, origin));
 
@@ -172,6 +204,9 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     llmsTxt,
     sitemap: { read: sm.read, count: sm.urls.length, crawled },
     sitemapStatus,
+    coverage: { discovered: discovered.size, audited: pages.length,
+      truncated: queue.some((u) => !seen.has(pageKey(u))), sitemapChecked: sitemapStatus.length, sitemapTruncated: smUrls.length > maxCheck },
+    canonicalTargets: [...canonicalTargets.values()],
     nap,
     geo,
     ...(pageSpeed ? { pageSpeed } : {}),
