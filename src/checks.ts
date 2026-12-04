@@ -5,7 +5,7 @@
  */
 import { CLASSIC_SEARCH, evaluateRobots } from "./robots.js";
 import type { Robots } from "./robots.js";
-import { normPhone } from "./html.js";
+import { blocksSnippets, normPhone } from "./html.js";
 import type { BotVerdict, CanonicalTarget, Category, Hop, Issue, PageResult, PageSpeed, Scope, Severity, SiteData } from "./types.js";
 
 type OkPage = Extract<PageResult, { ok: true }>;
@@ -55,6 +55,9 @@ export function checkRobots(robots: SiteData["robots"], bots: BotVerdict[], orig
     if (b.status === "blocked" && b.kind === "user") {
       out.push(issue(`user-fetch-restricted:${b.name}`, "info", "ai", "site", `${b.name} is disallowed in robots.txt for user-triggered fetches; this is not a search indexing verdict`, where));
     }
+    if (b.status === "blocked" && b.kind === "training") {
+      out.push(issue(`ai-training-blocked:${b.name}`, "info", "ai", "site", `${b.name} is disallowed in robots.txt for AI training`, where));
+    }
     if (b.status !== "blocked" || b.kind !== "search") continue;
     if (CLASSIC_SEARCH.has(b.name)) {
       out.push(issue("search-bot-blocked", "high", "crawl", "site", `${b.name} is blocked in robots.txt: crawling the site's content is disallowed (URLs may still be indexed)`, where));
@@ -89,12 +92,14 @@ export function checkCanonicalTarget(p: OkPage, target: CanonicalTarget): Issue[
 }
 
 export function checkSitemap(
-  sitemap: { count: number; candidates: string[]; urls: string[] },
+  sitemap: { count: number; candidates: string[]; urls: string[]; read?: Hop[] },
   status: SiteData["sitemapStatus"],
   { origin, isLocal }: { origin: string; isLocal: boolean },
 ): Issue[] {
   const out: Issue[] = [];
-  if (!sitemap.count) out.push(issue("sitemap-missing", "medium", "crawl", "site", "No readable sitemap", sitemap.candidates.join(", ")));
+  if (!sitemap.count && !sitemapReadUnavailable(sitemap.read ?? [])) {
+    out.push(issue("sitemap-missing", "medium", "crawl", "site", "No readable sitemap", sitemap.candidates.join(", ")));
+  }
   const foreign = sitemap.urls.filter((u) => {
     try {
       return new URL(u).origin !== origin;
@@ -117,6 +122,9 @@ export function checkSitemap(
   }
   return out;
 }
+
+export const sitemapReadUnavailable = (read: Hop[]): boolean =>
+  read.some(({ status }) => status === 0 || status === 401 || status === 403 || status === 429 || status >= 500);
 
 export function checkPage(p: OkPage, { origin, isLocal, crawled }: { origin: string; isLocal: boolean; crawled: boolean }): Issue[] {
   const out: Issue[] = [];
@@ -153,6 +161,7 @@ export function checkPage(p: OkPage, { origin, isLocal, crawled }: { origin: str
   else if (!/^https?:\/\//.test(p.og.image)) add("og-image-relative", "low", "onpage", `og:image is a relative URL: ${p.og.image}`);
   if (p.h1.length === 0) add("h1-missing", "medium", "onpage", "No H1");
   else if (p.h1.length > 1) add("h1-multiple", "low", "onpage", `${p.h1.length} H1 headings`);
+  if (p.contentSignals?.headingSkip) add("heading-skip", "low", "onpage", `Heading levels skip from ${p.contentSignals.headingSkip}`);
   if (p.imgNoAlt.length) add("img-alt-missing", "medium", "onpage", `${p.imgNoAlt.length}/${p.imgCount} images have no alt attribute`);
 
   if (p.words < 60 && p.scripts >= 5) {
@@ -162,10 +171,28 @@ export function checkPage(p: OkPage, { origin, isLocal, crawled }: { origin: str
   }
   for (const j of p.jsonld) if (j.error) add("jsonld-invalid", "high", "onpage", `Broken JSON-LD: ${j.error}`);
   if (p.kb > 500) add("html-heavy", "low", "onpage", `Heavy HTML: ${p.kb} KB`);
+  const signals = p.contentSignals;
+  if (signals?.snippetRestricted || blocksSnippets(p.robots) || blocksSnippets(p.xRobots, true)) {
+    add("nosnippet", "medium", "ai", "A robots directive prevents Google from showing a text preview");
+  } else if (signals && p.words > 0 && signals.noSnippetWords >= 0.5 * p.words) {
+    add("nosnippet", "medium", "ai", `data-nosnippet covers ${signals.noSnippetWords} of ${p.words} content words`);
+  }
+  if (signals?.article && !signals.attributed) add("no-author", "low", "ai", "No byline or author metadata detected on this article-like page");
+  if (signals?.invalidCitationLinks) {
+    add("citation-url-invalid", "info", "ai", `${signals.invalidCitationLinks}/${signals.citationLinks} quotation source URLs are empty or invalid`);
+  }
+  if (signals && isContentPage(p) && !signals.hasListOrTable) {
+    add("no-structured-content", "info", "ai", "No lists or tables detected in the page content");
+  }
   return out;
 }
 
-const BUSINESS = /LocalBusiness|Organization|Store|Restaurant|Physician|MedicalBusiness|ProfessionalService|HomeAndConstructionBusiness|Dentist|Attorney|Hotel|LodgingBusiness/i;
+export const isBusinessType = (type = ""): boolean => type.split(",").some((t) =>
+  /^(?:LocalBusiness|[\w]*Organization|[\w]*Store|[\w]*Restaurant|Bakery|CafeOrCoffeeShop|FoodEstablishment|Physician|MedicalBusiness|ProfessionalService|HomeAndConstructionBusiness|Dentist|Attorney|Hotel|LodgingBusiness|Corporation)$/i.test(t.split(/[/#]/).at(-1) ?? ""));
+
+export const isContentPage = (page: OkPage): boolean => page.words >= 150 || Boolean(page.contentSignals?.article);
+
+export const llmsMeasured = ({ status, present }: SiteData["llmsTxt"]): boolean => present || [200, 404, 410].includes(status);
 
 export function summarize(pages: OkPage[], phonePrefix?: string): Pick<SiteData, "nap" | "geo"> {
   const phones = new Set(pages.flatMap((p) => p.tel));
@@ -186,7 +213,7 @@ export function summarize(pages: OkPage[], phonePrefix?: string): Pick<SiteData,
   };
 }
 
-export function checkSiteWide(pages: OkPage[], site: Pick<SiteData, "nap" | "geo" | "llmsTxt">, origin: string): Issue[] {
+export function checkSiteWide(pages: OkPage[], site: Pick<SiteData, "nap" | "geo" | "llmsTxt">, origin: string, homeUrl = pages[0]?.url): Issue[] {
   const out: Issue[] = [];
   const dup = (field: "title" | "description") => {
     const map = new Map<string, string[]>();
@@ -199,14 +226,22 @@ export function checkSiteWide(pages: OkPage[], site: Pick<SiteData, "nap" | "geo
   for (const [t, where] of dup("title")) out.push(issue("title-duplicate", "medium", "onpage", "site", `Duplicate title "${t.slice(0, 60)}"`, where.join(", ")));
   for (const [, where] of dup("description")) out.push(issue("description-duplicate", "medium", "onpage", "site", "Duplicate meta description", where.join(", ")));
 
-  const home = pages[0];
+  const home = pages.find((page) => page.url === homeUrl);
   if (home && !home.jsonld.length) {
     out.push(issue("jsonld-missing-home", "medium", "ai", "site", "No structured data (JSON-LD) on the home page: the business is not described as an entity", pathOf(home.url)));
   }
-  const ids = new Set(pages.flatMap((p) => p.jsonld.filter((j) => BUSINESS.test(j.type || "")).map((j) => j.id || "(no @id)")));
+  const business = pages.flatMap((p) => p.jsonld.filter((j) => isBusinessType(j.type)));
+  const ids = new Set(business.map((j) => j.id || "(no @id)"));
   if (ids.size > 1) out.push(issue("entity-split", "medium", "ai", "site", `The business appears as ${ids.size} different entities in JSON-LD: ${[...ids].join(" | ")}`, "JSON-LD"));
-  if (pages.some((p) => p.jsonld.some((j) => BUSINESS.test(j.type || "") && j.hasRating))) {
+  if (business.some((j) => j.hasRating)) {
     out.push(issue("self-rating", "info", "onpage", "site", "aggregateRating/review on the business itself: Google ignores self-serving star ratings", "JSON-LD"));
+  }
+  if (business.length && business.every((j) => j.sameAs === 0)) {
+    out.push(issue("same-as-missing", "low", "ai", "site", "No external profile links (sameAs) in detected business or organization JSON-LD", "JSON-LD"));
+  }
+  const content = pages.filter(isContentPage);
+  if (content.length && content.every((p) => p.contentSignals && !p.contentSignals.dated)) {
+    out.push(issue("no-dates", "low", "ai", "site", `No publication or modification dates detected across ${content.length} content pages`));
   }
 
   const { nap, geo } = site;
@@ -216,11 +251,11 @@ export function checkSiteWide(pages: OkPage[], site: Pick<SiteData, "nap" | "geo
       out.push(issue("phone-mismatch", "medium", "local", "site", `Phone in JSON-LD (${ph}) differs from the clickable ones on the site (${[...linked].join(", ")})`, "NAP"));
     }
   }
-  if (!linked.size && !nap.whatsapp) out.push(issue("no-click-to-call", "medium", "local", "site", "No clickable tel: or WhatsApp link on the audited pages", "contacts"));
+  if (pages.length && !linked.size && !nap.whatsapp) out.push(issue("no-click-to-call", "medium", "local", "site", "No clickable tel: or WhatsApp link on the audited pages", "contacts"));
 
-  if (!geo.questionHeadings) out.push(issue("no-question-headings", "info", "ai", "site", "No heading phrased as a question: nothing mirrors what people ask answer engines", "all pages"));
-  if (!geo.answerBlocks) out.push(issue("no-answer-blocks", "info", "ai", "site", "No 40-60 word answer paragraph after a heading: little that can be quoted as is", "all pages"));
-  if (!site.llmsTxt.present) {
+  if (pages.length && !geo.questionHeadings) out.push(issue("no-question-headings", "info", "ai", "site", "No heading phrased as a question", "all pages"));
+  if (pages.length && !geo.answerBlocks) out.push(issue("no-answer-blocks", "info", "ai", "site", `No 40-60 word first paragraph after an H2 or H3 (${geo.blocksMeasured} paragraphs measured)`, "all pages"));
+  if (llmsMeasured(site.llmsTxt) && !site.llmsTxt.present) {
     out.push(issue("llms-txt-missing", "low", "ai", "site", "No llms.txt (a weak signal: no major engine has confirmed using it)", `${origin}/llms.txt`));
   }
   return out;

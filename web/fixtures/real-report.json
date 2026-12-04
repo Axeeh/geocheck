@@ -1,0 +1,2390 @@
+{
+  "version": 1,
+  "id": "example-bakery",
+  "target": "https://example.com/",
+  "targetKind": "url",
+  "createdAt": "2026-12-04T10:00:00.000Z",
+  "durationMs": 312,
+  "scores": {
+    "seo": {
+      "kind": "seo",
+      "value": 81,
+      "band": "good",
+      "pillars": [
+        {
+          "id": "crawl",
+          "weight": 0.35,
+          "label": {
+            "en": "Crawl & index",
+            "it": "Scansione e indicizzazione"
+          },
+          "description": {
+            "en": "Can search engines find and read the pages you want in search?",
+            "it": "I motori di ricerca riescono a trovare e leggere le pagine che vuoi far comparire?"
+          },
+          "score": 87,
+          "findings": [
+            "sitemap-missing",
+            "robots-no-sitemap"
+          ],
+          "passed": [
+            "home-status",
+            "duplicate-host",
+            "robots-missing",
+            "robots-unavailable",
+            "search-bot-blocked",
+            "page-noindex",
+            "canonical-foreign",
+            "canonical-target-error",
+            "canonical-target-redirect",
+            "canonical-target-unverified",
+            "canonical-invalid",
+            "page-bot-blocked:Googlebot",
+            "page-bot-blocked:Bingbot"
+          ]
+        },
+        {
+          "id": "onpage",
+          "weight": 0.3,
+          "label": {
+            "en": "On-page",
+            "it": "Contenuti e struttura"
+          },
+          "description": {
+            "en": "How clearly does each page describe its topic?",
+            "it": "Quanto chiaramente ogni pagina presenta il suo argomento?"
+          },
+          "score": 65,
+          "findings": [
+            "description-duplicate",
+            "description-missing",
+            "img-alt-missing",
+            "thin-content",
+            "title-duplicate",
+            "og-image-missing"
+          ],
+          "passed": [
+            "title-missing",
+            "title-long",
+            "title-short",
+            "description-length",
+            "canonical-missing",
+            "lang-missing",
+            "og-image-relative",
+            "h1-missing",
+            "h1-multiple",
+            "heading-skip",
+            "jsonld-invalid",
+            "self-rating"
+          ]
+        },
+        {
+          "id": "technical",
+          "weight": 0.25,
+          "label": {
+            "en": "Technical",
+            "it": "Aspetti tecnici"
+          },
+          "description": {
+            "en": "Are the pages secure, lightweight and ready for phones?",
+            "it": "Le pagine sono sicure, leggere e adatte ai telefoni?"
+          },
+          "score": 93,
+          "findings": [
+            "js-rendered-content"
+          ],
+          "passed": [
+            "http-not-https",
+            "redirect-chain",
+            "viewport-missing",
+            "html-heavy"
+          ]
+        },
+        {
+          "id": "local",
+          "weight": 0.1,
+          "label": {
+            "en": "Local",
+            "it": "Ricerca locale"
+          },
+          "description": {
+            "en": "Are contact details consistent and easy to use?",
+            "it": "I recapiti sono coerenti e facili da usare?"
+          },
+          "score": 80,
+          "findings": [
+            "phone-mismatch"
+          ],
+          "passed": [
+            "no-click-to-call"
+          ]
+        }
+      ],
+      "summary": {
+        "en": "On-page accounts for the largest loss of points.",
+        "it": "La voce «Contenuti e struttura» pesa di più sul punteggio."
+      }
+    },
+    "geo": {
+      "kind": "geo",
+      "value": 64,
+      "band": "fair",
+      "pillars": [
+        {
+          "id": "access",
+          "weight": 0.35,
+          "label": {
+            "en": "Access",
+            "it": "Accesso"
+          },
+          "description": {
+            "en": "Can answer engines fetch and read the content?",
+            "it": "I motori di risposta riescono a raggiungere e leggere i contenuti?"
+          },
+          "score": 56,
+          "findings": [
+            "ai-bot-blocked:PerplexityBot",
+            "js-rendered-content"
+          ],
+          "passed": [
+            "home-status",
+            "robots-unavailable",
+            "search-bot-blocked",
+            "nosnippet",
+            "page-bot-blocked:Googlebot",
+            "page-bot-blocked:Bingbot",
+            "ai-bot-blocked:OAI-SearchBot",
+            "page-bot-blocked:OAI-SearchBot",
+            "ai-bot-blocked:Claude-SearchBot",
+            "page-bot-blocked:Claude-SearchBot",
+            "user-fetch-restricted:ChatGPT-User",
+            "user-fetch-restricted:Claude-User",
+            "ai-training-blocked:ClaudeBot",
+            "ai-training-blocked:Google-Extended",
+            "ai-training-blocked:CCBot",
+            "ai-training-blocked:Applebot-Extended"
+          ]
+        },
+        {
+          "id": "entity",
+          "weight": 0.25,
+          "label": {
+            "en": "Identity",
+            "it": "Identità"
+          },
+          "description": {
+            "en": "Does the site describe its organization and contact details consistently?",
+            "it": "Il sito descrive l'organizzazione e i suoi recapiti in modo coerente?"
+          },
+          "score": 58,
+          "findings": [
+            "jsonld-missing-home",
+            "phone-mismatch",
+            "same-as-missing"
+          ],
+          "passed": [
+            "jsonld-invalid",
+            "entity-split"
+          ]
+        },
+        {
+          "id": "content",
+          "weight": 0.25,
+          "label": {
+            "en": "Content",
+            "it": "Contenuti"
+          },
+          "description": {
+            "en": "Can readers find clear, self-contained answers?",
+            "it": "Chi legge riesce a trovare risposte chiare e comprensibili da sole?"
+          },
+          "score": 65,
+          "findings": [
+            "thin-content",
+            "no-answer-blocks",
+            "no-question-headings"
+          ],
+          "passed": [
+            "no-structured-content"
+          ]
+        },
+        {
+          "id": "trust",
+          "weight": 0.12,
+          "label": {
+            "en": "Attribution",
+            "it": "Autori, date e fonti"
+          },
+          "description": {
+            "en": "Can readers identify authors, content dates and declared sources for quotations?",
+            "it": "Chi legge può risalire agli autori, alle date e alle fonti dichiarate per le citazioni?"
+          },
+          "score": 88,
+          "findings": [
+            "no-dates"
+          ],
+          "passed": []
+        },
+        {
+          "id": "signals",
+          "weight": 0.03,
+          "label": {
+            "en": "Optional signals",
+            "it": "Segnali facoltativi"
+          },
+          "description": {
+            "en": "Does the site provide an optional llms.txt guide?",
+            "it": "Il sito mette a disposizione una guida facoltativa llms.txt?"
+          },
+          "score": 90,
+          "findings": [
+            "llms-txt-missing"
+          ],
+          "passed": []
+        }
+      ],
+      "summary": {
+        "en": "Access accounts for the largest loss of points.",
+        "it": "La voce «Accesso» pesa di più sul punteggio."
+      }
+    }
+  },
+  "findings": [
+    {
+      "key": "ai-bot-blocked:PerplexityBot",
+      "rule": "ai-bot-blocked",
+      "severity": "high",
+      "category": "ai",
+      "scope": "site",
+      "title": {
+        "en": "AI search crawler blocked site-wide (PerplexityBot)",
+        "it": "Accesso al sito bloccato per un motore di risposta (PerplexityBot)"
+      },
+      "why": {
+        "en": "This search crawler is disallowed from retrieving the site under its robots.txt group.",
+        "it": "Le regole di robots.txt impediscono a questo motore di leggere il sito."
+      },
+      "how": [
+        {
+          "en": "Allow the public pages you want available to this search crawler in robots.txt. Review training rules separately.",
+          "it": "Consenti in robots.txt l'accesso alle pagine pubbliche che vuoi rendere disponibili a questo motore. Controlla a parte le regole per l'addestramento."
+        }
+      ],
+      "effort": "quick",
+      "snippet": {
+        "language": "text",
+        "code": "User-agent: PerplexityBot\nAllow: /"
+      },
+      "messages": [
+        "PerplexityBot is blocked in robots.txt: the site cannot be fetched to answer questions in that engine"
+      ],
+      "where": [],
+      "impact": {
+        "geo": {
+          "pillar": "access",
+          "penalty": 25,
+          "gain": 8.8
+        }
+      }
+    },
+    {
+      "key": "js-rendered-content",
+      "rule": "js-rendered-content",
+      "severity": "high",
+      "category": "ai",
+      "scope": "page",
+      "title": {
+        "en": "Most content may be loaded by JavaScript",
+        "it": "Gran parte del contenuto potrebbe caricarsi con JavaScript"
+      },
+      "why": {
+        "en": "A crawler that reads the initial HTML may receive very little text.",
+        "it": "Un motore che legge il documento iniziale potrebbe ricevere pochissimo testo."
+      },
+      "how": [
+        {
+          "en": "Include important text and links in the HTML returned by the server.",
+          "it": "Includi il testo e i link importanti nell'HTML che il server invia subito."
+        }
+      ],
+      "effort": "large",
+      "messages": [
+        "Only 7 words in the served HTML and 6 scripts: the text is probably drawn by JavaScript, which AI crawlers do not run"
+      ],
+      "where": [
+        "/menu"
+      ],
+      "impact": {
+        "seo": {
+          "pillar": "technical",
+          "penalty": 7.5,
+          "gain": 1.9
+        },
+        "geo": {
+          "pillar": "access",
+          "penalty": 18.75,
+          "gain": 6.6
+        }
+      }
+    },
+    {
+      "key": "jsonld-missing-home",
+      "rule": "jsonld-missing-home",
+      "severity": "medium",
+      "category": "ai",
+      "scope": "site",
+      "title": {
+        "en": "No structured data on the home page",
+        "it": "Mancano i dati strutturati sulla home"
+      },
+      "why": {
+        "en": "Structured data can describe the organization behind the site.",
+        "it": "I dati strutturati possono descrivere l'organizzazione che gestisce il sito."
+      },
+      "how": [
+        {
+          "en": "Describe the organization or business with JSON-LD and match the information visible on the site.",
+          "it": "Descrivi l'organizzazione o l'attività con JSON-LD usando le stesse informazioni presenti sul sito."
+        }
+      ],
+      "effort": "quick",
+      "snippet": {
+        "language": "html",
+        "code": "<script type=\"application/ld+json\">\n{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://example.com/#organization\",\"name\":\"Example Bakery\",\"url\":\"https://example.com/\"}\n</script>"
+      },
+      "messages": [
+        "No structured data (JSON-LD) on the home page: the business is not described as an entity"
+      ],
+      "where": [],
+      "impact": {
+        "geo": {
+          "pillar": "entity",
+          "penalty": 22,
+          "gain": 5.5
+        }
+      }
+    },
+    {
+      "key": "no-answer-blocks",
+      "rule": "no-answer-blocks",
+      "severity": "info",
+      "category": "ai",
+      "scope": "site",
+      "title": {
+        "en": "No short standalone answers detected",
+        "it": "Nessuna risposta breve e autonoma rilevata"
+      },
+      "why": {
+        "en": "A self-contained opening paragraph can answer a question even when read in isolation.",
+        "it": "Un paragrafo iniziale autonomo può rispondere a una domanda anche se letto da solo."
+      },
+      "how": [
+        {
+          "en": "Open a relevant section with a direct answer, then give details or examples. Treat 40 to 60 words as a guide.",
+          "it": "Apri una sezione adatta con una risposta diretta, poi aggiungi dettagli o esempi. Considera le 40-60 parole come una guida."
+        }
+      ],
+      "effort": "medium",
+      "messages": [
+        "No 40-60 word first paragraph after an H2 or H3 (1 paragraphs measured)"
+      ],
+      "where": [],
+      "impact": {
+        "geo": {
+          "pillar": "content",
+          "penalty": 15,
+          "gain": 3.8
+        }
+      }
+    },
+    {
+      "key": "sitemap-missing",
+      "rule": "sitemap-missing",
+      "severity": "medium",
+      "category": "crawl",
+      "scope": "site",
+      "title": {
+        "en": "No readable sitemap",
+        "it": "Nessuna mappa del sito leggibile"
+      },
+      "why": {
+        "en": "A sitemap helps search engines discover public pages.",
+        "it": "La mappa del sito aiuta i motori di ricerca a scoprire le pagine pubbliche."
+      },
+      "how": [
+        {
+          "en": "Publish a valid XML sitemap that lists public page URLs and point to it from robots.txt.",
+          "it": "Pubblica una mappa XML con gli indirizzi delle pagine pubbliche e aggiungi il link in robots.txt."
+        }
+      ],
+      "effort": "quick",
+      "snippet": {
+        "language": "xml",
+        "code": "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>https://example.com/</loc></url>\n</urlset>"
+      },
+      "messages": [
+        "No readable sitemap"
+      ],
+      "where": [],
+      "impact": {
+        "seo": {
+          "pillar": "crawl",
+          "penalty": 10,
+          "gain": 3.5
+        }
+      }
+    },
+    {
+      "key": "phone-mismatch",
+      "rule": "phone-mismatch",
+      "severity": "medium",
+      "category": "local",
+      "scope": "site",
+      "title": {
+        "en": "Phone numbers differ between links and structured data",
+        "it": "Numeri di telefono diversi tra link e dati strutturati"
+      },
+      "why": {
+        "en": "Conflicting phone numbers can send visitors to the wrong contact.",
+        "it": "Numeri in conflitto possono portare chi visita al recapito sbagliato."
+      },
+      "how": [
+        {
+          "en": "Use the same current numbers in clickable links, visible contact details and structured data.",
+          "it": "Usa gli stessi numeri aggiornati nei link cliccabili, nei recapiti visibili e nei dati strutturati."
+        }
+      ],
+      "effort": "quick",
+      "messages": [
+        "Phone in JSON-LD (+390123456780) differs from the clickable ones on the site (+390123456789)"
+      ],
+      "where": [],
+      "impact": {
+        "seo": {
+          "pillar": "local",
+          "penalty": 20,
+          "gain": 2
+        },
+        "geo": {
+          "pillar": "entity",
+          "penalty": 12,
+          "gain": 3
+        }
+      }
+    },
+    {
+      "key": "thin-content",
+      "rule": "thin-content",
+      "severity": "medium",
+      "category": "onpage",
+      "scope": "page",
+      "title": {
+        "en": "Very little page text",
+        "it": "Poco testo nella pagina"
+      },
+      "why": {
+        "en": "Short pages may lack details visitors need or passages that answer engines can cite.",
+        "it": "Una pagina breve può lasciare fuori informazioni utili a chi legge o da citare in una risposta."
+      },
+      "how": [
+        {
+          "en": "Add details that help visitors make a decision where the page calls for them.",
+          "it": "Aggiungi dettagli che aiutino chi legge a decidere, dove servono davvero."
+        }
+      ],
+      "effort": "medium",
+      "messages": [
+        "Thin page: 99 words of content",
+        "Thin page: 94 words of content"
+      ],
+      "where": [
+        "/",
+        "/contact"
+      ],
+      "impact": {
+        "seo": {
+          "pillar": "onpage",
+          "penalty": 6,
+          "gain": 1.8
+        },
+        "geo": {
+          "pillar": "content",
+          "penalty": 12,
+          "gain": 3
+        }
+      }
+    },
+    {
+      "key": "title-duplicate",
+      "rule": "title-duplicate",
+      "severity": "medium",
+      "category": "onpage",
+      "scope": "site",
+      "title": {
+        "en": "Same title on several pages",
+        "it": "Stesso titolo su più pagine"
+      },
+      "why": {
+        "en": "Distinct titles help people recognize the right result.",
+        "it": "Titoli diversi aiutano chi cerca a riconoscere il risultato giusto."
+      },
+      "how": [
+        {
+          "en": "Give each distinct page a title that describes its own purpose.",
+          "it": "Dai a ogni pagina un titolo che spieghi cosa ci si trova."
+        }
+      ],
+      "effort": "quick",
+      "messages": [
+        "Duplicate title \"Bakery in Riverside | Example Bakery\""
+      ],
+      "where": [
+        "/",
+        "/about"
+      ],
+      "impact": {
+        "seo": {
+          "pillar": "onpage",
+          "penalty": 9,
+          "gain": 2.7
+        }
+      }
+    },
+    {
+      "key": "description-missing",
+      "rule": "description-missing",
+      "severity": "medium",
+      "category": "onpage",
+      "scope": "page",
+      "title": {
+        "en": "Page description missing",
+        "it": "Manca la descrizione della pagina"
+      },
+      "why": {
+        "en": "Search engines sometimes use the page description as the text under the result.",
+        "it": "I motori possono usare la descrizione come testo sotto il risultato."
+      },
+      "how": [
+        {
+          "en": "Write a concise, accurate meta description for the page.",
+          "it": "Scrivi una breve descrizione che riassuma davvero la pagina."
+        }
+      ],
+      "effort": "quick",
+      "snippet": {
+        "language": "html",
+        "code": "<meta name=\"description\" content=\"Fresh sourdough and pastries baked every morning at Example Bakery. Find our opening hours and bread menu.\">"
+      },
+      "messages": [
+        "No meta description",
+        "No meta description"
+      ],
+      "where": [
+        "/menu",
+        "/contact"
+      ],
+      "impact": {
+        "seo": {
+          "pillar": "onpage",
+          "penalty": 7.5,
+          "gain": 2.3
+        }
+      }
+    },
+    {
+      "key": "same-as-missing",
+      "rule": "same-as-missing",
+      "severity": "low",
+      "category": "ai",
+      "scope": "site",
+      "title": {
+        "en": "Official profiles not linked in structured data",
+        "it": "Profili ufficiali non collegati nei dati strutturati"
+      },
+      "why": {
+        "en": "Profile links can help identify the organization across sites.",
+        "it": "I link ai profili possono aiutare a riconoscere la stessa organizzazione su siti diversi."
+      },
+      "how": [
+        {
+          "en": "Add links to genuine official profiles in the sameAs field.",
+          "it": "Aggiungi nel campo sameAs i link ai tuoi profili ufficiali."
+        }
+      ],
+      "effort": "quick",
+      "messages": [
+        "No external profile links (sameAs) in detected business or organization JSON-LD"
+      ],
+      "where": [],
+      "impact": {
+        "geo": {
+          "pillar": "entity",
+          "penalty": 8,
+          "gain": 2
+        }
+      }
+    },
+    {
+      "key": "no-question-headings",
+      "rule": "no-question-headings",
+      "severity": "info",
+      "category": "ai",
+      "scope": "site",
+      "title": {
+        "en": "No headings phrased as questions",
+        "it": "Nessun titolo formulato come domanda"
+      },
+      "why": {
+        "en": "Question headings can help readers find answers to common queries.",
+        "it": "I titoli formulati come domande aiutano a trovare le risposte ai dubbi più comuni."
+      },
+      "how": [
+        {
+          "en": "Use real customer questions as section headings where the page answers them.",
+          "it": "Usa come titoli le domande che ti fanno davvero i clienti, dove la pagina risponde."
+        }
+      ],
+      "effort": "quick",
+      "messages": [
+        "No heading phrased as a question"
+      ],
+      "where": [],
+      "impact": {
+        "geo": {
+          "pillar": "content",
+          "penalty": 8,
+          "gain": 2
+        }
+      }
+    },
+    {
+      "key": "description-duplicate",
+      "rule": "description-duplicate",
+      "severity": "medium",
+      "category": "onpage",
+      "scope": "site",
+      "title": {
+        "en": "Same description on several pages",
+        "it": "Stessa descrizione su più pagine"
+      },
+      "why": {
+        "en": "Repeated descriptions give people little help choosing among pages.",
+        "it": "Descrizioni identiche aiutano poco a scegliere tra le pagine."
+      },
+      "how": [
+        {
+          "en": "Summarize what is specific to each page.",
+          "it": "Riassumi ciò che rende ogni pagina diversa dalle altre."
+        }
+      ],
+      "effort": "quick",
+      "messages": [
+        "Duplicate meta description"
+      ],
+      "where": [
+        "/",
+        "/about"
+      ],
+      "impact": {
+        "seo": {
+          "pillar": "onpage",
+          "penalty": 6,
+          "gain": 1.8
+        }
+      }
+    },
+    {
+      "key": "img-alt-missing",
+      "rule": "img-alt-missing",
+      "severity": "medium",
+      "category": "onpage",
+      "scope": "page",
+      "title": {
+        "en": "Images missing an alt attribute",
+        "it": "Immagini senza attributo alt"
+      },
+      "why": {
+        "en": "Alternative text communicates the image's purpose to screen-reader users and search engines.",
+        "it": "Il testo alternativo spiega il senso dell'immagine a chi usa un lettore di schermo e ai motori di ricerca."
+      },
+      "how": [
+        {
+          "en": "Describe meaningful images briefly and set alt=\"\" on purely decorative images.",
+          "it": "Descrivi brevemente le immagini informative e usa alt=\"\" per quelle decorative."
+        }
+      ],
+      "effort": "quick",
+      "snippet": {
+        "language": "html",
+        "code": "<img src=\"/bread.jpg\" alt=\"Sliced sourdough loaf\">"
+      },
+      "messages": [
+        "2/2 images have no alt attribute"
+      ],
+      "where": [
+        "/"
+      ],
+      "impact": {
+        "seo": {
+          "pillar": "onpage",
+          "penalty": 5,
+          "gain": 1.5
+        }
+      }
+    },
+    {
+      "key": "no-dates",
+      "rule": "no-dates",
+      "severity": "low",
+      "category": "ai",
+      "scope": "site",
+      "title": {
+        "en": "No content dates detected",
+        "it": "Nessuna data rilevata nei contenuti"
+      },
+      "why": {
+        "en": "Publication or update dates help readers judge how current an article or guide is.",
+        "it": "Le date di pubblicazione o aggiornamento aiutano a capire quanto un articolo o una guida siano attuali."
+      },
+      "how": [
+        {
+          "en": "Show an accurate date on time-sensitive content and include it in a time element or relevant structured data.",
+          "it": "Mostra una data reale sui contenuti che cambiano nel tempo e inseriscila in un elemento time o nei dati strutturati."
+        }
+      ],
+      "effort": "quick",
+      "snippet": {
+        "language": "html",
+        "code": "<time datetime=\"2026-01-15\">January 15, 2026</time>"
+      },
+      "messages": [
+        "No publication or modification dates detected across 1 content pages"
+      ],
+      "where": [],
+      "impact": {
+        "geo": {
+          "pillar": "trust",
+          "penalty": 12,
+          "gain": 1.4
+        }
+      }
+    },
+    {
+      "key": "robots-no-sitemap",
+      "rule": "robots-no-sitemap",
+      "severity": "low",
+      "category": "crawl",
+      "scope": "site",
+      "title": {
+        "en": "Robots.txt does not list a sitemap",
+        "it": "Robots.txt non indica la mappa del sito"
+      },
+      "why": {
+        "en": "The sitemap link gives crawlers a place to discover your URLs.",
+        "it": "Il link alla mappa aiuta i motori a scoprire gli indirizzi delle pagine."
+      },
+      "how": [
+        {
+          "en": "Add the full sitemap URL to robots.txt.",
+          "it": "Aggiungi a robots.txt l'indirizzo completo della mappa."
+        }
+      ],
+      "effort": "quick",
+      "snippet": {
+        "language": "text",
+        "code": "Sitemap: https://example.com/sitemap.xml"
+      },
+      "messages": [
+        "robots.txt does not point to a sitemap (no Sitemap: line)"
+      ],
+      "where": [],
+      "impact": {
+        "seo": {
+          "pillar": "crawl",
+          "penalty": 3,
+          "gain": 1.1
+        }
+      }
+    },
+    {
+      "key": "og-image-missing",
+      "rule": "og-image-missing",
+      "severity": "low",
+      "category": "onpage",
+      "scope": "page",
+      "title": {
+        "en": "Social preview image missing",
+        "it": "Manca l'immagine di anteprima per la condivisione"
+      },
+      "why": {
+        "en": "Shared links may appear without an image.",
+        "it": "I link condivisi possono apparire senza immagine."
+      },
+      "how": [
+        {
+          "en": "Add a public image URL to og:image.",
+          "it": "Aggiungi a og:image l'indirizzo pubblico di un'immagine."
+        }
+      ],
+      "effort": "quick",
+      "snippet": {
+        "language": "html",
+        "code": "<meta property=\"og:image\" content=\"https://example.com/preview.jpg\">"
+      },
+      "messages": [
+        "No og:image: shared links get no preview image"
+      ],
+      "where": [
+        "/menu"
+      ],
+      "impact": {
+        "seo": {
+          "pillar": "onpage",
+          "penalty": 1.25,
+          "gain": 0.4
+        }
+      }
+    },
+    {
+      "key": "llms-txt-missing",
+      "rule": "llms-txt-missing",
+      "severity": "low",
+      "category": "ai",
+      "scope": "site",
+      "title": {
+        "en": "Optional llms.txt guide missing",
+        "it": "Guida facoltativa llms.txt assente"
+      },
+      "why": {
+        "en": "This optional file can provide a curated list of links. Its effect on visibility is unconfirmed.",
+        "it": "Il file può raccogliere una selezione di link utili. Il suo effetto sulla visibilità resta da confermare."
+      },
+      "how": [
+        {
+          "en": "If useful, publish a short plain-text guide with links to the site's most helpful pages.",
+          "it": "Se ti serve, pubblica una breve guida di testo con i link alle pagine più utili del sito."
+        }
+      ],
+      "effort": "quick",
+      "snippet": {
+        "language": "text",
+        "code": "# Example Bakery\n\n> Bread and pastries baked daily.\n\n- [Menu](https://example.com/menu)"
+      },
+      "messages": [
+        "No llms.txt (a weak signal: no major engine has confirmed using it)"
+      ],
+      "where": [],
+      "impact": {
+        "geo": {
+          "pillar": "signals",
+          "penalty": 10,
+          "gain": 0.3
+        }
+      }
+    },
+    {
+      "key": "ai-training-blocked:GPTBot",
+      "rule": "ai-training-blocked",
+      "severity": "info",
+      "category": "ai",
+      "scope": "site",
+      "title": {
+        "en": "AI training crawler blocked (GPTBot)",
+        "it": "Accesso bloccato al sistema di addestramento AI (GPTBot)"
+      },
+      "why": {
+        "en": "This group controls training access and carries no search penalty in this audit.",
+        "it": "Questa regola riguarda l'addestramento e non incide sul punteggio."
+      },
+      "how": [
+        {
+          "en": "Keep this rule if it matches your policy for training access.",
+          "it": "Tieni questa regola se rispecchia la tua scelta sull'uso dei contenuti per l'addestramento."
+        }
+      ],
+      "effort": "quick",
+      "messages": [
+        "GPTBot is disallowed in robots.txt for AI training"
+      ],
+      "where": [],
+      "impact": {}
+    }
+  ],
+  "checks": [
+    {
+      "rule": "home-status",
+      "title": {
+        "en": "Home page returns 200",
+        "it": "La home si apre correttamente"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo",
+        "geo"
+      ],
+      "pillar": {
+        "seo": "crawl",
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "http-not-https",
+      "title": {
+        "en": "HTTP leads to HTTPS",
+        "it": "La versione HTTP porta a HTTPS"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "technical"
+      }
+    },
+    {
+      "rule": "redirect-chain",
+      "title": {
+        "en": "Short HTTP redirect chain",
+        "it": "Pochi passaggi dalla versione HTTP"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "technical"
+      }
+    },
+    {
+      "rule": "duplicate-host",
+      "title": {
+        "en": "One public site address",
+        "it": "Un solo indirizzo pubblico per il sito"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "crawl"
+      }
+    },
+    {
+      "rule": "robots-missing",
+      "title": {
+        "en": "Robots file found",
+        "it": "File robots.txt trovato"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "crawl"
+      }
+    },
+    {
+      "rule": "robots-unavailable",
+      "title": {
+        "en": "Crawler rules could be checked",
+        "it": "Regole di accesso verificabili"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo",
+        "geo"
+      ],
+      "pillar": {
+        "seo": "crawl",
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "search-bot-blocked",
+      "title": {
+        "en": "No site-wide Googlebot or Bingbot block",
+        "it": "Nessun blocco generale per Googlebot o Bingbot"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo",
+        "geo"
+      ],
+      "pillar": {
+        "seo": "crawl",
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "sitemap-foreign-urls",
+      "title": {
+        "en": "Sitemap URLs match this site",
+        "it": "Gli indirizzi nella mappa appartengono al sito"
+      },
+      "status": "not-measured",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "crawl"
+      },
+      "note": "No sitemap URLs could be read."
+    },
+    {
+      "rule": "sitemap-url-redirect",
+      "title": {
+        "en": "No redirects among tested sitemap URLs",
+        "it": "Nessun reindirizzamento negli indirizzi verificati"
+      },
+      "status": "not-measured",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "crawl"
+      },
+      "note": "No sitemap URL responses were checked."
+    },
+    {
+      "rule": "sitemap-url-error",
+      "title": {
+        "en": "Tested sitemap URLs respond successfully",
+        "it": "Gli indirizzi verificati nella mappa si aprono"
+      },
+      "status": "not-measured",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "crawl"
+      },
+      "note": "No sitemap URL responses were checked."
+    },
+    {
+      "rule": "page-noindex",
+      "title": {
+        "en": "No additional indexing exclusions detected",
+        "it": "Nessun'altra esclusione dalla ricerca rilevata"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "crawl"
+      }
+    },
+    {
+      "rule": "noindex-in-sitemap",
+      "title": {
+        "en": "Sitemap pages checked have no noindex instruction",
+        "it": "Nessuna esclusione sulle pagine verificate della mappa"
+      },
+      "status": "not-measured",
+      "kinds": [
+        "seo",
+        "geo"
+      ],
+      "pillar": {
+        "seo": "crawl",
+        "geo": "access"
+      },
+      "note": "No pages in the sitemap were read."
+    },
+    {
+      "rule": "title-missing",
+      "title": {
+        "en": "Page titles present",
+        "it": "Titoli delle pagine presenti"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "onpage"
+      }
+    },
+    {
+      "rule": "title-long",
+      "title": {
+        "en": "No unusually long titles detected",
+        "it": "Nessun titolo particolarmente lungo rilevato"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "onpage"
+      }
+    },
+    {
+      "rule": "title-short",
+      "title": {
+        "en": "No unusually short titles detected",
+        "it": "Nessun titolo particolarmente breve rilevato"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "onpage"
+      }
+    },
+    {
+      "rule": "description-length",
+      "title": {
+        "en": "No unusual description lengths detected",
+        "it": "Nessuna descrizione troppo breve o lunga rilevata"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "onpage"
+      }
+    },
+    {
+      "rule": "canonical-missing",
+      "title": {
+        "en": "Preferred page URLs declared",
+        "it": "Indirizzi preferiti delle pagine dichiarati"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "onpage"
+      }
+    },
+    {
+      "rule": "canonical-foreign",
+      "title": {
+        "en": "Preferred URLs point to this site",
+        "it": "Gli indirizzi preferiti puntano a questo sito"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "crawl"
+      }
+    },
+    {
+      "rule": "canonical-target-error",
+      "title": {
+        "en": "Checked preferred URLs return 200",
+        "it": "Gli indirizzi preferiti verificati si aprono"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "crawl"
+      }
+    },
+    {
+      "rule": "canonical-target-noindex",
+      "title": {
+        "en": "No indexing exclusions on checked preferred alternatives",
+        "it": "Nessuna esclusione sulle alternative preferite verificate"
+      },
+      "status": "not-measured",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "crawl"
+      },
+      "note": "No canonical links to another same-origin page were checked."
+    },
+    {
+      "rule": "canonical-target-redirect",
+      "title": {
+        "en": "Checked preferred URLs go directly to the page",
+        "it": "Gli indirizzi preferiti verificati portano direttamente alla pagina"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "crawl"
+      }
+    },
+    {
+      "rule": "canonical-target-unverified",
+      "title": {
+        "en": "Preferred URLs responded to the audit",
+        "it": "Gli indirizzi preferiti hanno risposto al controllo"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "crawl"
+      }
+    },
+    {
+      "rule": "canonical-invalid",
+      "title": {
+        "en": "Declared preferred URLs are valid",
+        "it": "Gli indirizzi preferiti dichiarati sono validi"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "crawl"
+      }
+    },
+    {
+      "rule": "viewport-missing",
+      "title": {
+        "en": "Phone viewport setting present",
+        "it": "Impostazione per gli schermi dei telefoni presente"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "technical"
+      }
+    },
+    {
+      "rule": "lang-missing",
+      "title": {
+        "en": "Page language declared",
+        "it": "Lingua della pagina dichiarata"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "onpage"
+      }
+    },
+    {
+      "rule": "og-image-relative",
+      "title": {
+        "en": "Social preview image URLs are absolute",
+        "it": "Le immagini di anteprima usano indirizzi completi"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "onpage"
+      }
+    },
+    {
+      "rule": "h1-missing",
+      "title": {
+        "en": "Main headings present",
+        "it": "Titoli principali presenti"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "onpage"
+      }
+    },
+    {
+      "rule": "h1-multiple",
+      "title": {
+        "en": "No repeated main headings",
+        "it": "Nessuna pagina con più titoli principali"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "onpage"
+      }
+    },
+    {
+      "rule": "heading-skip",
+      "title": {
+        "en": "Heading levels progress in order",
+        "it": "I livelli dei titoli seguono un ordine"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "onpage"
+      }
+    },
+    {
+      "rule": "jsonld-invalid",
+      "title": {
+        "en": "No syntax errors detected in structured data",
+        "it": "Nessun errore di sintassi rilevato nei dati strutturati"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo",
+        "geo"
+      ],
+      "pillar": {
+        "seo": "onpage",
+        "geo": "entity"
+      }
+    },
+    {
+      "rule": "html-heavy",
+      "title": {
+        "en": "HTML stays below 500 KB",
+        "it": "HTML sotto i 500 KB"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "technical"
+      }
+    },
+    {
+      "rule": "self-rating",
+      "title": {
+        "en": "No self-reviews detected in business markup",
+        "it": "Nessuna recensione della propria attività rilevata nei dati strutturati"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "onpage"
+      }
+    },
+    {
+      "rule": "nosnippet",
+      "title": {
+        "en": "No substantial Google text preview restriction detected",
+        "it": "Nessuna limitazione rilevante delle anteprime testuali di Google"
+      },
+      "status": "passed",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "entity-split",
+      "title": {
+        "en": "No conflicting business identifiers detected",
+        "it": "Nessun identificatore dell'attività in conflitto"
+      },
+      "status": "passed",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "entity"
+      }
+    },
+    {
+      "rule": "no-structured-content",
+      "title": {
+        "en": "Lists or tables detected where checked",
+        "it": "Elenchi o tabelle rilevati nei contenuti verificati"
+      },
+      "status": "passed",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "content"
+      }
+    },
+    {
+      "rule": "no-author",
+      "title": {
+        "en": "Author attribution detected on articles",
+        "it": "Autori indicati negli articoli verificati"
+      },
+      "status": "not-measured",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "trust"
+      },
+      "note": "No article-like pages were detected."
+    },
+    {
+      "rule": "citation-url-invalid",
+      "title": {
+        "en": "Declared quotation addresses are valid URLs",
+        "it": "Le fonti dichiarate hanno indirizzi validi"
+      },
+      "status": "not-measured",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "trust"
+      },
+      "note": "No quotation source URLs were declared with cite attributes."
+    },
+    {
+      "rule": "no-click-to-call",
+      "title": {
+        "en": "Clickable phone or WhatsApp contact found",
+        "it": "Contatto cliccabile per telefono o WhatsApp trovato"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "local"
+      }
+    },
+    {
+      "rule": "pagespeed",
+      "title": {
+        "en": "Mobile performance (PageSpeed)",
+        "it": "Velocità su telefono (PageSpeed)"
+      },
+      "status": "not-measured",
+      "kinds": [
+        "seo"
+      ],
+      "pillar": {
+        "seo": "technical"
+      },
+      "note": "Run with PageSpeed enabled to measure mobile performance."
+    },
+    {
+      "rule": "page-bot-blocked:Googlebot",
+      "title": {
+        "en": "Audited pages allowed by crawler rules (Googlebot)",
+        "it": "Accesso consentito alle pagine analizzate (Googlebot)"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo",
+        "geo"
+      ],
+      "pillar": {
+        "seo": "crawl",
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "page-bot-blocked:Bingbot",
+      "title": {
+        "en": "Audited pages allowed by crawler rules (Bingbot)",
+        "it": "Accesso consentito alle pagine analizzate (Bingbot)"
+      },
+      "status": "passed",
+      "kinds": [
+        "seo",
+        "geo"
+      ],
+      "pillar": {
+        "seo": "crawl",
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "ai-bot-blocked:OAI-SearchBot",
+      "title": {
+        "en": "No site-wide AI search block (OAI-SearchBot)",
+        "it": "Nessun blocco generale per il motore di risposta (OAI-SearchBot)"
+      },
+      "status": "passed",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "page-bot-blocked:OAI-SearchBot",
+      "title": {
+        "en": "Audited pages allowed by crawler rules (OAI-SearchBot)",
+        "it": "Accesso consentito alle pagine analizzate (OAI-SearchBot)"
+      },
+      "status": "passed",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "page-bot-blocked:PerplexityBot",
+      "title": {
+        "en": "Audited pages allowed by crawler rules (PerplexityBot)",
+        "it": "Accesso consentito alle pagine analizzate (PerplexityBot)"
+      },
+      "status": "not-measured",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "access"
+      },
+      "note": "A site-wide block covers the audited URLs."
+    },
+    {
+      "rule": "ai-bot-blocked:Claude-SearchBot",
+      "title": {
+        "en": "No site-wide AI search block (Claude-SearchBot)",
+        "it": "Nessun blocco generale per il motore di risposta (Claude-SearchBot)"
+      },
+      "status": "passed",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "page-bot-blocked:Claude-SearchBot",
+      "title": {
+        "en": "Audited pages allowed by crawler rules (Claude-SearchBot)",
+        "it": "Accesso consentito alle pagine analizzate (Claude-SearchBot)"
+      },
+      "status": "passed",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "user-fetch-restricted:ChatGPT-User",
+      "title": {
+        "en": "No site-wide restriction on user-triggered fetches (ChatGPT-User)",
+        "it": "Nessun blocco generale sugli accessi richiesti dagli utenti (ChatGPT-User)"
+      },
+      "status": "passed",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "user-fetch-restricted:Claude-User",
+      "title": {
+        "en": "No site-wide restriction on user-triggered fetches (Claude-User)",
+        "it": "Nessun blocco generale sugli accessi richiesti dagli utenti (Claude-User)"
+      },
+      "status": "passed",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "ai-training-blocked:ClaudeBot",
+      "title": {
+        "en": "No site-wide AI training block (ClaudeBot)",
+        "it": "Nessun blocco generale per l'addestramento AI (ClaudeBot)"
+      },
+      "status": "passed",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "ai-training-blocked:Google-Extended",
+      "title": {
+        "en": "No site-wide AI training block (Google-Extended)",
+        "it": "Nessun blocco generale per l'addestramento AI (Google-Extended)"
+      },
+      "status": "passed",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "ai-training-blocked:CCBot",
+      "title": {
+        "en": "No site-wide AI training block (CCBot)",
+        "it": "Nessun blocco generale per l'addestramento AI (CCBot)"
+      },
+      "status": "passed",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "access"
+      }
+    },
+    {
+      "rule": "ai-training-blocked:Applebot-Extended",
+      "title": {
+        "en": "No site-wide AI training block (Applebot-Extended)",
+        "it": "Nessun blocco generale per l'addestramento AI (Applebot-Extended)"
+      },
+      "status": "passed",
+      "kinds": [
+        "geo"
+      ],
+      "pillar": {
+        "geo": "access"
+      }
+    }
+  ],
+  "pages": [
+    {
+      "url": "https://example.com/",
+      "path": "/",
+      "status": 200,
+      "findings": [
+        "thin-content",
+        "title-duplicate",
+        "description-duplicate",
+        "img-alt-missing"
+      ],
+      "ok": true,
+      "title": "Bakery in Riverside | Example Bakery",
+      "words": 99,
+      "seo": 95,
+      "geo": 96,
+      "inSitemap": false,
+      "jsonldTypes": [],
+      "answerBlocks": 0,
+      "questionHeadings": 0
+    },
+    {
+      "url": "https://example.com/about",
+      "path": "/about",
+      "status": 200,
+      "findings": [
+        "title-duplicate",
+        "description-duplicate"
+      ],
+      "ok": true,
+      "title": "Bakery in Riverside | Example Bakery",
+      "words": 269,
+      "seo": 100,
+      "geo": 100,
+      "inSitemap": false,
+      "jsonldTypes": [],
+      "answerBlocks": 0,
+      "questionHeadings": 0
+    },
+    {
+      "url": "https://example.com/menu",
+      "path": "/menu",
+      "status": 200,
+      "findings": [
+        "js-rendered-content",
+        "description-missing",
+        "og-image-missing"
+      ],
+      "ok": true,
+      "title": "Menu | Example Bakery",
+      "words": 7,
+      "seo": 93,
+      "geo": 90,
+      "inSitemap": false,
+      "jsonldTypes": [],
+      "answerBlocks": 0,
+      "questionHeadings": 0
+    },
+    {
+      "url": "https://example.com/contact",
+      "path": "/contact",
+      "status": 200,
+      "findings": [
+        "thin-content",
+        "description-missing"
+      ],
+      "ok": true,
+      "title": "Contact | Example Bakery",
+      "words": 94,
+      "seo": 95,
+      "geo": 96,
+      "inSitemap": false,
+      "jsonldTypes": [
+        "Bakery"
+      ],
+      "answerBlocks": 0,
+      "questionHeadings": 0
+    },
+    {
+      "url": "https://example.com/old-offer",
+      "path": "/old-offer",
+      "status": 404,
+      "findings": [],
+      "ok": false,
+      "title": null,
+      "words": 0,
+      "seo": null,
+      "geo": null,
+      "jsonldTypes": [],
+      "answerBlocks": 0,
+      "questionHeadings": 0
+    }
+  ],
+  "notes": [
+    {
+      "en": "Some URLs could not be read as HTML and do not have page scores.",
+      "it": "Alcuni indirizzi non hanno restituito HTML leggibile, quindi non hanno punteggi per pagina."
+    },
+    {
+      "en": "PageSpeed was skipped. Enable it to measure mobile performance.",
+      "it": "Il controllo PageSpeed è stato saltato. Attivalo per misurare la velocità su telefono."
+    }
+  ],
+  "audit": {
+    "site": {
+      "start": "https://example.com/",
+      "isLocal": false,
+      "date": "2026-12-04",
+      "home": {
+        "status": 200,
+        "finalUrl": "https://example.com/",
+        "ms": 42,
+        "kb": 1
+      },
+      "redirects": {
+        "http": [
+          {
+            "url": "http://example.com/",
+            "status": 301
+          },
+          {
+            "url": "https://example.com/",
+            "status": 200
+          }
+        ],
+        "alt": [
+          {
+            "url": "https://www.example.com/",
+            "status": 301
+          },
+          {
+            "url": "https://example.com/",
+            "status": 200
+          }
+        ],
+        "altHost": "www.example.com"
+      },
+      "robots": {
+        "status": 200,
+        "sitemaps": [],
+        "raw": "User-agent: *\nAllow: /\n\nUser-agent: PerplexityBot\nDisallow: /\n\nUser-agent: GPTBot\nDisallow: /"
+      },
+      "bots": [
+        {
+          "name": "Googlebot",
+          "kind": "search",
+          "status": "allowed",
+          "group": "*"
+        },
+        {
+          "name": "Bingbot",
+          "kind": "search",
+          "status": "allowed",
+          "group": "*"
+        },
+        {
+          "name": "OAI-SearchBot",
+          "kind": "search",
+          "status": "allowed",
+          "group": "*"
+        },
+        {
+          "name": "PerplexityBot",
+          "kind": "search",
+          "status": "blocked",
+          "group": "perplexitybot"
+        },
+        {
+          "name": "Claude-SearchBot",
+          "kind": "search",
+          "status": "allowed",
+          "group": "*"
+        },
+        {
+          "name": "ChatGPT-User",
+          "kind": "user",
+          "status": "allowed",
+          "group": "*"
+        },
+        {
+          "name": "Claude-User",
+          "kind": "user",
+          "status": "allowed",
+          "group": "*"
+        },
+        {
+          "name": "GPTBot",
+          "kind": "training",
+          "status": "blocked",
+          "group": "gptbot"
+        },
+        {
+          "name": "ClaudeBot",
+          "kind": "training",
+          "status": "allowed",
+          "group": "*"
+        },
+        {
+          "name": "Google-Extended",
+          "kind": "training",
+          "status": "allowed",
+          "group": "*"
+        },
+        {
+          "name": "CCBot",
+          "kind": "training",
+          "status": "allowed",
+          "group": "*"
+        },
+        {
+          "name": "Applebot-Extended",
+          "kind": "training",
+          "status": "allowed",
+          "group": "*"
+        }
+      ],
+      "llmsTxt": {
+        "status": 404,
+        "present": false
+      },
+      "sitemap": {
+        "read": [
+          {
+            "url": "https://example.com/sitemap.xml",
+            "status": 404
+          },
+          {
+            "url": "https://example.com/sitemap-index.xml",
+            "status": 404
+          },
+          {
+            "url": "https://example.com/sitemap_index.xml",
+            "status": 404
+          }
+        ],
+        "count": 0,
+        "crawled": true
+      },
+      "sitemapStatus": [],
+      "coverage": {
+        "discovered": 5,
+        "audited": 5,
+        "truncated": false,
+        "sitemapChecked": 0,
+        "sitemapTruncated": false
+      },
+      "canonicalTargets": [
+        {
+          "url": "https://example.com/",
+          "status": 200,
+          "finalUrl": "https://example.com/",
+          "noindex": false
+        },
+        {
+          "url": "https://example.com/about",
+          "status": 200,
+          "finalUrl": "https://example.com/about",
+          "noindex": false
+        },
+        {
+          "url": "https://example.com/menu",
+          "status": 200,
+          "finalUrl": "https://example.com/menu",
+          "noindex": false
+        },
+        {
+          "url": "https://example.com/contact",
+          "status": 200,
+          "finalUrl": "https://example.com/contact",
+          "noindex": false
+        }
+      ],
+      "nap": {
+        "phonesInLinks": [
+          "+390123456789"
+        ],
+        "phonesInJsonLd": [
+          "+390123456780"
+        ],
+        "emails": [],
+        "whatsapp": false
+      },
+      "geo": {
+        "questionHeadings": 0,
+        "answerBlocks": 0,
+        "nearAnswerBlocks": 0,
+        "blocksMeasured": 1
+      }
+    },
+    "pages": [
+      {
+        "ok": true,
+        "url": "https://example.com/",
+        "finalUrl": "https://example.com/",
+        "status": 200,
+        "ms": 42,
+        "kb": 1,
+        "xRobots": null,
+        "inSitemap": false,
+        "title": "Bakery in Riverside | Example Bakery",
+        "titleLen": 36,
+        "description": "We bake sourdough bread, focaccia and pastries every morning in Riverside, with flour from local mills and long, slow rising times.",
+        "descriptionLen": 131,
+        "canonical": "https://example.com/",
+        "robots": null,
+        "viewport": true,
+        "lang": "en",
+        "icon": false,
+        "hreflang": [],
+        "og": {
+          "title": null,
+          "description": null,
+          "url": null,
+          "image": "https://example.com/og.jpg"
+        },
+        "twitterCard": null,
+        "h1": [
+          "Bread baked every morning"
+        ],
+        "outline": [
+          "H1 Bread baked every morning"
+        ],
+        "questionHeadings": [],
+        "answerBlocks": 0,
+        "nearAnswerBlocks": 0,
+        "blocksMeasured": 0,
+        "words": 99,
+        "scripts": 0,
+        "imgCount": 2,
+        "imgNoAlt": [
+          "/bread.jpg",
+          "/pastries.jpg"
+        ],
+        "jsonld": [],
+        "tel": [
+          "+390123456789"
+        ],
+        "mail": [],
+        "whatsapp": false,
+        "internal": [
+          "https://example.com/about",
+          "https://example.com/menu",
+          "https://example.com/contact",
+          "https://example.com/old-offer"
+        ],
+        "contentSignals": {
+          "snippetRestricted": false,
+          "noSnippetWords": 0,
+          "headingSkip": null,
+          "article": false,
+          "dated": false,
+          "attributed": false,
+          "hasListOrTable": false,
+          "citationLinks": 0,
+          "invalidCitationLinks": 0
+        }
+      },
+      {
+        "ok": true,
+        "url": "https://example.com/about",
+        "finalUrl": "https://example.com/about",
+        "status": 200,
+        "ms": 42,
+        "kb": 2,
+        "xRobots": null,
+        "inSitemap": false,
+        "title": "Bakery in Riverside | Example Bakery",
+        "titleLen": 36,
+        "description": "We bake sourdough bread, focaccia and pastries every morning in Riverside, with flour from local mills and long, slow rising times.",
+        "descriptionLen": 131,
+        "canonical": "https://example.com/about",
+        "robots": null,
+        "viewport": true,
+        "lang": "en",
+        "icon": false,
+        "hreflang": [],
+        "og": {
+          "title": null,
+          "description": null,
+          "url": null,
+          "image": "https://example.com/og.jpg"
+        },
+        "twitterCard": null,
+        "h1": [
+          "Bread baked every morning"
+        ],
+        "outline": [
+          "H1 Bread baked every morning",
+          "  H2 Our bakery"
+        ],
+        "questionHeadings": [],
+        "answerBlocks": 0,
+        "nearAnswerBlocks": 0,
+        "blocksMeasured": 1,
+        "words": 269,
+        "scripts": 0,
+        "imgCount": 0,
+        "imgNoAlt": [],
+        "jsonld": [],
+        "tel": [
+          "+390123456789"
+        ],
+        "mail": [],
+        "whatsapp": false,
+        "internal": [],
+        "contentSignals": {
+          "snippetRestricted": false,
+          "noSnippetWords": 0,
+          "headingSkip": null,
+          "article": false,
+          "dated": false,
+          "attributed": false,
+          "hasListOrTable": true,
+          "citationLinks": 0,
+          "invalidCitationLinks": 0
+        }
+      },
+      {
+        "ok": true,
+        "url": "https://example.com/menu",
+        "finalUrl": "https://example.com/menu",
+        "status": 200,
+        "ms": 42,
+        "kb": 0,
+        "xRobots": null,
+        "inSitemap": false,
+        "title": "Menu | Example Bakery",
+        "titleLen": 21,
+        "description": null,
+        "descriptionLen": 0,
+        "canonical": "https://example.com/menu",
+        "robots": null,
+        "viewport": true,
+        "lang": "en",
+        "icon": false,
+        "hreflang": [],
+        "og": {
+          "title": null,
+          "description": null,
+          "url": null,
+          "image": null
+        },
+        "twitterCard": null,
+        "h1": [
+          "Menu"
+        ],
+        "outline": [
+          "H1 Menu"
+        ],
+        "questionHeadings": [],
+        "answerBlocks": 0,
+        "nearAnswerBlocks": 0,
+        "blocksMeasured": 0,
+        "words": 7,
+        "scripts": 6,
+        "imgCount": 0,
+        "imgNoAlt": [],
+        "jsonld": [],
+        "tel": [],
+        "mail": [],
+        "whatsapp": false,
+        "internal": [],
+        "contentSignals": {
+          "snippetRestricted": false,
+          "noSnippetWords": 0,
+          "headingSkip": null,
+          "article": false,
+          "dated": false,
+          "attributed": false,
+          "hasListOrTable": false,
+          "citationLinks": 0,
+          "invalidCitationLinks": 0
+        }
+      },
+      {
+        "ok": true,
+        "url": "https://example.com/contact",
+        "finalUrl": "https://example.com/contact",
+        "status": 200,
+        "ms": 42,
+        "kb": 1,
+        "xRobots": null,
+        "inSitemap": false,
+        "title": "Contact | Example Bakery",
+        "titleLen": 24,
+        "description": null,
+        "descriptionLen": 0,
+        "canonical": "https://example.com/contact",
+        "robots": null,
+        "viewport": true,
+        "lang": "en",
+        "icon": false,
+        "hreflang": [],
+        "og": {
+          "title": null,
+          "description": null,
+          "url": null,
+          "image": "https://example.com/og.jpg"
+        },
+        "twitterCard": null,
+        "h1": [
+          "Bread baked every morning"
+        ],
+        "outline": [
+          "H1 Bread baked every morning"
+        ],
+        "questionHeadings": [],
+        "answerBlocks": 0,
+        "nearAnswerBlocks": 0,
+        "blocksMeasured": 0,
+        "words": 94,
+        "scripts": 1,
+        "imgCount": 0,
+        "imgNoAlt": [],
+        "jsonld": [
+          {
+            "type": "Bakery",
+            "id": "https://example.com/#bakery",
+            "telephone": "+390123456780",
+            "hasRating": false,
+            "sameAs": 0,
+            "hasDate": false,
+            "hasAuthor": false
+          }
+        ],
+        "tel": [
+          "+390123456789"
+        ],
+        "mail": [],
+        "whatsapp": false,
+        "internal": [],
+        "contentSignals": {
+          "snippetRestricted": false,
+          "noSnippetWords": 0,
+          "headingSkip": null,
+          "article": false,
+          "dated": false,
+          "attributed": false,
+          "hasListOrTable": false,
+          "citationLinks": 0,
+          "invalidCitationLinks": 0
+        }
+      },
+      {
+        "ok": false,
+        "url": "https://example.com/old-offer",
+        "status": 404
+      }
+    ],
+    "issues": [
+      {
+        "id": "ai-bot-blocked:PerplexityBot",
+        "severity": "high",
+        "category": "ai",
+        "scope": "site",
+        "message": "PerplexityBot is blocked in robots.txt: the site cannot be fetched to answer questions in that engine",
+        "where": "https://example.com/robots.txt"
+      },
+      {
+        "id": "js-rendered-content",
+        "severity": "high",
+        "category": "ai",
+        "scope": "page",
+        "message": "Only 7 words in the served HTML and 6 scripts: the text is probably drawn by JavaScript, which AI crawlers do not run",
+        "where": "/menu"
+      },
+      {
+        "id": "jsonld-missing-home",
+        "severity": "medium",
+        "category": "ai",
+        "scope": "site",
+        "message": "No structured data (JSON-LD) on the home page: the business is not described as an entity",
+        "where": "/"
+      },
+      {
+        "id": "sitemap-missing",
+        "severity": "medium",
+        "category": "crawl",
+        "scope": "site",
+        "message": "No readable sitemap",
+        "where": "https://example.com/sitemap.xml, https://example.com/sitemap-index.xml, https://example.com/sitemap_index.xml"
+      },
+      {
+        "id": "phone-mismatch",
+        "severity": "medium",
+        "category": "local",
+        "scope": "site",
+        "message": "Phone in JSON-LD (+390123456780) differs from the clickable ones on the site (+390123456789)",
+        "where": "NAP"
+      },
+      {
+        "id": "description-duplicate",
+        "severity": "medium",
+        "category": "onpage",
+        "scope": "site",
+        "message": "Duplicate meta description",
+        "where": "/, /about"
+      },
+      {
+        "id": "description-missing",
+        "severity": "medium",
+        "category": "onpage",
+        "scope": "page",
+        "message": "No meta description",
+        "where": "/menu"
+      },
+      {
+        "id": "description-missing",
+        "severity": "medium",
+        "category": "onpage",
+        "scope": "page",
+        "message": "No meta description",
+        "where": "/contact"
+      },
+      {
+        "id": "img-alt-missing",
+        "severity": "medium",
+        "category": "onpage",
+        "scope": "page",
+        "message": "2/2 images have no alt attribute",
+        "where": "/"
+      },
+      {
+        "id": "thin-content",
+        "severity": "medium",
+        "category": "onpage",
+        "scope": "page",
+        "message": "Thin page: 99 words of content",
+        "where": "/"
+      },
+      {
+        "id": "thin-content",
+        "severity": "medium",
+        "category": "onpage",
+        "scope": "page",
+        "message": "Thin page: 94 words of content",
+        "where": "/contact"
+      },
+      {
+        "id": "title-duplicate",
+        "severity": "medium",
+        "category": "onpage",
+        "scope": "site",
+        "message": "Duplicate title \"Bakery in Riverside | Example Bakery\"",
+        "where": "/, /about"
+      },
+      {
+        "id": "llms-txt-missing",
+        "severity": "low",
+        "category": "ai",
+        "scope": "site",
+        "message": "No llms.txt (a weak signal: no major engine has confirmed using it)",
+        "where": "https://example.com/llms.txt"
+      },
+      {
+        "id": "no-dates",
+        "severity": "low",
+        "category": "ai",
+        "scope": "site",
+        "message": "No publication or modification dates detected across 1 content pages"
+      },
+      {
+        "id": "same-as-missing",
+        "severity": "low",
+        "category": "ai",
+        "scope": "site",
+        "message": "No external profile links (sameAs) in detected business or organization JSON-LD",
+        "where": "JSON-LD"
+      },
+      {
+        "id": "robots-no-sitemap",
+        "severity": "low",
+        "category": "crawl",
+        "scope": "site",
+        "message": "robots.txt does not point to a sitemap (no Sitemap: line)",
+        "where": "https://example.com/robots.txt"
+      },
+      {
+        "id": "og-image-missing",
+        "severity": "low",
+        "category": "onpage",
+        "scope": "page",
+        "message": "No og:image: shared links get no preview image",
+        "where": "/menu"
+      },
+      {
+        "id": "ai-training-blocked:GPTBot",
+        "severity": "info",
+        "category": "ai",
+        "scope": "site",
+        "message": "GPTBot is disallowed in robots.txt for AI training",
+        "where": "https://example.com/robots.txt"
+      },
+      {
+        "id": "no-answer-blocks",
+        "severity": "info",
+        "category": "ai",
+        "scope": "site",
+        "message": "No 40-60 word first paragraph after an H2 or H3 (1 paragraphs measured)",
+        "where": "all pages"
+      },
+      {
+        "id": "no-question-headings",
+        "severity": "info",
+        "category": "ai",
+        "scope": "site",
+        "message": "No heading phrased as a question",
+        "where": "all pages"
+      }
+    ],
+    "score": {
+      "overall": 74,
+      "categories": {
+        "crawl": 89,
+        "onpage": 65,
+        "ai": 57,
+        "local": 92
+      }
+    },
+    "scores": {
+      "seo": 81,
+      "geo": 64
+    }
+  }
+}

@@ -87,10 +87,70 @@ It is a way to compare a site with itself over time, not a ranking factor.
 Nobody outside Google or OpenAI knows their weights, and geocheck does not
 pretend to.
 
+## Dashboard
+
+```bash
+npx geocheck serve
+```
+
+Opens an interactive dashboard at `http://127.0.0.1:4747`. Type a site
+(`example.com`), a dev server (`http://localhost:3000`) or a folder on disk
+(`C:\sites\shop`, `~/projects/site/dist`): geocheck serves the folder itself
+on a temporary loopback port and audits it like a deployed site.
+
+You get **two separate scores from 0 to 100**: **SEO** (can Google and Bing
+crawl, index and understand it) and **GEO** (can AI answer engines fetch it,
+identify the business and quote it). Each score is split into pillars, and
+every finding says how many points it costs, why it matters, how to fix it,
+with a snippet to copy. Tick findings as fixed to see the scores you would
+get, filter for quick wins, compare with the previous run of the same site,
+and browse the evidence (crawler rules, sitemap, structured data). English
+and Italian, light and dark.
+
+The server listens on loopback only, refuses other host names and cross-site
+requests, and keeps reports in `~/.geocheck/history`. Options: `--port`,
+`--no-open`, `--history-dir`. Details and the HTTP API:
+[docs/dashboard.md](docs/dashboard.md).
+
+## Measure AI visibility
+
+An audit says whether a site is ready to be cited. These commands measure
+whether it is, with the same questions every month:
+
+```bash
+geocheck visibility --init > visibility.json      # your brand, competitors, 20-50 customer questions
+geocheck visibility visibility.json --runs 3 --format json -o 2026-12.json
+geocheck logs access.log                           # AI crawlers, live-answer fetches, visits from assistants
+geocheck ga4                                       # a GA4 channel for visits from AI assistants
+```
+
+`visibility` asks ChatGPT, Perplexity, Gemini and Claude through their APIs
+with web search on (bring your own keys) and reports how often each one
+**mentions** you, **cites** your site, ranks you among the brands it names,
+your **share of voice** against competitors, and which sites it cites
+instead. Rates carry 95% intervals, failed calls are never counted as "not
+mentioned", and `--baseline` separates real changes from noise.
+
+```
+             Mentioned         Cited             In sources  Position  Share of voice
+All engines  67% (49%-81%)     50% (33%-67%)     50%         1         33%
+ChatGPT      67% (42%-85%)     100% (80%-100%)   100%        1         33%
+Gemini       67% (42%-85%)     0% (0%-20%)       0%          1         33%
+```
+
+`logs` reads Apache/nginx combined logs and JSON logs (Cloudflare, Vercel,
+Netlify): AI search crawlers, the pages live answers read (ChatGPT-User,
+Perplexity-User, Claude-User), answer engines your firewall refuses, and
+people arriving from an assistant. Details: [docs/visibility.md](docs/visibility.md).
+
 ## Usage
 
 ```bash
 geocheck <url> [options]
+geocheck serve [--port 4747] [--no-open] [--history-dir <dir>]
+geocheck visibility <config.json> [--engines ...] [--runs n] [--baseline file]
+geocheck logs <file...> [--format text|md|json]
+geocheck ga4
 ```
 
 | Option | Default | |
@@ -181,17 +241,19 @@ The JSON output is the same object; with `--baseline` it also includes `comparis
 
 - It does not run JavaScript. That is on purpose: most AI crawlers do not
   either, so "the text only appears after JavaScript" is one of the findings.
-- It does not ask an AI engine whether it cites you. That is the next thing
-  on the roadmap, and until then a clean report is not proof of being cited.
+- The audit itself does not ask an AI engine whether it cites you, so a clean
+  report is not proof of being cited. `geocheck visibility` measures that.
 - It does not read Google Search Console, the Google Business Profile or
   reviews. Local SEO beyond the site itself needs those.
 - It does not fix anything. Every issue says what was measured and where.
 
 ## Roadmap
 
-- [ ] **Field test**: ask answer engines the questions a customer would ask
-      ("bakery open on Sunday near Riverside") and report whether the site is cited, and
-      who is cited instead. Bring your own API key.
+- [x] **Field test**: ask answer engines the questions a customer would ask
+      and report whether the site is cited, and who is cited instead (`geocheck visibility`)
+- [x] AI crawlers and visits from assistants in server logs (`geocheck logs`)
+- [ ] Visibility history in the dashboard
+- [ ] Verify AI crawler IPs against the operators' published ranges
 - [x] Standalone HTML report to send to a client
 - [ ] Localized issue messages (Italian first)
 - [x] Compare two runs: what got fixed, what is new

@@ -1,0 +1,183 @@
+import { pathOf, sortIssues } from "./checks.js";
+import { CLASSIC_SEARCH } from "./robots.js";
+import type { Finding, Pillar, Score, ScoreKind, Text } from "./dashboard/contract.js";
+import type { AuditResult, Issue } from "./types.js";
+
+type SeoPillar = "crawl" | "onpage" | "technical" | "local";
+type GeoPillar = "access" | "entity" | "content" | "trust" | "signals";
+type RuleImpact = { seo?: { pillar: SeoPillar; weight: number }; geo?: { pillar: GeoPillar; weight: number } };
+
+const seo = (pillar: SeoPillar, weight: number): RuleImpact => ({ seo: { pillar, weight } });
+const geo = (pillar: GeoPillar, weight: number): RuleImpact => ({ geo: { pillar, weight } });
+const both = (s: SeoPillar, sWeight: number, g: GeoPillar, gWeight: number): RuleImpact =>
+  ({ ...seo(s, sWeight), ...geo(g, gWeight) });
+
+export const RULE_IMPACT: Readonly<Record<string, RuleImpact>> = {
+  "home-status": both("crawl", 65, "access", 65),
+  "http-not-https": seo("technical", 18),
+  "redirect-chain": seo("technical", 5),
+  "duplicate-host": seo("crawl", 12),
+  "robots-missing": seo("crawl", 4),
+  "robots-unavailable": both("crawl", 8, "access", 8),
+  "page-bot-blocked": geo("access", 20),
+  "user-fetch-restricted": {},
+  "robots-no-sitemap": seo("crawl", 3),
+  "search-bot-blocked": both("crawl", 30, "access", 20),
+  "sitemap-missing": seo("crawl", 10),
+  "sitemap-foreign-urls": seo("crawl", 14),
+  "sitemap-url-redirect": seo("crawl", 8),
+  "sitemap-url-error": seo("crawl", 14),
+  "page-noindex": {},
+  "noindex-in-sitemap": both("crawl", 24, "access", 12),
+  "title-missing": seo("onpage", 20),
+  "title-long": seo("onpage", 3),
+  "title-short": seo("onpage", 3),
+  "title-duplicate": seo("onpage", 9),
+  "description-missing": seo("onpage", 10),
+  "description-length": seo("onpage", 3),
+  "description-duplicate": seo("onpage", 6),
+  "canonical-missing": seo("onpage", 9),
+  "canonical-foreign": seo("crawl", 25),
+  "canonical-target-error": seo("crawl", 20),
+  "canonical-target-noindex": seo("crawl", 20),
+  "canonical-target-redirect": seo("crawl", 8),
+  "canonical-target-unverified": {},
+  "canonical-invalid": seo("crawl", 20),
+  "viewport-missing": seo("technical", 23),
+  "lang-missing": seo("onpage", 3),
+  "og-image-missing": seo("onpage", 2),
+  "og-image-relative": seo("onpage", 2),
+  "h1-missing": seo("onpage", 10),
+  "h1-multiple": seo("onpage", 3),
+  "heading-skip": seo("onpage", 4),
+  "img-alt-missing": seo("onpage", 8),
+  "thin-content": both("onpage", 8, "content", 16),
+  "jsonld-invalid": both("onpage", 8, "entity", 16),
+  "html-heavy": seo("technical", 7),
+  "pagespeed-poor": seo("technical", 26),
+  "pagespeed-average": seo("technical", 12),
+  "self-rating": {},
+  "ai-bot-blocked": geo("access", 25),
+  "ai-training-blocked": {},
+  "js-rendered-content": both("technical", 12, "access", 30),
+  "nosnippet": geo("access", 22),
+  "jsonld-missing-home": geo("entity", 22),
+  "entity-split": geo("entity", 16),
+  "same-as-missing": geo("entity", 8),
+  "no-question-headings": geo("content", 8),
+  "no-answer-blocks": geo("content", 15),
+  "no-structured-content": geo("content", 7),
+  "no-dates": geo("trust", 12),
+  "no-author": geo("trust", 16),
+  "citation-url-invalid": geo("trust", 7),
+  "llms-txt-missing": geo("signals", 10),
+  "phone-mismatch": both("local", 20, "entity", 12),
+  "no-click-to-call": seo("local", 20),
+};
+
+const pillar = (id: string, weight: number, label: Text, description: Text) => ({ id, weight, label, description });
+const PILLARS = {
+  seo: [
+    pillar("crawl", 0.35, { en: "Crawl & index", it: "Scansione e indicizzazione" },
+      { en: "Can search engines find and read the pages you want in search?", it: "I motori di ricerca riescono a trovare e leggere le pagine che vuoi far comparire?" }),
+    pillar("onpage", 0.30, { en: "On-page", it: "Contenuti e struttura" },
+      { en: "How clearly does each page describe its topic?", it: "Quanto chiaramente ogni pagina presenta il suo argomento?" }),
+    pillar("technical", 0.25, { en: "Technical", it: "Aspetti tecnici" },
+      { en: "Are the pages secure, lightweight and ready for phones?", it: "Le pagine sono sicure, leggere e adatte ai telefoni?" }),
+    pillar("local", 0.10, { en: "Local", it: "Ricerca locale" },
+      { en: "Are contact details consistent and easy to use?", it: "I recapiti sono coerenti e facili da usare?" }),
+  ],
+  geo: [
+    pillar("access", 0.35, { en: "Access", it: "Accesso" },
+      { en: "Can answer engines fetch and read the content?", it: "I motori di risposta riescono a raggiungere e leggere i contenuti?" }),
+    pillar("entity", 0.25, { en: "Identity", it: "Identità" },
+      { en: "Does the site describe its organization and contact details consistently?", it: "Il sito descrive l'organizzazione e i suoi recapiti in modo coerente?" }),
+    pillar("content", 0.25, { en: "Content", it: "Contenuti" },
+      { en: "Can readers find clear, self-contained answers?", it: "Chi legge riesce a trovare risposte chiare e comprensibili da sole?" }),
+    pillar("trust", 0.12, { en: "Attribution", it: "Autori, date e fonti" },
+      { en: "Can readers identify authors, content dates and declared sources for quotations?", it: "Chi legge può risalire agli autori, alle date e alle fonti dichiarate per le citazioni?" }),
+    pillar("signals", 0.03, { en: "Optional signals", it: "Segnali facoltativi" },
+      { en: "Does the site provide an optional llms.txt guide?", it: "Il sito mette a disposizione una guida facoltativa llms.txt?" }),
+  ],
+} satisfies Record<ScoreKind, Omit<Pillar, "score" | "findings" | "passed">[]>;
+
+export const SCORE_KINDS = ["seo", "geo"] as const;
+export const baseRule = (key: string): string => key.split(":", 1)[0];
+
+export function ruleImpact(key: string): RuleImpact {
+  const rule = baseRule(key);
+  if (rule === "page-bot-blocked" && CLASSIC_SEARCH.has(key.slice(rule.length + 1))) {
+    return both("crawl", 24, "access", 14);
+  }
+  return Object.hasOwn(RULE_IMPACT, rule) ? RULE_IMPACT[rule] : {};
+}
+
+function groupIssues(issues: Issue[]): Map<string, Issue[]> {
+  const groups = new Map<string, Issue[]>();
+  for (const issue of sortIssues(issues)) {
+    const group = groups.get(issue.id);
+    if (group) group.push(issue);
+    else groups.set(issue.id, [issue]);
+  }
+  return groups;
+}
+
+interface ScoredFinding {
+  key: string;
+  issues: Issue[];
+  impact: Finding["impact"];
+}
+
+const pillarScore = (penalty: number): number => Math.max(0, Math.round(100 - penalty));
+const valueOf = (pillars: { score: number; weight: number }[]): number =>
+  Math.round(pillars.reduce((sum, p) => sum + p.score * p.weight, 0));
+
+function scoreIssues(issues: Issue[], pageCount: number) {
+  const findings: ScoredFinding[] = [];
+  for (const [key, list] of groupIssues(issues)) {
+    const scale = list[0].scope === "site" ? 1 :
+      0.5 + 0.5 * Math.min(1, new Set(list.map((i) => i.where)).size / Math.max(1, pageCount));
+    const impact: Finding["impact"] = {};
+    for (const kind of SCORE_KINDS) {
+      const rule = ruleImpact(key)[kind];
+      if (!rule || (key === "robots-unavailable" && list[0].severity === "info")) continue;
+      // Quarters are exactly representable and sum identically in any finding order.
+      impact[kind] = { pillar: rule.pillar, penalty: Math.round(rule.weight * scale * 4) / 4, gain: 0 };
+    }
+    findings.push({ key, issues: list, impact });
+  }
+  const getScore = (kind: ScoreKind): Score => {
+    const pillars: Pillar[] = PILLARS[kind].map((definition) => {
+      const affected = findings.filter((f) => f.impact[kind]?.pillar === definition.id);
+      const total = affected.reduce((sum, f) => sum + f.impact[kind]!.penalty, 0);
+      for (const f of affected) {
+        const impact = f.impact[kind]!;
+        const recovered = Math.min(100, total) - Math.min(100, total - impact.penalty);
+        const weightPercent = Math.round(definition.weight * 100);
+        impact.gain = Math.round(recovered * weightPercent / 10) / 10;
+      }
+      return { ...definition, score: pillarScore(total), findings: affected.map((f) => f.key), passed: [] };
+    });
+    const value = valueOf(pillars);
+    const band = value >= 90 ? "excellent" : value >= 75 ? "good" : value >= 50 ? "fair" : "poor";
+    const weakest = pillars.reduce((worst, p) => (100 - p.score) * p.weight > (100 - worst.score) * worst.weight ? p : worst);
+    const summary: Text = weakest.score === 100
+      ? { en: "Measured findings did not lower this score.", it: "Nessuno dei problemi rilevati ha abbassato questo punteggio." }
+      : { en: `${weakest.label.en} accounts for the largest loss of points.`, it: `La voce «${weakest.label.it}» pesa di più sul punteggio.` };
+    return { kind, value, band, pillars, summary };
+  };
+  return { scores: { seo: getScore("seo"), geo: getScore("geo") }, findings };
+}
+
+/** Separate SEO and GEO scores, grouped issue impacts, and page-only scores by path. */
+export function computeDualScore({ issues, pages }: Pick<AuditResult, "issues" | "pages">) {
+  const ok = pages.filter((page) => page.ok);
+  const result = scoreIssues(issues, ok.length);
+  const perPage = new Map<string, Record<ScoreKind, number>>();
+  for (const page of ok) {
+    const path = pathOf(page.url);
+    const { scores } = scoreIssues(issues.filter((i) => i.scope === "page" && i.where === path), 1);
+    perPage.set(path, { seo: scores.seo.value, geo: scores.geo.value });
+  }
+  return { ...result, perPage };
+}

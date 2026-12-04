@@ -7,9 +7,13 @@ import {
   checkPageRobots, checkCanonicalTarget, hasNoindex,
 } from "./checks.js";
 import { computeScore } from "./score.js";
+import { computeDualScore } from "./dual-score.js";
 import type { AuditOptions, AuditResult, CanonicalTarget, FetchResult, Issue, PageResult, PageSpeed, SiteData } from "./types.js";
 
 export const DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; geocheck; +https://github.com/Axeeh/geocheck)";
+
+/** Keep the same legacy score inputs for CLI thresholds and historical baselines. */
+const DUAL_SCORE_ONLY = new Set(["nosnippet", "same-as-missing", "no-dates", "no-author", "heading-skip"]);
 
 /** Thrown when the home page gives no answer at all: nothing was checked, so nothing can be concluded. */
 export class UnreachableError extends Error {
@@ -104,7 +108,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       return { url, status: r2.status, location: r2.headers?.get("location") ?? null };
     }))));
   }
-  issues.push(...checkSitemap({ count: sm.urls.length, candidates, urls: sm.urls }, sitemapStatus, { origin, isLocal }));
+  issues.push(...checkSitemap({ count: sm.urls.length, candidates, urls: sm.urls, read: sm.read }, sitemapStatus, { origin, isLocal }));
 
   // Seed from the sitemap and also follow internal links, within the page limit.
   let pageUrls = isLocal ? smUrls : smUrls.filter((u) => {
@@ -180,7 +184,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     issues.push(...checkCanonicalTarget(p, canonicalTargets.get(url)!));
   }
   const { nap, geo } = summarize(ok, options.phonePrefix);
-  issues.push(...checkSiteWide(ok, { nap, geo, llmsTxt }, origin));
+  issues.push(...checkSiteWide(ok, { nap, geo, llmsTxt }, origin, start.href));
 
   // PageSpeed Insights (optional, public sites only)
   let pageSpeed: PageSpeed | undefined;
@@ -212,7 +216,12 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     ...(pageSpeed ? { pageSpeed } : {}),
   };
   const sorted = sortIssues(issues);
-  return { site, pages, issues: sorted, score: computeScore(sorted, ok.length) };
+  const { scores } = computeDualScore({ issues: sorted, pages });
+  return {
+    site, pages, issues: sorted,
+    score: computeScore(sorted.filter((i) => !DUAL_SCORE_ONLY.has(i.id)), ok.length),
+    scores: { seo: scores.seo.value, geo: scores.geo.value },
+  };
 }
 
 async function runPageSpeed(http: ReturnType<typeof createFetcher>, url: string, key?: string): Promise<PageSpeed> {

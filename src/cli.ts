@@ -1,12 +1,16 @@
 #!/usr/bin/env node
+import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
 import { runAudit, UnreachableError } from "./audit.js";
+import { DEFAULT_PORT, startDashboardServer } from "./server.js";
 import { formatMarkdown } from "./report/markdown.js";
 import { formatText } from "./report/text.js";
 import { formatHtml } from "./report/html.js";
 import { compareAudits, readBaseline } from "./compare.js";
+import { normalizeUrl } from "./target.js";
+import { ga4Command, logsCommand, visibilityCommand } from "./commands.js";
 import type { AuditResult, Severity } from "./types.js";
 
 const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
@@ -19,6 +23,12 @@ How findable is a website on Google and in AI answer engines?
 
 Usage
   geocheck <url> [options]
+  geocheck serve [--port 4747] [--no-open]   Open the interactive dashboard
+  geocheck visibility <config.json>          Ask AI engines your customers' questions:
+                                             are you named, cited, or someone else?
+  geocheck logs <access.log...>              AI crawlers, live-answer fetches and
+                                             visits from AI assistants in server logs
+  geocheck ga4                               GA4 channel for visits from AI assistants
 
 Options
   --format <text|md|json|html> Output format (default: text)
@@ -39,18 +49,23 @@ Options
   -h, --help                Show this help
   -v, --version             Show the version
 
+Dashboard (geocheck serve)
+  Runs on 127.0.0.1 only. Type a site, a localhost URL or a folder on disk
+  and get two separate 0-100 scores, SEO and GEO, with what to fix first.
+  --port <n>                Port (default: 4747)
+  --no-open                 Do not open the browser
+  --history-dir <dir>       Where reports are kept (default: ~/.geocheck/history)
+
+Run geocheck <command> --help for the options of visibility, logs and ga4.
+
 Examples
+  geocheck serve
   geocheck example.com
   geocheck http://localhost:4321 --max-pages 50
   geocheck https://example.com --format md -o report.md --fail-on high
 `;
 
 const SEVERITY_RANK: Record<Severity, number> = { high: 3, medium: 2, low: 1, info: 0 };
-
-function normalizeUrl(input: string): string {
-  const withScheme = /^https?:\/\//i.test(input) ? input : `${/^(localhost|127\.)/.test(input) ? "http" : "https"}://${input}`;
-  return new URL(withScheme).href;
-}
 
 function positiveInt(name: string, value: string | undefined, fallback: number): number {
   if (value === undefined) return fallback;
@@ -67,6 +82,10 @@ function render(result: AuditResult, format: string, color: boolean): string {
 }
 
 export async function main(argv: string[]): Promise<number> {
+  if (argv[0] === "serve") return serve(argv.slice(1));
+  if (argv[0] === "visibility") return visibilityCommand(argv.slice(1), version);
+  if (argv[0] === "logs") return logsCommand(argv.slice(1));
+  if (argv[0] === "ga4") return ga4Command(argv.slice(1));
   let args;
   try {
     args = parseArgs({
@@ -172,6 +191,74 @@ export async function main(argv: string[]): Promise<number> {
     if (result.comparison.added.some((i) => SEVERITY_RANK[i.severity] >= rank) ||
       result.comparison.changed.some((i) => SEVERITY_RANK[i.after.severity] >= rank && SEVERITY_RANK[i.after.severity] > SEVERITY_RANK[i.before.severity])) return EXIT.threshold;
   }
+  return EXIT.ok;
+}
+
+function openBrowser(url: string): void {
+  const [cmd, args] = process.platform === "win32" ? ["cmd", ["/c", "start", "", url]]
+    : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
+  try {
+    spawn(cmd, args, { stdio: "ignore", detached: true, windowsHide: true }).on("error", () => {}).unref();
+  } catch {
+    /* no browser available: the URL is printed anyway */
+  }
+}
+
+async function serve(argv: string[]): Promise<number> {
+  let v;
+  try {
+    v = parseArgs({
+      args: argv,
+      options: {
+        port: { type: "string" },
+        "no-open": { type: "boolean", default: false },
+        "history-dir": { type: "string" },
+        help: { type: "boolean", short: "h", default: false },
+      },
+    }).values;
+    if (v.help) { process.stdout.write(HELP); return EXIT.ok; }
+  } catch (e) {
+    process.stderr.write(`${(e as Error).message}
+
+Run geocheck --help for usage.
+`);
+    return EXIT.usage;
+  }
+  let port: number;
+  try {
+    port = v.port === undefined ? DEFAULT_PORT : Number(v.port);
+    if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`--port must be between 0 and 65535, got "${v.port}"`);
+  } catch (e) {
+    process.stderr.write(`${(e as Error).message}
+`);
+    return EXIT.usage;
+  }
+  let dash;
+  try {
+    dash = await startDashboardServer({
+      port,
+      historyDir: v["history-dir"],
+      log: (line) => process.stderr.write(`  ${line}
+`),
+    });
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    process.stderr.write(code === "EADDRINUSE"
+      ? `Port ${port} is busy. Is geocheck serve already running? Try --port ${port + 1}.
+`
+      : `Could not start the dashboard: ${(e as Error).message}
+`);
+    return EXIT.usage;
+  }
+  process.stdout.write(`geocheck ${version} dashboard: ${dash.url}
+Press Ctrl+C to stop.
+`);
+  if (!v["no-open"]) openBrowser(dash.url);
+  await new Promise<void>((resolve) => {
+    const stop = () => { void dash.close().then(resolve); };
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+  });
   return EXIT.ok;
 }
 

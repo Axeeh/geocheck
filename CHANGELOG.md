@@ -8,6 +8,29 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `geocheck visibility`: asks ChatGPT, Perplexity, Gemini and Claude (their
+  APIs, web search on, your keys) the questions customers ask and reports
+  mention, citation and source rates with 95% intervals, position among the
+  brands named, share of voice against competitors, the most cited sites and
+  a per-question table. `--runs`, `--dry-run`, and `--baseline` comparisons
+  that mark changes within sampling noise. Failed calls are not measured,
+  never "not mentioned".
+- `geocheck logs`: AI search crawlers, live-answer fetches (the pages
+  ChatGPT-User, Perplexity-User and Claude-User read), training crawlers,
+  answer engines refused with 401/403/429, and visits from AI assistants by
+  referrer or `utm_source`, from combined or JSON logs, plain or gzipped.
+- `geocheck ga4`: the regex and steps for a GA4 "AI assistants" channel.
+- Public `runVisibility`, `analyzeAnswer`, `compareVisibility`,
+  `analyzeLogFiles`, `classifyUserAgent`, `classifyReferrer` and related APIs.
+- `geocheck serve`: an interactive local dashboard for a site, a localhost
+  URL or a folder on disk, with two separate 0-100 scores (SEO and GEO),
+  pillar breakdowns, findings ranked by points gained with bilingual
+  (English and Italian) fixes and snippets, a what-if simulator, history and
+  an evidence view. Loopback-only, with Host and Origin checks.
+- Separate SEO and GEO scores (`computeDualScore`, `toDashboardReport`) and
+  new rules: `nosnippet`, `same-as-missing`, `no-dates`, `no-author`,
+  `citation-url-invalid`, `no-structured-content`, `heading-skip` and the
+  informational `ai-training-blocked:<bot>`.
 - Self-contained HTML reports with severity/category filters, search, readable
   page evidence, and explicit coverage limits. Reports work offline.
 - `--baseline` JSON audit comparisons in text, Markdown, JSON, and HTML.

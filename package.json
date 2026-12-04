@@ -16,7 +16,10 @@
   },
   "files": [
     "dist",
-    "docs/checks.md"
+    "web",
+    "docs/checks.md",
+    "docs/dashboard.md",
+    "docs/visibility.md"
   ],
   "engines": {
     "node": ">=20"
@@ -27,6 +30,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "dev": "tsx src/cli.ts",
+    "serve": "tsx src/cli.ts serve",
     "prepublishOnly": "pnpm run typecheck && pnpm run test && pnpm run build"
   },
   "keywords": [

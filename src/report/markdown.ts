@@ -1,4 +1,5 @@
 import { CATEGORIES } from "../score.js";
+import { computeDualScore } from "../dual-score.js";
 import { pathOf } from "../checks.js";
 import { CATEGORY_LABEL } from "./labels.js";
 import type { AuditResult } from "../types.js";
@@ -12,6 +13,8 @@ export function formatMarkdown({ site, pages, issues, score, comparison }: Audit
   L.push(`Date: ${site.date} · pages audited: ${pages.length}${site.sitemap.crawled ? " (crawled from links, no sitemap)" : " (sitemap and internal links)"} · URLs in sitemap: ${site.sitemap.count}`, "");
   if (site.coverage?.truncated || site.coverage?.sitemapTruncated) L.push("Coverage limited by --max-pages or --max-check. This report is a sample, not the whole site.", "");
 
+  const { scores } = computeDualScore({ pages, issues });
+  L.push(`SEO ${scores.seo.value}/100  ·  GEO ${scores.geo.value}/100`, "");
   L.push("## Score", "", "| Category | Score |", "|---|---|");
   for (const c of CATEGORIES) L.push(`| ${CATEGORY_LABEL[c]} | ${score.categories[c]} |`);
   L.push(`| **Overall** | **${score.overall}** |`, "");

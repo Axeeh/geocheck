@@ -4,8 +4,9 @@ Every issue geocheck reports has a stable id. Scope `site` means the rule
 fires once for the whole site; `page` means it fires per page and its score
 cost grows with the share of pages affected (see the README).
 
-Severity guide: **high** costs visibility now, **medium** is a clear gain for
-contained work, **low** is hygiene, **info** is context with no score cost.
+Severity describes the finding. In the legacy score, **info** costs zero.
+The dashboard uses separate SEO and GEO rule weights. Informational content
+heuristics can affect GEO. Training and user-fetch restrictions carry no penalty.
 
 ## Crawl & index
 
@@ -21,7 +22,7 @@ contained work, **low** is hygiene, **info** is context with no score cost.
 | `user-fetch-restricted:<bot>` | info | site | User-triggered fetcher is disallowed. Kept separate from search eligibility, with no score cost. |
 | `robots-no-sitemap` | low | site | robots.txt has no `Sitemap:` line. |
 | `search-bot-blocked` | high | site | Googlebot or Bingbot is blocked from crawling the whole site. URLs may still be indexed without their content. |
-| `sitemap-missing` | medium | site | No readable sitemap at the robots.txt location or the usual paths. |
+| `sitemap-missing` | medium | site | No readable sitemap at the robots.txt location or the usual paths. An unavailable response leaves this unmeasured when no candidate could be verified. |
 | `sitemap-foreign-urls` | high | site | Sitemap URLs on another host or protocol, usually a leftover from a migration. |
 | `sitemap-url-redirect` | medium | site | Sitemap URLs that redirect. List the final URL. |
 | `sitemap-url-error` | high | site | Sitemap URLs that answer 4xx/5xx or nothing. |
@@ -49,6 +50,7 @@ contained work, **low** is hygiene, **info** is context with no score cost.
 | `lang-missing` | low | page | No `lang` on `<html>`. |
 | `og-image-missing` / `og-image-relative` | low | page | Shared links get no preview, or a broken one. |
 | `h1-missing` / `h1-multiple` | medium / low | page | No H1, or several. |
+| `heading-skip` | low | page | A heading opens a subsection more than one level deeper than the preceding heading, for example H2 to H4. |
 | `img-alt-missing` | medium | page | Images without an `alt` attribute (an empty `alt=""` counts as present: it is right for decoration). |
 | `thin-content` | medium | page | Under 150 words of content outside nav, header and footer. Can be fine on a gallery: judge it. |
 | `jsonld-invalid` | high | page | A JSON-LD block that does not parse: engines ignore all of it. |
@@ -60,13 +62,20 @@ contained work, **low** is hygiene, **info** is context with no score cost.
 
 | Id | Severity | Scope | What and why |
 |---|---|---|---|
-| `ai-bot-blocked:<bot>` | high | site | An AI **search** crawler (OAI-SearchBot, PerplexityBot, Claude-SearchBot) is blocked: that engine cannot fetch the page to answer. Training crawlers are listed but never flagged. |
+| `ai-bot-blocked:<bot>` | high | site | An AI **search** crawler (OAI-SearchBot, PerplexityBot, Claude-SearchBot) is blocked: that engine cannot fetch the page under the declared rules. |
+| `ai-training-blocked:<bot>` | info | site | An AI training crawler is blocked site-wide. This is a declared preference with no score cost. |
 | `js-rendered-content` | high | page | Under 60 words in the served HTML and 5+ scripts: the content is drawn by JavaScript, which AI crawlers generally do not run. |
+| `nosnippet` | medium | page | A generic or Googlebot robots directive sets `nosnippet` or `max-snippet:0`, or supported `data-nosnippet` elements cover at least half the measured content words. Google applies preview controls to its AI features. |
 | `jsonld-missing-home` | medium | site | No JSON-LD on the home page: the business is not described as an entity (name, address, phone, same-as profiles). |
 | `entity-split` | medium | site | Business-type JSON-LD with different `@id`s across pages: one business looks like several. |
+| `same-as-missing` | low | site | Business or organization JSON-LD was found without HTTP(S) profile links in `sameAs`. |
 | `no-question-headings` | info | site | No heading phrased as a question. |
 | `no-answer-blocks` | info | site | No 40-60 word first paragraph after an H2/H3, the length that can be quoted as a standalone answer. |
-| `llms-txt-missing` | low | site | No `/llms.txt`. A weak signal: no major engine has confirmed using it. Kept low on purpose. |
+| `no-structured-content` | info | page | No lists or tables detected in a page with at least 150 content words or article-like markup. Evaluate whether this format helps the reader. |
+| `no-dates` | low | site | No `datePublished`, `dateModified` or `<time datetime>` dates on any measured content page. |
+| `no-author` | low | page | An article-like page has no recognized structured author, author meta tag, author link or byline. |
+| `citation-url-invalid` | info | page | A quotation declares a `cite` attribute that does not resolve to an HTTP(S) URL. The audit checks the address syntax without fetching the source. |
+| `llms-txt-missing` | low | site | No `/llms.txt` (404, 410 or an HTML fallback). A weak signal: no major engine has confirmed using it. An unavailable response leaves this unmeasured. |
 
 ## Local
 
@@ -81,6 +90,14 @@ The audit follows internal links even with a sitemap, within `--max-pages`.
 Sitemap membership is recorded per page. Canonical targets are fetched once per
 unique same-origin HTTP(S) URL; foreign targets are flagged without fetching them.
 An audit is a sample when the page or sitemap-check limit is reached.
+
+The dashboard combines four SEO pillars (crawl 35%, on-page 30%, technical
+25%, local 10%) and five GEO pillars (access 35%, entity 25%, content 25%,
+attribution 12%, optional signals 3%). Each pillar starts at 100. Page-level
+penalties retain half their base weight and scale up to the full weight when
+all measured pages are affected. The audit rounds penalties to the nearest
+quarter-point so the dashboard can recompute the same score when a finding is
+marked fixed. The original CLI threshold uses the legacy score.
 
 - [Google robots.txt specification](https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec)
 - [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html)

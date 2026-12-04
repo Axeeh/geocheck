@@ -1,6 +1,6 @@
 import type { AuditComparison, AuditResult, Category, Issue } from "./types.js";
 import { CATEGORIES } from "./score.js";
-import { pathOf } from "./checks.js";
+import { isBusinessType, isContentPage, llmsMeasured, pathOf, sitemapReadUnavailable } from "./checks.js";
 
 const key = (issue: Issue) => JSON.stringify([
   issue.id, issue.category, issue.scope, issue.where ?? "",
@@ -17,6 +17,7 @@ export function compareAudits(before: AuditResult, after: AuditResult): AuditCom
   }
   const beforePaths = pagePaths(before);
   const afterPaths = pagePaths(after);
+  const parsedAfter = after.pages.filter((p) => p.ok);
   const samePages = sameSet(beforePaths, afterPaths);
   const warnings: string[] = [];
   const comparable = samePages && !before.site.coverage?.truncated && !after.site.coverage?.truncated &&
@@ -24,13 +25,18 @@ export function compareAudits(before: AuditResult, after: AuditResult): AuditCom
   if (!comparable) warnings.push("Page coverage differs, is truncated, or includes failed fetches. Absence of a site-wide finding is not a confirmed fix.");
   if (before.site.coverage?.sitemapTruncated || after.site.coverage?.sitemapTruncated) warnings.push("Sitemap status checks were limited; this comparison does not cover every sitemap URL.");
   const observed = (i: Issue): boolean => {
-    if (i.id.includes("bot-blocked") || i.id.startsWith("robots-") || i.id.startsWith("user-fetch-restricted:")) {
+    if (i.id.includes("bot-blocked") || i.id.startsWith("robots-") || i.id.startsWith("user-fetch-restricted:") || i.id.startsWith("ai-training-blocked:")) {
       if (after.site.bots.some((b) => b.status === "unknown")) return false;
     }
     if (i.id.startsWith("canonical-target-") && after.issues.some((j) => j.id === "canonical-target-unverified" && j.where === i.where)) return false;
     if (i.id.startsWith("pagespeed-") && after.site.pageSpeed?.performance === undefined) return false;
-    if (i.id === "llms-txt-missing" && after.site.llmsTxt.status === 0) return false;
-    if (i.id.startsWith("sitemap-") && (after.site.sitemapStatus.some((s) => s.status === 0) || after.site.coverage?.sitemapTruncated || after.site.sitemap.read.some((s) => s.status === 0))) return false;
+    if (i.id === "llms-txt-missing" && !llmsMeasured(after.site.llmsTxt)) return false;
+    if (i.id === "no-author" && !parsedAfter.some((p) => pathOf(p.url) === i.where && p.contentSignals?.article)) return false;
+    if (i.id === "citation-url-invalid" && !parsedAfter.some((p) => pathOf(p.url) === i.where && p.contentSignals?.citationLinks)) return false;
+    if (i.id === "no-dates" && !parsedAfter.some((p) => isContentPage(p) && p.contentSignals)) return false;
+    if (i.id === "same-as-missing" && !parsedAfter.some((p) => p.jsonld.some((j) => isBusinessType(j.type) && j.sameAs !== undefined))) return false;
+    if (i.id === "no-structured-content" && !parsedAfter.some((p) => pathOf(p.url) === i.where && isContentPage(p) && p.contentSignals)) return false;
+    if (i.id.startsWith("sitemap-") && (after.site.sitemapStatus.some((s) => s.status === 0) || after.site.coverage?.sitemapTruncated || sitemapReadUnavailable(after.site.sitemap.read))) return false;
     return i.scope === "page" ? afterPaths.has(i.where ?? "") : comparable;
   };
   // Several findings can share a rule and location (e.g. Googlebot and Bingbot).

@@ -80,7 +80,11 @@ function parseJsonLd(html: string): JsonLdItem[] {
           id: typeof it["@id"] === "string" ? it["@id"] : null,
           telephone: typeof it.telephone === "string" ? it.telephone : null,
           hasRating: Boolean(it.aggregateRating || it.review),
-          sameAs: ([] as unknown[]).concat(it.sameAs ?? []).length,
+          sameAs: ([] as unknown[]).concat(it.sameAs ?? []).filter((link) => typeof link === "string" && /^https?:\/\/\S+$/i.test(link.trim())).length,
+          hasDate: [it.datePublished, it.dateModified].some(hasDate),
+          hasAuthor: ([] as unknown[]).concat(it.author ?? []).some((author) =>
+            typeof author === "string" ? Boolean(author.trim()) : author !== null && typeof author === "object" &&
+              Object.entries(author).some(([key, value]) => (key === "name" || key === "@id" || key === "url") && typeof value === "string" && Boolean(value.trim()))),
         });
       }
     } catch (e) {
@@ -88,6 +92,43 @@ function parseJsonLd(html: string): JsonLdItem[] {
     }
   }
   return out;
+}
+
+const hasDate = (value: unknown): boolean =>
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value.trim()) && Number.isFinite(Date.parse(value.trim()));
+
+export function blocksSnippets(value: string | null, header = false): boolean {
+  let agent = "";
+  return (value ?? "").split(/[,;]/).some((part) => {
+    const selector = header && /^\s*([\w-]+)\s*:\s*/.exec(part);
+    if (selector && !/^(?:unavailable_after|max-(?:snippet|image-preview|video-preview))$/i.test(selector[1])) {
+      agent = selector[1].toLowerCase();
+      part = part.slice(selector[0].length);
+    }
+    return (!agent || agent === "googlebot") && /(?:^|\s)(nosnippet|max-snippet\s*:\s*0)(?=$|\s)/i.test(part);
+  });
+}
+
+/** Count text within Google's supported data-nosnippet elements, including nested elements once. */
+function noSnippetWords(body: string): number {
+  const starts: { tag: string; excluded: boolean }[] = [];
+  let excluded = 0;
+  let previous = 0;
+  let words = 0;
+  for (const match of body.matchAll(/<(\/?)(span|div|section)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)) {
+    if (excluded) words += countWords(clean(body.slice(previous, match.index)));
+    previous = match.index + match[0].length;
+    const tag = match[2].toLowerCase();
+    if (!match[1]) {
+      const hidden = Object.hasOwn(attrs(match[0]), "data-nosnippet");
+      starts.push({ tag, excluded: hidden });
+      if (hidden) excluded++;
+      continue;
+    }
+    const opening = starts.at(-1);
+    if (opening?.tag === tag && starts.pop()?.excluded) excluded--;
+  }
+  return words + (excluded ? countWords(clean(body.slice(previous))) : 0);
 }
 
 export function parsePage(url: string, html: string, { origin, phonePrefix }: { origin: string; phonePrefix?: string }): PageData {
@@ -105,11 +146,18 @@ export function parsePage(url: string, html: string, { origin, phonePrefix }: { 
 
   const body = mainHtml(html);
   const text = clean(body);
+  const jsonld = parseJsonLd(html);
+  const citations = [...tags(body, "blockquote"), ...tags(body, "q")].filter((tag) => Object.hasOwn(tag, "cite"));
+  const invalidCitationLinks = citations.filter(({ cite }) => {
+    try { return !cite.trim() || !/^https?:$/.test(new URL(cite, url).protocol); }
+    catch { return true; }
+  }).length;
   const headings = [...stripNoise(html).matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)].map((m) => ({
     level: Number(m[1]),
     text: clean(m[2]),
   }));
   const questionHeadings = headings.filter((h) => h.level > 1 && /\?\s*$/.test(h.text)).map((h) => h.text);
+  const skipped = headings.findIndex((h, i) => i > 0 && h.level > headings[i - 1].level + 1);
 
   // Answer blocks: the first paragraph after each H2/H3. 40-60 words can be quoted on its own.
   const blocks: { heading: string; words: number }[] = [];
@@ -164,10 +212,24 @@ export function parsePage(url: string, html: string, { origin, phonePrefix }: { 
     scripts: (html.match(/<script\b/gi) || []).length,
     imgCount: imgs.length,
     imgNoAlt,
-    jsonld: parseJsonLd(html),
+    jsonld,
     tel,
     mail,
     whatsapp,
     internal: [...internal],
+    contentSignals: {
+      snippetRestricted: metas.some(({ name, content }) => /^(robots|googlebot)$/i.test(name ?? "") && blocksSnippets(content ?? null)),
+      noSnippetWords: noSnippetWords(body),
+      headingSkip: skipped === -1 ? null : `H${headings[skipped - 1].level} to H${headings[skipped].level}`,
+      article: /<article\b/i.test(body) || meta("og:type")?.toLowerCase() === "article" ||
+        jsonld.some((item) => /(?:^|[,/#])(?:[\w]*Article|BlogPosting|LiveBlogPosting|Report)(?:,|$)/i.test(item.type ?? "")),
+      dated: jsonld.some((item) => item.hasDate) || tags(body, "time").some(({ datetime }) => hasDate(datetime)),
+      attributed: jsonld.some((item) => item.hasAuthor) || /<a\b[^>]*\brel\s*=\s*(?:"[^"]*\bauthor\b[^"]*"|'[^']*\bauthor\b[^']*'|author(?=[\s>]))/i.test(body) ||
+        /<([a-z][\w-]*)\b[^>]*\bclass\s*=\s*["'][^"']*\bbyline\b[^"']*["'][^>]*>\s*[^<\s]/i.test(body) ||
+        /\S/.test(meta("author") ?? ""),
+      hasListOrTable: /<(?:ul|ol|dl|table)\b[^>]*>[\s\S]*?<(?:li|dt|tr)\b/i.test(body),
+      citationLinks: citations.length,
+      invalidCitationLinks,
+    },
   };
 }

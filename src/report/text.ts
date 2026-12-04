@@ -1,4 +1,5 @@
 import { CATEGORIES } from "../score.js";
+import { computeDualScore } from "../dual-score.js";
 import { CATEGORY_LABEL } from "./labels.js";
 import type { AuditResult, Severity } from "../types.js";
 import { formatComparison } from "./comparison.js";
@@ -18,12 +19,14 @@ export function formatText(result: AuditResult, { color = false, limit = 15 }: T
   const sevLabel: Record<Severity, string> = { high: c("red", "HIGH  "), medium: c("yellow", "MEDIUM"), low: c("cyan", "LOW   "), info: c("dim", "INFO  ") };
 
   const { site, pages, issues, score } = result;
+  const { scores } = computeDualScore(result);
   const L: string[] = [];
   L.push(`${c("bold", "geocheck")}  ${site.start}  ${c("dim", site.date)}`);
   if (site.redirectedFrom) L.push(c("dim", `(${site.redirectedFrom} redirects here, so this is the host audited)`));
   L.push(c("dim", `${pages.length} pages audited (${site.sitemap.crawled ? "crawled from links, no sitemap" : "sitemap and internal links"}), ${site.sitemap.count} URLs in sitemap`));
   if (site.coverage?.truncated || site.coverage?.sitemapTruncated) L.push("Coverage limited by --max-pages or --max-check; this is a sample, not the whole site.");
   L.push("");
+  L.push(`SEO ${scores.seo.value}/100  ·  GEO ${scores.geo.value}/100`);
   L.push(`${c("bold", "Score")}  ${c(tone(score.overall), c("bold", `${score.overall}/100`))}`);
   for (const cat of CATEGORIES) {
     const n = score.categories[cat];

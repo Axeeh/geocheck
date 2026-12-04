@@ -19,6 +19,24 @@ Read `README.md` for the user view and `docs/checks.md` for every rule.
   `src/compare.ts`: baseline validation and conservative audit comparisons.
   `src/report/html.ts`: self-contained browser report with escaped content.
   `src/cli.ts`: argument parsing, baseline/regression gates, and exit codes. `src/index.ts`: public API.
+- Dashboard (`geocheck serve`): `src/dashboard/contract.ts` is the data and
+  HTTP contract shared by engine, server and UI; read it first.
+  `src/dual-score.ts`: the separate SEO and GEO scores (pillars, per-rule
+  impact). `src/advice.ts`: per-rule why / how-to-fix / snippet in English and
+  Italian. `src/dashboard/report.ts`: `toDashboardReport`. `src/server.ts`:
+  loopback-only API, SSE progress, history in `~/.geocheck/history`.
+  `src/static-server.ts`: serves a local folder for folder audits.
+  `src/target.ts`: URL or folder input. `web/`: the UI, plain HTML/CSS/ES
+  modules with no build step and no external assets; `web/?mock=1` runs it on
+  `web/fixtures/` without the server. Docs: `docs/dashboard.md`.
+- Measuring the outcome (docs: `docs/visibility.md`): `src/ai-agents.ts` is
+  the single list of AI user agents (search / user / training) and assistant
+  referrers, shared by `logs` and `ga4`. `src/logs.ts`: log parsing and the
+  streaming analysis. `src/visibility/`: `config.ts` (validation),
+  `engines.ts` (one raw-HTTP adapter per provider, the only network code
+  there), `analyze.ts` (pure matching, Wilson rates, baseline comparison),
+  `run.ts` (orchestrator with retries), `report.ts`. `src/commands.ts`: the
+  `visibility`, `logs` and `ga4` subcommands.
 - `tests/`: vitest, against an in-memory fake site (`tests/helpers.ts`), plus CLI integration
   tests using a temporary loopback-only HTTP server.
 - `action.yml`: composite GitHub Action that runs the published package.
@@ -29,7 +47,14 @@ Read `README.md` for the user view and `docs/checks.md` for every rule.
 pnpm install                      # virtual store in .pnpm-store.nosync (iCloud)
 pnpm run typecheck && pnpm test
 pnpm run build && node dist/cli.js https://example.com
+pnpm run serve                    # dashboard on http://127.0.0.1:4747
 ```
+
+The dashboard server must stay loopback-only, keep the Host and Origin checks,
+and the UI must keep working offline (CSP `default-src 'self'`). The UI
+recomputes scores client-side from `Finding.impact` and pillar weights: any
+change to the scoring formula must change both sides and the test that
+recomputes it.
 
 Set `npm_config_store_dir="$TMPDIR/pnpm-store"` when the sandbox blocks the
 global pnpm store. The Bash sandbox blocks DNS for Node: a real-site run exits
@@ -39,7 +64,13 @@ tool working as designed, never "site down".
 ## Rules
 
 - Zero runtime dependencies. Dev dependencies only.
-- Checks stay pure functions; network only in `fetch.ts` and `audit.ts`.
+- Checks stay pure functions; network only in `fetch.ts`, `audit.ts` and
+  `visibility/engines.ts`. Tests never call a paid API: inject `fetchImpl` or
+  `ask`, and the CLI tests strip provider keys from the environment.
+- In visibility reports a failed call is "not measured", never "not
+  mentioned", and comparisons must not call a change real when it is within
+  sampling noise. Provider model ids change often: defaults live only in
+  `ENGINES` in `visibility/engines.ts`.
 - "Not measured" is never "missing": unreadable robots.txt is `unknown`, a
   home with no answer throws `UnreachableError` (exit 2).
 - Search crawlers, training crawlers, and user-triggered fetchers are separate.

@@ -49,6 +49,8 @@ export interface JsonLdItem {
   telephone?: string | null;
   hasRating?: boolean;
   sameAs?: number;
+  hasDate?: boolean;
+  hasAuthor?: boolean;
   error?: string;
 }
 
@@ -81,6 +83,18 @@ export interface PageData {
   mail: string[];
   whatsapp: boolean;
   internal: string[];
+  /** Additional measurements used by the dashboard checks. */
+  contentSignals?: {
+    snippetRestricted: boolean;
+    noSnippetWords: number;
+    headingSkip: string | null;
+    article: boolean;
+    dated: boolean;
+    attributed: boolean;
+    hasListOrTable: boolean;
+    citationLinks: number;
+    invalidCitationLinks: number;
+  };
 }
 
 export type PageResult =
@@ -137,6 +151,8 @@ export interface AuditResult {
   pages: PageResult[];
   issues: Issue[];
   score: ScoreCard;
+  /** Separate dashboard scores. Older JSON baselines omit them. */
+  scores?: { seo: number; geo: number };
   comparison?: AuditComparison;
 }
 
