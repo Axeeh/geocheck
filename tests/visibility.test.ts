@@ -160,9 +160,9 @@ describe("askEngine requests", () => {
 });
 
 describe("runVisibility", () => {
-  const fakeAsk = (answers: Record<EngineId, (prompt: string) => EngineAnswer | Error>) =>
+  const fakeAsk = (answers: Partial<Record<EngineId, (prompt: string) => EngineAnswer | Error>>) =>
     async (engine: EngineId, o: { prompt: string }) => {
-      const r = answers[engine](o.prompt);
+      const r = answers[engine]!(o.prompt);
       if (r instanceof Error) throw r;
       return r;
     };

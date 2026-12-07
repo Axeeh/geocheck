@@ -112,7 +112,7 @@ requests, and keeps reports in `~/.geocheck/history`. Options: `--port`,
 `--no-open`, `--history-dir`. Details and the HTTP API:
 [docs/dashboard.md](docs/dashboard.md).
 
-## Measure AI visibility
+## Measure AI visibility (experimental)
 
 An audit says whether a site is ready to be cited. These commands measure
 whether it is, with the same questions every month:
@@ -130,6 +130,13 @@ with web search on (bring your own keys) and reports how often each one
 your **share of voice** against competitors, and which sites it cites
 instead. Rates carry 95% intervals, failed calls are never counted as "not
 mentioned", and `--baseline` separates real changes from noise.
+
+No API keys? `--engines codex,claude-code` runs the Codex and Claude Code
+CLIs you are already signed in to, on your ChatGPT or Claude subscription,
+with no per-call billing (concurrency defaults to 1, minimal allowlisted
+environment, shell disabled). Their answers come from coding agents rather
+than the consumer apps, so treat them as a trend and check your provider's
+subscription terms before running large batches.
 
 ```
              Mentioned         Cited             In sources  Position  Share of voice
@@ -220,7 +227,7 @@ full current report independently. Baselines must be JSON, not HTML or Markdown.
 
 The action writes the Markdown report to the job summary. Inputs: `url`
 (required), `fail-on` (default `high`), `min-score`, `max-pages`, `version`
-(npm version, default `latest`).
+(npm version, default `0.2.0`).
 
 ### As a library
 

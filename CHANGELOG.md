@@ -6,15 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
 ### Added
 
-- `geocheck visibility`: asks ChatGPT, Perplexity, Gemini and Claude (their
+- `geocheck visibility` (experimental): asks ChatGPT, Perplexity, Gemini and Claude (their
   APIs, web search on, your keys) the questions customers ask and reports
   mention, citation and source rates with 95% intervals, position among the
   brands named, share of voice against competitors, the most cited sites and
   a per-question table. `--runs`, `--dry-run`, and `--baseline` comparisons
   that mark changes within sampling noise. Failed calls are not measured,
   never "not mentioned".
+- `geocheck visibility --engines codex,claude-code` (experimental): runs the
+  same prompts through the signed-in Codex and Claude Code CLIs (your ChatGPT
+  or Claude subscription, no per-call billing). Each call runs in an empty
+  temporary folder with a minimal allowlisted environment (no API keys or host
+  tokens forwarded), shell tool disabled (`--disable shell_tool` on Codex,
+  `WebSearch,WebFetch` only on Claude Code), secret redaction on responses,
+  default concurrency 1, and strict terminal completion checks.
 - `geocheck logs`: AI search crawlers, live-answer fetches (the pages
   ChatGPT-User, Perplexity-User and Claude-User read), training crawlers,
   answer engines refused with 401/403/429, and visits from AI assistants by

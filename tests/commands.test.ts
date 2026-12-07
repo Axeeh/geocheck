@@ -26,7 +26,7 @@ describe("geocheck visibility", () => {
     const plan = await cli("visibility", path, "--dry-run", "--runs", "3");
     expect(plan.code).toBe(0);
     expect(plan.stdout).toContain("5 questions x 4 engines x 3 runs = 60 calls");
-    expect(plan.stdout).toContain("(no API key set)");
+    expect(plan.stdout).toContain("(no API key, set OPENAI_API_KEY)");
   });
   it("refuses to run without an API key or with a bad config", async () => {
     const path = join(dir, "v.json");

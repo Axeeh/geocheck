@@ -1,6 +1,6 @@
 {
   "name": "geocheck",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "How findable is a website on Google and in AI answer engines (ChatGPT, Perplexity, Claude, AI Overviews)? A zero-dependency SEO + GEO audit CLI.",
   "type": "module",
   "bin": {

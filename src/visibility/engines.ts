@@ -1,30 +1,48 @@
+import { askClaudeCode, askCodex, type SpawnCli } from "./cli-engines.js";
+import { EngineError } from "./errors.js";
 import type { EngineAnswer, EngineId, Source, VisibilityLocation } from "./types.js";
+
+export { EngineError };
 
 /**
  * One adapter per answer engine. Each calls the provider's HTTP API directly
  * (geocheck has no runtime dependencies) with the provider's web search on,
  * and no system prompt, so the answer is as close as an API allows to what a
  * person would get. API answers are not identical to the consumer apps:
- * the report says so.
+ * the report says so. The "cli" engines run a signed-in agent CLI instead
+ * (see cli-engines.ts): no API key, no per-call billing.
  */
 export interface EngineSpec {
   id: EngineId;
+  /** "api": billed per call, needs a key. "cli": a local signed-in CLI, uses the subscription. */
+  kind: "api" | "cli";
   label: string;
-  /** Environment variables holding the API key, first match wins. */
+  /** Environment variables holding the API key, first match wins (API engines). */
   envKeys: string[];
+  /** The command a CLI engine runs. */
+  command?: string;
+  /** For CLI engines a small model keeps a long run inside the subscription limits; "default" leaves it to the CLI. */
   defaultModel: string;
   /** Shown in the report when the engine cannot honour part of the setup. */
   locationNote?: string;
 }
 
 export const ENGINES: Record<EngineId, EngineSpec> = {
-  openai: { id: "openai", label: "ChatGPT (OpenAI API, web search)", envKeys: ["OPENAI_API_KEY"], defaultModel: "gpt-6.2-astra" },
-  perplexity: { id: "perplexity", label: "Perplexity (Agent API, fast)", envKeys: ["PERPLEXITY_API_KEY"], defaultModel: "fast" },
+  openai: { id: "openai", kind: "api", label: "ChatGPT (OpenAI API, web search)", envKeys: ["OPENAI_API_KEY"], defaultModel: "gpt-6.2-astra" },
+  perplexity: { id: "perplexity", kind: "api", label: "Perplexity (Agent API, fast)", envKeys: ["PERPLEXITY_API_KEY"], defaultModel: "fast" },
   gemini: {
-    id: "gemini", label: "Gemini (Google Search grounding)", envKeys: ["GEMINI_API_KEY", "GOOGLE_API_KEY"], defaultModel: "gemini-4-hydrogen",
+    id: "gemini", kind: "api", label: "Gemini (Google Search grounding)", envKeys: ["GEMINI_API_KEY", "GOOGLE_API_KEY"], defaultModel: "gemini-4-hydrogen",
     locationNote: "The Gemini API has no location setting: put the city in the question.",
   },
-  anthropic: { id: "anthropic", label: "Claude (Anthropic API, web search)", envKeys: ["ANTHROPIC_API_KEY"], defaultModel: "claude-opus-5-5" },
+  anthropic: { id: "anthropic", kind: "api", label: "Claude (Anthropic API, web search)", envKeys: ["ANTHROPIC_API_KEY"], defaultModel: "claude-opus-5-5" },
+  codex: {
+    id: "codex", kind: "cli", label: "ChatGPT (Codex CLI, subscription)", envKeys: [], command: "codex", defaultModel: "gpt-6.1-terra",
+    locationNote: "The Codex CLI has no location setting: put the city in the question.",
+  },
+  "claude-code": {
+    id: "claude-code", kind: "cli", label: "Claude (Claude Code CLI, subscription)", envKeys: [], command: "claude", defaultModel: "sonnet",
+    locationNote: "The Claude Code CLI has no location setting: put the city in the question.",
+  },
 };
 
 export interface AskOptions {
@@ -34,13 +52,8 @@ export interface AskOptions {
   location?: VisibilityLocation;
   fetchImpl?: typeof globalThis.fetch;
   timeoutMs?: number;
-}
-
-/** An HTTP failure worth retrying (rate limit, overload, network) or not. */
-export class EngineError extends Error {
-  constructor(message: string, readonly retryable: boolean) {
-    super(message);
-  }
+  /** CLI engines only: replaceable for tests. */
+  spawnCli?: SpawnCli;
 }
 
 async function post(url: string, headers: Record<string, string>, body: unknown, { fetchImpl = globalThis.fetch, timeoutMs = 120_000 }: Pick<AskOptions, "fetchImpl" | "timeoutMs">): Promise<Record<string, unknown>> {
@@ -193,6 +206,8 @@ const ASK: Record<EngineId, (o: AskOptions) => Promise<EngineAnswer>> = {
   perplexity: askPerplexity,
   gemini: askGemini,
   anthropic: askAnthropic,
+  codex: askCodex,
+  "claude-code": askClaudeCode,
 };
 
 /** Ask one engine one question. Throws EngineError. */

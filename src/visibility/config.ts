@@ -1,6 +1,10 @@
 import type { EngineId, VisibilityConfig } from "./types.js";
 
-export const ENGINE_IDS: EngineId[] = ["openai", "perplexity", "gemini", "anthropic"];
+export const ENGINE_IDS: EngineId[] = ["openai", "perplexity", "gemini", "anthropic", "codex", "claude-code"];
+/** Engines that need an API key and are used by default when it is set. */
+export const API_ENGINE_IDS: EngineId[] = ["openai", "perplexity", "gemini", "anthropic"];
+/** Engines that run a signed-in CLI on the subscription: used only when asked for. */
+export const CLI_ENGINE_IDS: EngineId[] = ["codex", "claude-code"];
 
 function strings(value: unknown, field: string): string[] {
   if (value === undefined) return [];

@@ -1,5 +1,9 @@
-/** Answer engines geocheck can ask, each through its own API with web search on. */
-export type EngineId = "openai" | "perplexity" | "gemini" | "anthropic";
+/**
+ * Answer engines geocheck can ask: four provider APIs with web search on
+ * (billed per call), and two signed-in agent CLIs that use the person's
+ * ChatGPT or Claude subscription instead.
+ */
+export type EngineId = "openai" | "perplexity" | "gemini" | "anthropic" | "codex" | "claude-code";
 
 export interface Competitor {
   name: string;

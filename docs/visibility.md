@@ -7,7 +7,7 @@ indirect one:
 
 | Command | Answers | Needs |
 |---|---|---|
-| `geocheck visibility` | When customers ask, do ChatGPT, Perplexity, Gemini and Claude name you, cite you, or someone else? | API keys (billed per call) |
+| `geocheck visibility` | When customers ask, do ChatGPT, Perplexity, Gemini and Claude name you, cite you, or someone else? | API keys (billed per call), or the Codex and Claude Code CLIs on your subscription |
 | `geocheck logs` | Do AI crawlers reach the site, which pages do live answers read, and how many people arrive from an assistant? | Server access logs |
 | `geocheck ga4` | A GA4 channel that groups visits from AI assistants, so you can see their leads. | A GA4 property |
 
@@ -92,14 +92,63 @@ local press. Those are often easier to get onto than to outrank.
 - `--baseline` compares the overall and per-engine rates. A change is marked
   *within noise* unless a two-proportion test at 95% says otherwise, and
   never counts as real with fewer than 10 answers on either side.
-- Answers come from the providers' APIs with web search on and no system
+- API answers come from the providers' APIs with web search on and no system
   prompt. They are close to, not identical with, what the consumer apps show
   a signed-in person, whose history and location also change the answer.
 - The JSON report keeps every answer's full text and sources, so a number can
   always be traced back to what the engine said.
 
-Each call is billed by its provider, web search included. `--dry-run` prints
-the number of calls first: 30 questions, 4 engines and 3 runs are 360 calls.
+Each API call is billed by its provider, web search included. `--dry-run`
+prints the number of calls first: 30 questions, 4 engines and 3 runs are 360
+calls.
+
+### Without API keys: the Codex and Claude Code CLIs
+
+```bash
+geocheck visibility visibility.json --engines codex,claude-code --dry-run
+geocheck visibility visibility.json --engines codex,claude-code --runs 3 --format json -o 2026-12.json
+```
+
+| Engine | Runs | Signed in with |
+|---|---|---|
+| `codex` | `codex exec` with live web search | your ChatGPT plan (`codex login`) |
+| `claude-code` | `claude -p` with only WebSearch and WebFetch | your Claude plan (`claude` then `/login`) |
+
+These two engines are never picked by default: name them in `--engines`.
+Calls count against the subscription's usage limits instead of being billed
+one by one. 30 questions, 2 engines and 3 runs are 180 agent sessions of
+about half a minute each, so a large run can use up a 5-hour window; a
+call that hits the limit is reported as failed, not retried.
+
+How each call runs:
+
+- in a new empty temporary folder, deleted afterwards, with Codex in a
+  read-only sandbox with `shell_tool` disabled (`--disable shell_tool`,
+  `shell_environment_policy.inherit=none`) or Claude Code in safe mode with
+  only `WebSearch` and `WebFetch` enabled (no `CLAUDE.md`, plugins, hooks or
+  MCP servers);
+- the question goes on stdin, never on a command line;
+- only a minimal allowlist of OS, path, locale and CLI config directory
+  variables (`PATH`, `HOME`/`USERPROFILE`, `TEMP`, `CODEX_HOME` or
+  `CLAUDE_CONFIG_DIR`) is passed to the child process, so provider API keys,
+  GitHub tokens and other host secrets never reach the CLI;
+- concurrency defaults to 1 for CLI runs, partial output from a timed-out or
+  failed CLI process is rejected, and common credential patterns are redacted
+  before any answer is returned;
+- small models by default, so a long run stays inside the subscription
+  limits: `gpt-6.1-terra` for Codex and `sonnet` for Claude Code. The
+  lightest are `--model codex=gpt-6-luna --model claude-code=haiku`;
+  `--model codex=default` leaves the choice to the CLI's own setting. Keep
+  the same models from one month to the next, or the comparison measures the
+  model change.
+
+**Cited** counts the links in the final answer, **In sources** the pages the
+agent searched or fetched. Neither CLI has a location setting, so keep the
+city in the question. The answers come from coding agents with their own
+instructions, not from chatgpt.com or claude.ai: they are close enough to
+follow a trend month to month, not to say what a customer sees. Do not mix
+CLI and API engines in the same baseline comparison, and check your
+provider's subscription terms before running large automated batches.
 
 ## `geocheck logs`
 

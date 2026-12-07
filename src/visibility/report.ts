@@ -1,7 +1,7 @@
 import { ENGINES } from "./engines.js";
 import type { EngineId, Rate, VisibilityMetrics, VisibilityReport } from "./types.js";
 
-const SHORT: Record<EngineId, string> = { openai: "ChatGPT", perplexity: "Perplexity", gemini: "Gemini", anthropic: "Claude" };
+const SHORT: Record<EngineId, string> = { openai: "ChatGPT", perplexity: "Perplexity", gemini: "Gemini", anthropic: "Claude", codex: "Codex CLI", "claude-code": "Claude Code" };
 const METRIC_LABEL = { mentionRate: "mentioned", citationRate: "cited", sourceRate: "in sources" } as const;
 
 const pct = (x: number | null | undefined) => (x === null || x === undefined ? "n/a" : `${Math.round(x * 100)}%`);
@@ -13,7 +13,9 @@ function notes(r: VisibilityReport): string[] {
   if (n < 30) out.push(`Only ${n} answers: the ranges in brackets are wide. Use more questions or --runs 3 for a baseline you can compare against.`);
   if (r.summary.overall.failed) out.push(`${r.summary.overall.failed} calls failed and are left out of every rate (not measured, not "not mentioned").`);
   for (const e of r.engines) if (e.note) out.push(`${SHORT[e.id]}: ${e.note}`);
-  out.push("Answers come from the providers' APIs with web search on. They are close to, not identical with, what the consumer apps show a signed-in person.");
+  const kinds = new Set(r.engines.map((e) => ENGINES[e.id]?.kind));
+  if (kinds.has("api")) out.push("API answers come from the providers' APIs with web search on. They are close to, not identical with, what the consumer apps show a signed-in person.");
+  if (kinds.has("cli")) out.push("Codex CLI and Claude Code answers come from coding agents with their own instructions, not from chatgpt.com or claude.ai. Follow their trend from month to month; do not read them as what a customer sees.");
   return out;
 }
 

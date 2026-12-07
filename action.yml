@@ -24,7 +24,7 @@ inputs:
   version:
     description: geocheck version from npm
     required: false
-    default: latest
+    default: "0.2.0"
 
 outputs:
   report:

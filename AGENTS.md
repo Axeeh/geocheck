@@ -34,7 +34,10 @@ Read `README.md` for the user view and `docs/checks.md` for every rule.
   referrers, shared by `logs` and `ga4`. `src/logs.ts`: log parsing and the
   streaming analysis. `src/visibility/`: `config.ts` (validation),
   `engines.ts` (one raw-HTTP adapter per provider, the only network code
-  there), `analyze.ts` (pure matching, Wilson rates, baseline comparison),
+  there), `cli-engines.ts` (the `codex` and `claude-code` engines: spawns the
+  signed-in CLIs with an allowlisted child env, shell disabled, question on
+  stdin, strict completion check, secret redaction and default concurrency 1),
+  `analyze.ts` (pure matching, Wilson rates, baseline comparison),
   `run.ts` (orchestrator with retries), `report.ts`. `src/commands.ts`: the
   `visibility`, `logs` and `ga4` subcommands.
 - `tests/`: vitest, against an in-memory fake site (`tests/helpers.ts`), plus CLI integration
@@ -65,8 +68,9 @@ tool working as designed, never "site down".
 
 - Zero runtime dependencies. Dev dependencies only.
 - Checks stay pure functions; network only in `fetch.ts`, `audit.ts` and
-  `visibility/engines.ts`. Tests never call a paid API: inject `fetchImpl` or
-  `ask`, and the CLI tests strip provider keys from the environment.
+  `visibility/engines.ts`; child processes only in `visibility/cli-engines.ts`.
+  Tests never call a paid API or a real agent CLI: inject `fetchImpl`, `ask`
+  or `spawnCli`, and the CLI tests strip provider keys from the environment.
 - In visibility reports a failed call is "not measured", never "not
   mentioned", and comparisons must not call a change real when it is within
   sampling noise. Provider model ids change often: defaults live only in

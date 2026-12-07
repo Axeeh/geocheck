@@ -67,7 +67,8 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
       o.onProgress?.(++done, jobs.length, record);
     }
   }
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(o.concurrency ?? 3, jobs.length)) }, worker));
+  const defaultConcurrency = o.engines.some((e) => ENGINES[e.id].kind === "cli") ? 1 : 3;
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(o.concurrency ?? defaultConcurrency, jobs.length)) }, worker));
 
   if (!results.some((r) => r.ok)) {
     const errors = [...new Set(results.map((r) => `${r.engine}: ${r.error}`))].slice(0, 4).join("; ");
