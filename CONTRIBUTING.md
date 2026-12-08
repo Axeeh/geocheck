@@ -27,18 +27,24 @@ no network and finish in under a second.
 ## Guidelines
 
 - Checks are pure functions in `src/checks.ts`, from measured data to issues.
-  Network access lives only in `src/fetch.ts` and `src/audit.ts`.
+  Network access lives only in `src/fetch.ts`, `src/audit.ts` and
+  `src/visibility/engines.ts`.
 - An issue is a measurement: its message says what was seen and where. If
   something could not be measured (timeout, no answer), say so, never report
   it as missing.
-- A new rule needs a stable id, a row in `docs/checks.md` and a test.
+- A new rule needs a stable id, a row in `docs/checks.md`, bilingual advice in
+  `src/advice.ts` and a test.
 - Keep runtime dependencies at zero.
 - Add a test for every bug fix.
 - No em dashes in docs or messages.
 
 ## Releasing (maintainers)
 
-1. Bump `version` in `package.json` and update `CHANGELOG.md`.
-2. Tag and push: `git tag v0.2.0 && git push --tags`, then move the `v0`
-   tag used by the GitHub Action: `git tag -f v0 && git push -f origin v0`.
-3. `pnpm publish` (runs typecheck, tests and build first).
+1. Bump `version` in `package.json`, update the `version` default in
+   `action.yml`, and update `README.md` and `CHANGELOG.md`.
+2. Push `main`, then create and push an annotated release tag:
+   `git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`.
+   `.github/workflows/publish.yml` runs typecheck, tests and build, then
+   publishes `@axeeh/geocheck` via npm OIDC Trusted Publishing with provenance.
+3. Update the floating `v0` tag used by the GitHub Action so it points to the
+   new release commit.
