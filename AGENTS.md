@@ -1,93 +1,120 @@
 # geocheck
 
-Open source CLI and TypeScript library: audits how findable a website is on
-Google and in AI answer engines (technical SEO, local signals, AI readiness).
-Generalized from the workspace skill `audit-seo-geo` (`scripts/audit.mjs`).
-Public repository, so everything here (code, comments, docs, commit messages)
-is in **English**.
+Open source CLI and TypeScript library that audits how findable a website is on
+Google and in AI answer engines (technical SEO, local signals, AI readiness),
+and measures the outcome (AI visibility, crawler logs, GA4 channel regex and
+setup steps). Public repo `github.com/Axeeh/geocheck`, published on npm as
+`@axeeh/geocheck` (binary: `geocheck`). Code, comments, docs and commit
+messages are in English.
 
-Read `README.md` for the user view and `docs/checks.md` for every rule.
+User view: `README.md`. Every rule: `docs/checks.md`. Dashboard:
+`docs/dashboard.md`. Visibility, logs, GA4: `docs/visibility.md`. HTML report
+design tokens: `DESIGN.md`.
 
 ## Layout
 
-- `src/fetch.ts`: fetch wrapper (status 0 = no answer) and manual redirect
-  chains. `src/html.ts`: regex HTML reading, `parsePage`, `normPhone`.
-  `src/robots.ts`: REP groups, per-crawler summaries, and per-URL verdicts.
-  `src/sitemap.ts`: sitemaps and indexes. `src/checks.ts`: pure rules, data
-  in, issues out. `src/score.ts`: the explainable score. `src/audit.ts`:
-  `runAudit`, the only orchestrator. `src/report/`: text and Markdown.
-  `src/compare.ts`: baseline validation and conservative audit comparisons.
-  `src/report/html.ts`: self-contained browser report with escaped content.
-  `src/cli.ts`: argument parsing, baseline/regression gates, and exit codes. `src/index.ts`: public API.
-- Dashboard (`geocheck serve`): `src/dashboard/contract.ts` is the data and
-  HTTP contract shared by engine, server and UI; read it first.
-  `src/dual-score.ts`: the separate SEO and GEO scores (pillars, per-rule
-  impact). `src/advice.ts`: per-rule why / how-to-fix / snippet in English and
-  Italian. `src/dashboard/report.ts`: `toDashboardReport`. `src/server.ts`:
-  loopback-only API, SSE progress, history in `~/.geocheck/history`.
-  `src/static-server.ts`: serves a local folder for folder audits.
-  `src/target.ts`: URL or folder input. `web/`: the UI, plain HTML/CSS/ES
-  modules with no build step and no external assets; `web/?mock=1` runs it on
-  `web/fixtures/` without the server. Docs: `docs/dashboard.md`.
-- Measuring the outcome (docs: `docs/visibility.md`): `src/ai-agents.ts` is
-  the single list of AI user agents (search / user / training) and assistant
-  referrers, shared by `logs` and `ga4`. `src/logs.ts`: log parsing and the
-  streaming analysis. `src/visibility/`: `config.ts` (validation),
-  `engines.ts` (one raw-HTTP adapter per provider, the only network code
-  there), `cli-engines.ts` (the `codex` and `claude-code` engines: spawns the
-  signed-in CLIs with an allowlisted child env, shell disabled, question on
-  stdin, strict completion check, secret redaction and default concurrency 1),
-  `analyze.ts` (pure matching, Wilson rates, baseline comparison),
-  `run.ts` (orchestrator with retries), `report.ts`. `src/commands.ts`: the
-  `visibility`, `logs` and `ga4` subcommands.
-- `tests/`: vitest, against an in-memory fake site (`tests/helpers.ts`), plus CLI integration
-  tests using a temporary loopback-only HTTP server.
-- `action.yml`: composite GitHub Action that runs the published package.
+- **Audit core**: `src/fetch.ts` (fetch wrapper, status 0 = no answer, manual
+  redirects), `html.ts` (regex HTML reading, `parsePage`, `normPhone`),
+  `robots.ts` (REP groups, per-crawler and per-URL verdicts), `sitemap.ts`,
+  `checks.ts` (pure rules), `score.ts` (explainable score), `audit.ts`
+  (`runAudit`, the only orchestrator), `compare.ts` (baselines, comparisons),
+  `types.ts`, `index.ts` (public API).
+- **Reports**: `src/report/` (`text.ts`, `markdown.ts`, `html.ts` offline
+  report, `comparison.ts`, `labels.ts`).
+- **CLI**: `src/cli.ts` (args, baseline and regression gates, exit codes,
+  `serve`); `src/commands.ts` (`visibility`, `logs`, `ga4` subcommands).
+- **Dashboard** (`geocheck serve`): read `src/dashboard/contract.ts` first (data
+  and HTTP contract). `dashboard/report.ts`, `dual-score.ts` (SEO and GEO
+  scores), `advice.ts` (per-rule advice, English and Italian), `server.ts`
+  (loopback API, SSE, history in `~/.geocheck/history`), `static-server.ts`,
+  `target.ts` (URL or folder). `web/`: plain HTML/CSS/ES modules, no build
+  step; `web/?mock=1` runs on `web/fixtures/`.
+- **Outcome**: `src/ai-agents.ts` (list of AI user agents and assistant
+  referrers used by `logs` and `ga4`; `robots.ts` keeps its own crawler list),
+  `logs.ts`, `src/visibility/`: `config.ts`, `types.ts`, `errors.ts`
+  (`EngineError` with `retryable`), `engines.ts` (raw-HTTP API adapters,
+  `ENGINES`), `cli-engines.ts` (`codex`, `claude-code`), `analyze.ts`
+  (matching, Wilson rates, comparisons), `run.ts` (orchestrator, retries),
+  `report.ts`.
+- **Tests**: `tests/` (vitest, in-memory fake site in `tests/helpers.ts`, CLI
+  tests on a temporary loopback server).
+- **CI and release**: `action.yml` (composite Action running the npm package),
+  `.github/workflows/ci.yml` (push to `main` and PRs: typecheck, test, build
+  and `node dist/cli.js --help` on Node 20/22/24),
+  `.github/workflows/publish.yml` (see Release).
 
 ## Commands
 
 ```bash
-pnpm install                      # virtual store in .pnpm-store.nosync (iCloud)
+pnpm install
 pnpm run typecheck && pnpm test
 pnpm run build && node dist/cli.js https://example.com
 pnpm run serve                    # dashboard on http://127.0.0.1:4747
 ```
 
-The dashboard server must stay loopback-only, keep the Host and Origin checks,
-and the UI must keep working offline (CSP `default-src 'self'`). The UI
-recomputes scores client-side from `Finding.impact` and pillar weights: any
-change to the scoring formula must change both sides and the test that
-recomputes it.
+`.npmrc` sets pnpm's `virtual-store-dir` to `.pnpm-store.nosync`; leave it.
+If a sandbox blocks the global pnpm store, set `npm_config_store_dir` to a
+temp folder. Without DNS, a real-site run exits `2` with `ENOTFOUND`: the tool
+working as designed, never "site down".
 
-Set `npm_config_store_dir="$TMPDIR/pnpm-store"` when the sandbox blocks the
-global pnpm store. The Bash sandbox blocks DNS for Node: a real-site run exits
-`2` with `ENOTFOUND` there, so run it outside the sandbox. That exit is the
-tool working as designed, never "site down".
+## Release
+
+- `publish.yml` runs on any pushed `v*.*.*` tag: checks the tag matches the
+  `package.json` version, runs typecheck, tests and build, then publishes via
+  tokenless npm OIDC Trusted Publishing with provenance.
+- **Never** create or push tags (`v*.*.*` or the floating Action tag `v0`),
+  push to `origin`, or run `npm publish` unless the maintainer explicitly asks.
+- A version bump keeps `package.json`, the `version` default in `action.yml`,
+  `README.md` and `CHANGELOG.md` in sync.
 
 ## Rules
 
 - Zero runtime dependencies. Dev dependencies only.
-- Checks stay pure functions; network only in `fetch.ts`, `audit.ts` and
-  `visibility/engines.ts`; child processes only in `visibility/cli-engines.ts`.
-  Tests never call a paid API or a real agent CLI: inject `fetchImpl`, `ask`
-  or `spawnCli`, and the CLI tests strip provider keys from the environment.
-- In visibility reports a failed call is "not measured", never "not
-  mentioned", and comparisons must not call a change real when it is within
-  sampling noise. Provider model ids change often: defaults live only in
-  `ENGINES` in `visibility/engines.ts`.
-- "Not measured" is never "missing": unreadable robots.txt is `unknown`, a
-  home with no answer throws `UnreachableError` (exit 2).
-- Search crawlers, training crawlers, and user-triggered fetchers are separate.
-  User-fetch restrictions are informational. Never equate crawl blocks with a
-  guarantee that a URL cannot appear in search.
-- Comparisons must distinguish a confirmed fix from an unmeasured page or rule.
-  Preserve stable ids and support older JSON baselines without coverage fields.
-- HTML reports are offline artifacts: escape all site-supplied content and use
-  no external runtime assets.
-- Every rule has a stable id, a row in `docs/checks.md` and a test.
-- Never use client sites or client data in tests, fixtures, docs or the
-  README: invent `example.com` sites.
-- No em dashes in docs or messages.
-- This folder is its **own git repository** (ignored by the workspace repo).
-  The GitHub remote will be `github.com/Axeeh/geocheck`: create it, push, tag
-  or publish to npm only when the maintainer asks.
+- Checks stay pure: network only in `fetch.ts`, `audit.ts` and
+  `visibility/engines.ts`. Agent CLI subprocesses only in
+  `visibility/cli-engines.ts` (`cli.ts` spawns only the OS browser opener in
+  `openBrowser`).
+- Tests never call a paid API or a real agent CLI: inject `fetchImpl`, `ask`
+  or `spawnCli`; subcommand CLI tests (`tests/commands.test.ts`) strip provider
+  keys from the environment.
+- **Global-first** (rule for new and updated code): do not assume Latin-only
+  text, ASCII domains, Italian phone rules or European locales. Prefer Node
+  built-ins (`Intl.Segmenter`, `Intl.DateTimeFormat`, `domainToASCII`) and
+  cover non-Latin scripts and IDNs in tests. (Current `normalizeDomain` and
+  `html.ts` still have ASCII/Latin limits being phased out.)
+- "Not measured" is never "missing" or "not mentioned": unreadable robots.txt
+  is `unknown`, an unreachable home throws `UnreachableError` (exit 2), a
+  failed visibility call is not measured.
+- Search crawlers, training crawlers and user-triggered fetchers are separate.
+  User-fetch restrictions are informational; a crawl block never guarantees a
+  URL cannot appear in search.
+- Comparisons are conservative: a confirmed fix is not an unmeasured page or
+  rule, and a change within sampling noise is not real. Keep stable ids and
+  accept older JSON baselines without coverage fields.
+- Model defaults live only in `ENGINES` in `visibility/engines.ts`; when they
+  change, update the examples in `src/commands.ts` help and
+  `docs/visibility.md`.
+- **CLI engines** (`cli-engines.ts`): allowlisted child environment (never
+  forward host secrets), shell and file tools disabled where supported,
+  credential patterns redacted from responses, incomplete or non-zero runs
+  rejected, concurrency 1 by default.
+- **Channel honesty** (rule for ongoing visibility work): keep CLI coding-agent
+  measurements separate from API engine measurements in comparisons and new
+  aggregates, and do not add blind auto-retries on billable API calls whose
+  outcome is uncertain. (Current code still pools mixed engines in
+  `summary.overall` and defaults `runVisibility` to `retries = 2` until the
+  planned visibility hardening lands.)
+- HTML reports are offline artifacts: escape all site-supplied content, no
+  external runtime assets.
+- Dashboard and scoring: loopback only, keep the Host and Origin checks, UI
+  works offline (CSP `default-src 'self'`). CLI `--min-score` checks legacy
+  `result.score.overall`, while the dashboard displays separate SEO and GEO
+  scores (`dual-score.ts`) and recomputes them client-side from
+  `Finding.impact` and pillar weights: a scoring change updates `dual-score.ts`,
+  `web/score.js` and the recompute test in `tests/report-dashboard.test.ts`
+  together.
+- Every new or changed rule needs a stable id, a row in `docs/checks.md`,
+  bilingual advice in `src/advice.ts` (enforced by tests) and a test.
+- Tests, fixtures, docs and README use only synthetic data and reserved domains
+  (`example.com`, `.example`).
+- No em dashes in docs or user-facing messages.

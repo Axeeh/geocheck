@@ -81,7 +81,7 @@ heuristics can affect GEO. Training and user-fetch restrictions carry no penalty
 
 | Id | Severity | Scope | What and why |
 |---|---|---|---|
-| `phone-mismatch` | medium | site | The JSON-LD phone differs from the clickable ones. Use `--phone-prefix` so local and international formats compare equal. |
+| `phone-mismatch` | medium | site | The JSON-LD phone differs from the clickable ones. Use `--phone-prefix` to prepend a country code to local numbers without `+` (it does not strip a national leading `0`). |
 | `no-click-to-call` | medium | site | No `tel:` or WhatsApp link on the audited pages. |
 
 ## Interpretation and sources
