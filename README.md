@@ -10,7 +10,7 @@ It gives an explainable score and a list of problems, each one a measurement
 with the page it was measured on.
 
 ```bash
-npx geocheck example.com
+npx @axeeh/geocheck example.com
 ```
 
 ```
@@ -90,7 +90,7 @@ pretend to.
 ## Dashboard
 
 ```bash
-npx geocheck serve
+npx @axeeh/geocheck serve
 ```
 
 Opens an interactive dashboard at `http://127.0.0.1:4747`. Type a site
@@ -227,12 +227,12 @@ full current report independently. Baselines must be JSON, not HTML or Markdown.
 
 The action writes the Markdown report to the job summary. Inputs: `url`
 (required), `fail-on` (default `high`), `min-score`, `max-pages`, `version`
-(npm version, default `0.2.0`).
+(npm version, default `0.2.1`).
 
 ### As a library
 
 ```ts
-import { runAudit, formatMarkdown } from "geocheck";
+import { runAudit, formatMarkdown } from "@axeeh/geocheck";
 
 const result = await runAudit({ url: "https://example.com", maxPages: 50 });
 console.log(result.score.overall, result.issues.filter((i) => i.severity === "high"));

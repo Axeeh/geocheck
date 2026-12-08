@@ -22,9 +22,9 @@ inputs:
     required: false
     default: "30"
   version:
-    description: geocheck version from npm
+    description: "@axeeh/geocheck version from npm"
     required: false
-    default: "0.2.0"
+    default: "0.2.1"
 
 outputs:
   report:
@@ -54,7 +54,7 @@ runs:
         if [ -n "$GEOCHECK_MIN_SCORE" ]; then args+=(--min-score "$GEOCHECK_MIN_SCORE"); fi
         echo "report=$report" >> "$GITHUB_OUTPUT"
         set +e
-        npx --yes "geocheck@$GEOCHECK_VERSION" "${args[@]}"
+        npx --yes --package="@axeeh/geocheck@$GEOCHECK_VERSION" geocheck "${args[@]}"
         code=$?
         set -e
         if [ -f "$report" ]; then cat "$report" >> "$GITHUB_STEP_SUMMARY"; fi

@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-08
+
+### Changed
+
+- Publish on npm under the scoped name `@axeeh/geocheck` (the CLI binary stays
+  `geocheck`) to satisfy npm's package-name similarity policy. Updated
+  `action.yml` and README examples accordingly.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
