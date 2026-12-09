@@ -220,6 +220,21 @@ export interface VisibilityReportEngine {
   note?: string;
 }
 
+export interface CompetitorSummary { name: string; mentionRate: number | null; citationRate: number | null; shareOfVoice: number | null }
+
+export interface TopDomain { domain: string; answers: number; owner: "you" | "competitor" | "other"; name?: string }
+
+/** Aggregates of one channel: only the engines of that channel, never pooled with the other. */
+export interface ChannelSummary {
+  channel: EngineKind;
+  engines: EngineId[];
+  metrics: VisibilityMetrics;
+  /** Absent when derived from a pre-0.3.0 report, which lacks the competitor configuration. */
+  competitors?: CompetitorSummary[];
+  /** Absent when derived from a pre-0.3.0 report. */
+  topDomains?: TopDomain[];
+}
+
 export interface VisibilityReport {
   tool: "geocheck";
   kind: "visibility";
@@ -239,19 +254,38 @@ export interface VisibilityReport {
   counts?: VisibilityRunCounts;
   results: AnswerRecord[];
   summary: {
+    /**
+     * Pooled over every engine of the run. When the run mixes API engines and CLI
+     * coding agents (`mixedChannels`), this pools two different channels: read
+     * `byChannel` instead. Kept for older consumers.
+     */
     overall: VisibilityMetrics;
     byEngine: Partial<Record<EngineId, VisibilityMetrics>>;
+    /**
+     * One entry per channel present in the run (API engines, CLI coding agents),
+     * never pooled across channels. Missing in reports written before 0.3.0: use
+     * `channelSummaries()` to read it from any report.
+     */
+    byChannel?: Partial<Record<EngineKind, ChannelSummary>>;
+    /** True when the run has both API engines and CLI coding agents. */
+    mixedChannels?: boolean;
     byPrompt: PromptRow[];
-    competitors: { name: string; mentionRate: number | null; citationRate: number | null; shareOfVoice: number | null }[];
-    /** Most cited domains: who the engines quote instead of (or besides) you. */
-    topDomains: { domain: string; answers: number; owner: "you" | "competitor" | "other"; name?: string }[];
+    /** Pooled over every engine (see `overall`); per channel in `byChannel`. */
+    competitors: CompetitorSummary[];
+    /** Most cited domains: who the engines quote instead of (or besides) you. Pooled like `competitors`. */
+    topDomains: TopDomain[];
   };
   comparison?: VisibilityComparison;
 }
 
 export interface MetricChange {
   metric: "mentionRate" | "citationRate" | "sourceRate";
-  scope: "overall" | EngineId;
+  /**
+   * "overall": both runs use one and the same channel with the same engines.
+   * "api" / "cli": one channel of a run that mixes channels (or whose channels differ).
+   * An engine id: that engine alone.
+   */
+  scope: "overall" | EngineKind | EngineId;
   before: number;
   after: number;
   /** Percentage points. */
@@ -266,6 +300,11 @@ export interface VisibilityComparison {
   /** Prompts where you went from mentioned in most answers to fewer, or back. */
   gained: string[];
   lost: string[];
+  /**
+   * Gained/lost questions per channel, filled when either run mixes channels. Then
+   * the top-level `gained` and `lost` stay empty: they never pool API and CLI answers.
+   */
+  byChannel?: Partial<Record<EngineKind, { gained: string[]; lost: string[] }>>;
   /** Caveats when partial coverage or incompatible channels restricted or suppressed comparisons. */
   warnings?: string[];
 }

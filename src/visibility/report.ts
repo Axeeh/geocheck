@@ -1,7 +1,21 @@
+import { channelSummaries } from "./analyze.js";
 import { ENGINES } from "./engines.js";
-import type { EngineId, Rate, VisibilityMetrics, VisibilityReport } from "./types.js";
+import type {
+  ChannelSummary,
+  CompetitorSummary,
+  EngineId,
+  EngineKind,
+  MetricChange,
+  Rate,
+  TopDomain,
+  VisibilityMetrics,
+  VisibilityReport,
+} from "./types.js";
 
 const SHORT: Record<EngineId, string> = { openai: "ChatGPT", perplexity: "Perplexity", gemini: "Gemini", anthropic: "Claude", codex: "Codex CLI", "claude-code": "Claude Code" };
+const CHANNEL_ORDER: readonly EngineKind[] = ["api", "cli"];
+const CHANNEL_LABEL: Record<EngineKind, string> = { api: "API engines", cli: "CLI agents" };
+const CHANNEL_ALL_LABEL: Record<EngineKind, string> = { api: "All API engines", cli: "All CLI agents" };
 const METRIC_LABEL = { mentionRate: "mentioned", citationRate: "cited", sourceRate: "in sources" } as const;
 
 const pct = (x: number | null | undefined) => (x === null || x === undefined ? "n/a" : `${Math.round(x * 100)}%`);
@@ -18,10 +32,32 @@ function isPartial(r: VisibilityReport): boolean {
   );
 }
 
-function notes(r: VisibilityReport): string[] {
+function isMixedChannels(r: VisibilityReport, byChannel: Partial<Record<EngineKind, ChannelSummary>>): boolean {
+  if (r.summary.mixedChannels) return true;
+  if (byChannel.api && byChannel.cli) return true;
+  const kinds = new Set(r.engines.map((e) => ENGINES[e.id]?.kind));
+  return kinds.has("api") && kinds.has("cli");
+}
+
+function scopeLabel(scope: MetricChange["scope"]): string {
+  if (scope === "overall") return "All engines";
+  if (scope === "api" || scope === "cli") return CHANNEL_LABEL[scope];
+  return SHORT[scope];
+}
+
+function notes(r: VisibilityReport, byChannel: Partial<Record<EngineKind, ChannelSummary>>, mixed: boolean): string[] {
   const out: string[] = [];
-  const n = r.summary.overall.answers;
-  if (n < 30) out.push(`Only ${n} answers: the ranges in brackets are wide. Use more questions or --runs 3 for a baseline you can compare against.`);
+  if (mixed) {
+    for (const ch of CHANNEL_ORDER) {
+      const summary = byChannel[ch];
+      if (summary && summary.metrics.answers < 30) {
+        out.push(`Only ${summary.metrics.answers} answers for ${CHANNEL_LABEL[ch]}: the ranges in brackets are wide. Use more questions or --runs 3 for a baseline you can compare against.`);
+      }
+    }
+  } else {
+    const n = r.summary.overall.answers;
+    if (n < 30) out.push(`Only ${n} answers: the ranges in brackets are wide. Use more questions or --runs 3 for a baseline you can compare against.`);
+  }
   if (r.counts) {
     const unit = r.counts.hasStore ? "slot(s)" : "calls";
     if (r.counts.failed) out.push(`${r.counts.failed} ${unit} failed and are left out of every rate (not measured, not "not mentioned").`);
@@ -55,17 +91,55 @@ function notes(r: VisibilityReport): string[] {
   return out;
 }
 
-function metricRow(name: string, m: VisibilityMetrics): string {
-  return `${name.padEnd(12)} ${rate(m.mentionRate).padEnd(17)} ${rate(m.citationRate).padEnd(17)} ${pct(m.sourceRate?.value).padEnd(11)} ${String(m.avgPosition ?? "n/a").padEnd(9)} ${pct(m.shareOfVoice)}`;
+function metricRow(name: string, m: VisibilityMetrics, nameWidth = 12): string {
+  return `${name.padEnd(nameWidth)} ${rate(m.mentionRate).padEnd(17)} ${rate(m.citationRate).padEnd(17)} ${pct(m.sourceRate?.value).padEnd(11)} ${String(m.avgPosition ?? "n/a").padEnd(9)} ${pct(m.shareOfVoice)}`;
 }
 
 function promptLabel(prompt: string, kind?: string): string {
   return kind && kind !== "legacy" ? `[${kind}] ${prompt}` : prompt;
 }
 
+function textCompetitors(heading: string, competitors: CompetitorSummary[]): string[] {
+  if (!competitors.length) return [];
+  const out = ["", heading];
+  for (const c of competitors) {
+    out.push(`  ${c.name.padEnd(24)} mentioned ${pct(c.mentionRate)}, cited ${pct(c.citationRate)}, share of voice ${pct(c.shareOfVoice)}`);
+  }
+  return out;
+}
+
+function textTopDomains(heading: string, topDomains: TopDomain[]): string[] {
+  if (!topDomains.length) return [];
+  const out = ["", heading];
+  for (const d of topDomains.slice(0, 10)) {
+    out.push(`  ${String(d.answers).padStart(4)}  ${d.domain}${d.owner === "you" ? "  (you)" : d.owner === "competitor" ? `  (${d.name})` : ""}`);
+  }
+  return out;
+}
+
+function markdownCompetitors(heading: string, competitors: CompetitorSummary[]): string[] {
+  if (!competitors.length) return [];
+  const out = ["", `## ${heading}`, "", "| Competitor | Mentioned | Cited | Share of voice |", "|---|---|---|---|"];
+  for (const c of competitors) {
+    out.push(`| ${c.name} | ${pct(c.mentionRate)} | ${pct(c.citationRate)} | ${pct(c.shareOfVoice)} |`);
+  }
+  return out;
+}
+
+function markdownTopDomains(heading: string, topDomains: TopDomain[]): string[] {
+  if (!topDomains.length) return [];
+  const out = ["", `## ${heading}`, "", "| Site | Answers citing it | Whose |", "|---|---|---|"];
+  for (const d of topDomains) {
+    out.push(`| ${d.domain} | ${d.answers} | ${d.owner === "you" ? "you" : d.owner === "competitor" ? d.name : ""} |`);
+  }
+  return out;
+}
+
 export function formatVisibilityText(r: VisibilityReport): string {
   const L: string[] = [];
   const engines = r.engines.map((e) => e.id);
+  const byChannel = channelSummaries(r);
+  const mixed = isMixedChannels(r, byChannel);
   const panelTag = r.panelVersion
     ? `  panel ${r.panelVersion}${r.panelHash ? ` (${r.panelHash.slice(0, 8)})` : ""}`
     : r.panelHash ? `  panel ${r.panelHash.slice(0, 8)}` : "";
@@ -86,18 +160,36 @@ export function formatVisibilityText(r: VisibilityReport): string {
     L.push(`${r.prompts.length} questions x ${engines.length} engines x ${r.runs} runs = ${r.results.length} slots, ${r.summary.overall.answers} answers`);
   }
   L.push("");
-  L.push(`${"".padEnd(12)} ${"Mentioned".padEnd(17)} ${"Cited".padEnd(17)} ${"In sources".padEnd(11)} ${"Position".padEnd(9)} Share of voice`);
-  L.push(metricRow("All engines", r.summary.overall));
-  for (const id of engines) L.push(metricRow(SHORT[id], r.summary.byEngine[id]!));
+  const nameWidth = mixed ? 16 : 12;
+  L.push(`${"".padEnd(nameWidth)} ${"Mentioned".padEnd(17)} ${"Cited".padEnd(17)} ${"In sources".padEnd(11)} ${"Position".padEnd(9)} Share of voice`);
+  if (mixed) {
+    for (const ch of CHANNEL_ORDER) {
+      const summary = byChannel[ch];
+      const chEngines = (summary ? summary.engines : engines.filter((id) => ENGINES[id]?.kind === ch))
+        .filter((id) => r.summary.byEngine[id]);
+      if (!summary && !chEngines.length) continue;
+      if (summary) L.push(metricRow(CHANNEL_ALL_LABEL[ch], summary.metrics, nameWidth));
+      for (const id of chEngines) L.push(metricRow(SHORT[id], r.summary.byEngine[id]!, nameWidth));
+    }
+  } else {
+    L.push(metricRow("All engines", r.summary.overall, nameWidth));
+    for (const id of engines) L.push(metricRow(SHORT[id], r.summary.byEngine[id]!, nameWidth));
+  }
 
-  if (r.summary.competitors.length) {
-    L.push("", "Competitors");
-    for (const c of r.summary.competitors) L.push(`  ${c.name.padEnd(24)} mentioned ${pct(c.mentionRate)}, cited ${pct(c.citationRate)}, share of voice ${pct(c.shareOfVoice)}`);
+  if (mixed) {
+    for (const ch of CHANNEL_ORDER) {
+      const competitors = byChannel[ch]?.competitors;
+      if (competitors?.length) L.push(...textCompetitors(`Competitors (${CHANNEL_LABEL[ch]})`, competitors));
+    }
+    for (const ch of CHANNEL_ORDER) {
+      const topDomains = byChannel[ch]?.topDomains;
+      if (topDomains?.length) L.push(...textTopDomains(`Most cited sites (${CHANNEL_LABEL[ch]})`, topDomains));
+    }
+  } else {
+    L.push(...textCompetitors("Competitors", r.summary.competitors));
+    L.push(...textTopDomains("Most cited sites", r.summary.topDomains));
   }
-  if (r.summary.topDomains.length) {
-    L.push("", "Most cited sites");
-    for (const d of r.summary.topDomains.slice(0, 10)) L.push(`  ${String(d.answers).padStart(4)}  ${d.domain}${d.owner === "you" ? "  (you)" : d.owner === "competitor" ? `  (${d.name})` : ""}`);
-  }
+
   L.push("", "By question (mentioned / answers)");
   for (const row of r.summary.byPrompt) {
     const cells = engines.map((id) => {
@@ -107,7 +199,7 @@ export function formatVisibilityText(r: VisibilityReport): string {
     L.push(`  ${promptLabel(row.prompt, row.promptKind)}`, `    ${cells.join("  ·  ")}`);
   }
   if (r.comparison) L.push("", ...comparisonLines(r));
-  L.push("", "Notes", ...notes(r).map((n) => `  - ${n}`));
+  L.push("", "Notes", ...notes(r, byChannel, mixed).map((n) => `  - ${n}`));
   return L.join("\n");
 }
 
@@ -115,18 +207,28 @@ function comparisonLines(r: VisibilityReport): string[] {
   const c = r.comparison!;
   const L = [`Compared with ${c.baselineDate.slice(0, 10)}`];
   for (const ch of c.changes) {
-    const scope = ch.scope === "overall" ? "All engines" : SHORT[ch.scope];
+    const scope = scopeLabel(ch.scope);
     const sign = ch.delta > 0 ? "+" : "";
     L.push(`  ${scope.padEnd(12)} ${METRIC_LABEL[ch.metric].padEnd(11)} ${pct(ch.before)} -> ${pct(ch.after)}  ${sign}${ch.delta} pts${ch.delta === 0 ? "" : ch.significant ? "" : "  (within noise)"}`);
   }
   if (c.gained.length) L.push(`  Now mentioned in most answers: ${c.gained.join("; ")}`);
   if (c.lost.length) L.push(`  No longer mentioned in most answers: ${c.lost.join("; ")}`);
+  if (c.byChannel) {
+    for (const ch of CHANNEL_ORDER) {
+      const entry = c.byChannel[ch];
+      if (!entry) continue;
+      if (entry.gained.length) L.push(`  Now mentioned in most answers (${CHANNEL_LABEL[ch]}): ${entry.gained.join("; ")}`);
+      if (entry.lost.length) L.push(`  No longer mentioned in most answers (${CHANNEL_LABEL[ch]}): ${entry.lost.join("; ")}`);
+    }
+  }
   for (const w of c.warnings ?? []) L.push(`  Note: ${w}`);
   return L;
 }
 
 export function formatVisibilityMarkdown(r: VisibilityReport): string {
   const engines = r.engines.map((e) => e.id);
+  const byChannel = channelSummaries(r);
+  const mixed = isMixedChannels(r, byChannel);
   const L: string[] = [];
   L.push(`# AI visibility: ${r.brand}`, "");
   const countLine = r.counts
@@ -140,20 +242,38 @@ export function formatVisibilityMarkdown(r: VisibilityReport): string {
   L.push(`Domain \`${domainsLabel(r)}\`, ${r.createdAt.slice(0, 10)}. ${countLine}${panelMeta}`, "");
   L.push("| | Mentioned | Cited | In sources | Avg position | Share of voice |", "|---|---|---|---|---|---|");
   const row = (name: string, m: VisibilityMetrics) => `| ${name} | ${rate(m.mentionRate)} | ${rate(m.citationRate)} | ${pct(m.sourceRate?.value)} | ${m.avgPosition ?? "n/a"} | ${pct(m.shareOfVoice)} |`;
-  L.push(row("**All engines**", r.summary.overall));
-  for (const id of engines) {
-    const info = r.engines.find((e) => e.id === id)!;
-    const versionSuffix = info.cliVersion ? ` (${info.cliVersion})` : "";
-    L.push(row(`${ENGINES[id].label} \`${info.model}\`${versionSuffix}`, r.summary.byEngine[id]!));
+  const engineRow = (id: EngineId) => {
+    const info = r.engines.find((e) => e.id === id);
+    const versionSuffix = info?.cliVersion ? ` (${info.cliVersion})` : "";
+    const modelSuffix = info ? ` \`${info.model}\`` : "";
+    return row(`${ENGINES[id].label}${modelSuffix}${versionSuffix}`, r.summary.byEngine[id]!);
+  };
+  if (mixed) {
+    for (const ch of CHANNEL_ORDER) {
+      const summary = byChannel[ch];
+      const chEngines = (summary ? summary.engines : engines.filter((id) => ENGINES[id]?.kind === ch))
+        .filter((id) => r.summary.byEngine[id]);
+      if (!summary && !chEngines.length) continue;
+      if (summary) L.push(row(`**${CHANNEL_ALL_LABEL[ch]}**`, summary.metrics));
+      for (const id of chEngines) L.push(engineRow(id));
+    }
+  } else {
+    L.push(row("**All engines**", r.summary.overall));
+    for (const id of engines) L.push(engineRow(id));
   }
   L.push("", "Ranges in brackets are 95% intervals.");
-  if (r.summary.competitors.length) {
-    L.push("", "## Competitors", "", "| Competitor | Mentioned | Cited | Share of voice |", "|---|---|---|---|");
-    for (const c of r.summary.competitors) L.push(`| ${c.name} | ${pct(c.mentionRate)} | ${pct(c.citationRate)} | ${pct(c.shareOfVoice)} |`);
-  }
-  if (r.summary.topDomains.length) {
-    L.push("", "## Most cited sites", "", "| Site | Answers citing it | Whose |", "|---|---|---|");
-    for (const d of r.summary.topDomains) L.push(`| ${d.domain} | ${d.answers} | ${d.owner === "you" ? "you" : d.owner === "competitor" ? d.name : ""} |`);
+  if (mixed) {
+    for (const ch of CHANNEL_ORDER) {
+      const competitors = byChannel[ch]?.competitors;
+      if (competitors?.length) L.push(...markdownCompetitors(`Competitors (${CHANNEL_LABEL[ch]})`, competitors));
+    }
+    for (const ch of CHANNEL_ORDER) {
+      const topDomains = byChannel[ch]?.topDomains;
+      if (topDomains?.length) L.push(...markdownTopDomains(`Most cited sites (${CHANNEL_LABEL[ch]})`, topDomains));
+    }
+  } else {
+    L.push(...markdownCompetitors("Competitors", r.summary.competitors));
+    L.push(...markdownTopDomains("Most cited sites", r.summary.topDomains));
   }
   L.push("", "## By question", "", `| Question | ${engines.map((id) => SHORT[id]).join(" | ")} |`, `|---|${engines.map(() => "---").join("|")}|`);
   for (const p of r.summary.byPrompt) {
@@ -163,6 +283,6 @@ export function formatVisibilityMarkdown(r: VisibilityReport): string {
     }).join(" | ")} |`);
   }
   if (r.comparison) L.push("", "## Changes", "", ...comparisonLines(r).slice(1).map((l) => `- ${l.trim()}`));
-  L.push("", "## Notes", "", ...notes(r).map((n) => `- ${n}`));
+  L.push("", "## Notes", "", ...notes(r, byChannel, mixed).map((n) => `- ${n}`));
   return L.join("\n");
 }

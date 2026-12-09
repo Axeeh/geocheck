@@ -9,7 +9,7 @@ export { formatText } from "./report/text.js";
 export { formatMarkdown } from "./report/markdown.js";
 export { formatHtml } from "./report/html.js";
 export { runVisibility, plannedCalls, NothingMeasuredError } from "./visibility/run.js";
-export { analyzeAnswer, matchesBrand, normalizeDomain, summarize, compareVisibility, wilson } from "./visibility/analyze.js";
+export { analyzeAnswer, matchesBrand, normalizeDomain, summarize, channelSummaries, compareVisibility, wilson } from "./visibility/analyze.js";
 export { readVisibilityConfig, normalizeVisibilityConfig, resolvePanel, computePanelHash } from "./visibility/config.js";
 export { askEngine, ENGINES, resolveLocationMode } from "./visibility/engines.js";
 export { detectCliVersion } from "./visibility/cli-engines.js";

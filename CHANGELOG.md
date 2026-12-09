@@ -24,6 +24,11 @@ All notable changes to this project are documented here. The format follows
   for spaceless scripts, and internationalized domain names normalized with
   `domainToASCII`. `domains` lists extra brand and competitor domains, and
   `location.timezone` must be a named IANA zone.
+- Per-channel visibility summaries and comparisons: `summary.byChannel`,
+  `summary.mixedChannels`, `channelSummaries()` (which also derives
+  per-channel metrics for pre-0.3.0 reports), channel-scoped comparison
+  changes (`scope: "api"` / `"cli"`), and per-channel `comparison.byChannel`
+  gained/lost prompts.
 
 ### Changed
 
@@ -32,6 +37,10 @@ All notable changes to this project are documented here. The format follows
 - `--baseline` visibility comparisons only compare engine and prompt pairs
   measured in both runs with the same sample weights, and keep API and CLI
   engines apart.
+- Mixed API and CLI visibility reports (text and Markdown) no longer show a
+  pooled `All engines` row: they render `All API engines` and `All CLI agents`
+  separately, with per-channel competitors, most cited sites and low-sample
+  notes. `summary.overall` remains in JSON only for compatibility.
 
 ### Fixed
 

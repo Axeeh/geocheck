@@ -253,21 +253,21 @@ engines are never picked by default. Each call:
 
 These answers come from coding agents with their own instructions, not from
 the consumer ChatGPT or Claude apps: follow their trend month to month, do
-not read them as what a customer sees. Check your provider's subscription
-terms before running large automated batches, and do not mix CLI and API
-engines in the runs you compare against a baseline.
+not read them as what a customer sees. API engines and CLI agents are kept as
+separate channels: mixed runs render `All API engines` and `All CLI agents`
+separately (no pooled `All engines` row), expose per-channel summaries in
+`summary.byChannel` (`summary.overall` stays in JSON only for compatibility),
+and compare each channel separately in `comparison.byChannel`. Check your
+provider's subscription terms before running large automated batches.
 
 ### Current limits
 
 `visibility` is experimental:
 
-- Runs are held in memory and written at the end: an interrupted run cannot
-  be resumed.
+- Runs are held in memory and written at the end unless `--dir` is passed.
 - Matching is whole-word text matching after lowercasing and removing
   accents and punctuation. It works best for languages that separate words
   with spaces; brands made of common words need a more specific alias.
-- The `All engines` row pools every engine in the run. Run CLI and API
-  engines separately and keep their reports apart.
 
 ### `geocheck logs` and `geocheck ga4`
 
@@ -418,8 +418,8 @@ Main exports:
   `compareAudits`, `readBaseline`
 - **Visibility**: `runVisibility`, `plannedCalls`, `NothingMeasuredError`,
   `readVisibilityConfig`, `askEngine`, `ENGINES`, `analyzeAnswer`,
-  `summarize`, `compareVisibility`, `wilson`, `formatVisibilityText`,
-  `formatVisibilityMarkdown`
+  `summarize`, `channelSummaries`, `compareVisibility`, `wilson`,
+  `formatVisibilityText`, `formatVisibilityMarkdown`
 - **Logs and referrers**: `analyzeLogFiles`, `analyzeLogEntries`,
   `parseLogLine`, `formatLogsText`, `formatLogsMarkdown`, `AI_AGENTS`,
   `AI_REFERRERS`, `classifyUserAgent`, `classifyReferrer`, `ga4SourceRegex`
@@ -441,7 +441,7 @@ Core audit, dashboard, visibility, log and agent types are exported too.
 - [x] Resumable visibility runs, written to disk atomically as answers arrive
 - [x] Typed prompt panels with control questions
 - [x] Brand matching for every script, and internationalized domain names
-- [ ] Separate API and CLI channels in visibility summaries and reports
+- [x] Separate API and CLI channels in visibility summaries and reports
 - [ ] Bootstrap intervals clustered by question
 - [ ] Manual answer labels to validate the matching (`label` and `eval`
       commands)

@@ -280,7 +280,17 @@ export async function visibilityCommand(argv: string[], version: string): Promis
   }
   const text = v.format === "json" ? JSON.stringify(report, null, 2) : v.format === "md" ? formatVisibilityMarkdown(report) : formatVisibilityText(report);
   const o = report.summary.overall;
-  emit(text, v.output, `${report.brand}: mentioned in ${o.mentionRate ? Math.round(o.mentionRate.value * 100) : 0}% of ${o.answers} answers, cited in ${o.citationRate ? Math.round(o.citationRate.value * 100) : 0}%.`);
+  const describeMetrics = (metrics: typeof o) =>
+    `mentioned in ${Math.round((metrics.mentionRate?.value ?? 0) * 100)}% of ${metrics.answers} answers, cited in ${Math.round((metrics.citationRate?.value ?? 0) * 100)}%.`;
+  const summary = report.summary.mixedChannels
+    ? (["api", "cli"] as const).flatMap((channel) => {
+      const metrics = report.summary.byChannel?.[channel]?.metrics;
+      if (!metrics) return [];
+      const label = channel === "api" ? "API engines" : "CLI agents";
+      return [`${label}: ${metrics.answers ? describeMetrics(metrics) : "no measured answers."}`];
+    }).join(" ")
+    : `${report.brand}: ${describeMetrics(o)}`;
+  emit(text, v.output, summary);
   return EXIT.ok;
 }
 

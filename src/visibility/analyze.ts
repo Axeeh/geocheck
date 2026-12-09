@@ -1,7 +1,9 @@
 import { domainToASCII } from "node:url";
+import { ENGINES } from "./engines.js";
 import type {
-  AnswerAnalysis, AnswerRecord, EngineAnswer, EngineId, EngineKind, MetricChange, PromptRow, Rate, Source,
-  VisibilityComparison, VisibilityConfig, VisibilityMetrics, VisibilityReport,
+  AnswerAnalysis, AnswerRecord, ChannelSummary, CompetitorSummary, EngineAnswer, EngineId, EngineKind,
+  MetricChange, PromptRow, Rate, Source, TopDomain, VisibilityComparison, VisibilityConfig, VisibilityMetrics,
+  VisibilityReport,
 } from "./types.js";
 
 const DEFAULT_LOCALE = "en";
@@ -13,7 +15,6 @@ const GOOGLE_REDIRECT = /(^|\.)vertexaisearch\.cloud\.google\.com$/;
 const EXPLICIT_URL_RE = /https?:\/\/[^\s<>"'`()[\]{}]+/gi;
 const BARE_HOST_RE = /[\p{L}\p{M}\p{N}\u00B7\u0375\u05F3\u05F4\u200C\u200D\u30FB-]+(?:[.。．｡][\p{L}\p{M}\p{N}\u00B7\u0375\u05F3\u05F4\u200C\u200D\u30FB-]+)+/gu;
 const URL_TRAILING_PUNCT = /[.,;:!?。、）」』】]+$/;
-const CLI_ENGINES = new Set<EngineId>(["codex", "claude-code"]);
 
 /** Validate and normalize a bare hostname (Unicode or ASCII) to lowercase ASCII punycode, or null. Idempotent. */
 export function parseBareHost(raw: string): string | null {
@@ -420,6 +421,25 @@ export function summarize(results: AnswerRecord[], config: VisibilityConfig, eng
     return row;
   });
 
+  const channels = enginesByChannel(engines);
+  const byChannel: NonNullable<VisibilityReport["summary"]["byChannel"]> = {};
+  for (const [channel, ids] of channels) {
+    const records = results.filter((r) => ids.includes(r.engine));
+    byChannel[channel] = { channel, engines: ids, metrics: metricsFor(records), ...summarizeCompetitorsAndDomains(records, config) };
+  }
+  return {
+    overall: metricsFor(results),
+    byEngine,
+    byPrompt,
+    ...summarizeCompetitorsAndDomains(results, config),
+    byChannel,
+    ...(channels.size > 1 ? { mixedChannels: true } : {}),
+  };
+}
+
+function summarizeCompetitorsAndDomains(
+  results: AnswerRecord[], config: VisibilityConfig,
+): { competitors: CompetitorSummary[]; topDomains: TopDomain[] } {
   const ok = results.filter((r) => r.ok && r.analysis);
   const totalMentions = ok.reduce((n, r) => n + (r.analysis!.mentioned ? 1 : 0) + r.analysis!.competitorsMentioned.length, 0);
   const share = (n: number) => (ok.length ? Math.round((n / ok.length) * 1000) / 1000 : null);
@@ -443,7 +463,7 @@ export function summarize(results: AnswerRecord[], config: VisibilityConfig, eng
     return competitor ? { domain, answers, owner: "competitor" as const, name: competitor.name } : { domain, answers, owner: "other" as const };
   });
 
-  return { overall: metricsFor(results), byEngine, byPrompt, competitors, topDomains };
+  return { competitors, topDomains };
 }
 
 /** Two-proportion z-test at 95%. Under 10 answers on either side nothing counts as a real change. */
@@ -455,12 +475,36 @@ function zSignificant(a: Rate, b: Rate): boolean {
   return Math.abs((b.hits / b.n - a.hits / a.n) / se) >= 1.96;
 }
 
-function engineChannel(id: EngineId): EngineKind {
-  return CLI_ENGINES.has(id) ? "cli" : "api";
+function enginesByChannel(engines: EngineId[]): Map<EngineKind, EngineId[]> {
+  const channels = new Map<EngineKind, EngineId[]>();
+  for (const id of engines) {
+    const channel = ENGINES[id]?.kind ?? "api";
+    const ids = channels.get(channel);
+    if (ids) ids.push(id);
+    else channels.set(channel, [id]);
+  }
+  return channels;
 }
 
-function reportChannels(report: VisibilityReport): Set<EngineKind> {
-  return new Set(report.engines.map((e) => engineChannel(e.id)));
+/** Read channel metrics from current reports or derive them from a legacy baseline. */
+export function channelSummaries(report: VisibilityReport): Partial<Record<EngineKind, ChannelSummary>> {
+  if (report.summary.byChannel) return report.summary.byChannel;
+
+  const channels = enginesByChannel(report.engines.map((e) => e.id));
+  const results = report.results;
+  const summaries: Partial<Record<EngineKind, ChannelSummary>> = {};
+  for (const [channel, engines] of channels) {
+    let metrics: VisibilityMetrics | undefined;
+    if (results?.length) {
+      metrics = metricsFor(results.filter((r) => engines.includes(r.engine)));
+    } else if (channels.size === 1) {
+      metrics = report.summary.overall;
+    } else if (engines.length === 1) {
+      metrics = report.summary.byEngine?.[engines[0]];
+    }
+    if (metrics) summaries[channel] = { channel, engines, metrics };
+  }
+  return summaries;
 }
 
 function measuredPairCounts(report: VisibilityReport, engines: EngineId[]): Map<string, number> {
@@ -513,46 +557,116 @@ function sameRelativeWeights(before: Map<string, number>, after: Map<string, num
 
 function scopedMetrics(
   report: VisibilityReport,
-  scope: "overall" | EngineId,
   allowedPairs: Set<string>,
   fullCoverage: boolean,
+  fullMetrics: VisibilityMetrics | undefined,
 ): VisibilityMetrics | undefined {
-  if (fullCoverage) {
-    return scope === "overall" ? report.summary.overall : report.summary.byEngine[scope];
-  }
+  if (fullCoverage) return fullMetrics;
   if (!report.results?.length) return undefined;
-  const filtered = report.results.filter(
-    (r) => (scope === "overall" || r.engine === scope) && allowedPairs.has(`${r.engine}\0${r.prompt}`),
-  );
-  return metricsFor(filtered);
+  return metricsFor(report.results.filter((r) => allowedPairs.has(`${r.engine}\0${r.prompt}`)));
+}
+
+function promptMajority(
+  beforeRow: PromptRow | undefined, afterRow: PromptRow | undefined, engines: EngineId[],
+): { was: boolean | null; now: boolean | null; weightMismatch?: boolean } {
+  if (!beforeRow || !afterRow) return { was: null, now: null };
+  const bMap = new Map<string, number>();
+  const aMap = new Map<string, number>();
+  let bAnswers = 0, bMentioned = 0, aAnswers = 0, aMentioned = 0;
+  for (const id of engines) {
+    const bCell = beforeRow.byEngine[id];
+    const aCell = afterRow.byEngine[id];
+    if (!bCell?.answers || !aCell?.answers) return { was: null, now: null };
+    bMap.set(id, bCell.answers);
+    aMap.set(id, aCell.answers);
+    bAnswers += bCell.answers;
+    bMentioned += bCell.mentioned;
+    aAnswers += aCell.answers;
+    aMentioned += aCell.mentioned;
+  }
+  if (!sameRelativeWeights(bMap, aMap, new Set(engines))) {
+    return { was: null, now: null, weightMismatch: true };
+  }
+  return {
+    was: bAnswers ? bMentioned / bAnswers >= 0.5 : null,
+    now: aAnswers ? aMentioned / aAnswers >= 0.5 : null,
+  };
+}
+
+function comparePromptMajorities(
+  before: VisibilityReport, after: VisibilityReport, engines: EngineId[], warnings: string[], channel?: EngineKind,
+): { gained: string[]; lost: string[] } {
+  const gained: string[] = [];
+  const lost: string[] = [];
+  const beforeRows = new Map(before.summary.byPrompt?.map((row) => [row.prompt, row]));
+  const afterRows = new Map(after.summary.byPrompt?.map((row) => [row.prompt, row]));
+  let skippedWeightedPrompts = 0;
+  for (const prompt of after.prompts) {
+    const { was, now, weightMismatch } = promptMajority(beforeRows.get(prompt), afterRows.get(prompt), engines);
+    if (weightMismatch) {
+      skippedWeightedPrompts++;
+      continue;
+    }
+    if (was === false && now === true) gained.push(prompt);
+    if (was === true && now === false) lost.push(prompt);
+  }
+  if (skippedWeightedPrompts > 0) {
+    const prefix = channel ? `${channel.toUpperCase()} channel ` : "";
+    warnings.push(`Skipped ${prefix}gained/lost classification for ${skippedWeightedPrompts} question(s) whose per-engine sample weights differ between baseline and current run.`);
+  }
+  return { gained, lost };
 }
 
 /**
  * Compare two visibility reports of the same brand.
- * Small samples are flagged as noise, API and CLI channels are never pooled across
- * incompatible runs, partial runs are restricted to shared measured (engine, prompt) pairs,
- * and pooled comparisons are suppressed when sample weights differ across pairs.
+ * Each scope uses shared measured (engine, prompt) pairs with matching relative weights.
+ * API and CLI channels are never pooled, and small samples are flagged as noise.
  */
 export function compareVisibility(before: VisibilityReport, after: VisibilityReport): VisibilityComparison {
   if (before.kind !== "visibility" || !before.summary) throw new Error("The baseline is not a geocheck visibility report (--format json).");
   if (before.domain !== after.domain) throw new Error(`The baseline is for ${before.domain}, this run is for ${after.domain}: different domains cannot be compared.`);
 
   const warnings: string[] = [];
+  const changes: MetricChange[] = [];
   const beforeEngineIds = before.engines.map((e) => e.id);
   const afterEngineIds = after.engines.map((e) => e.id);
   const sharedEngines = afterEngineIds.filter((id) => beforeEngineIds.includes(id) && before.summary.byEngine[id]);
-
-  const beforeChannels = reportChannels(before);
-  const afterChannels = reportChannels(after);
-  const singleChannelBefore = beforeChannels.size === 1;
-  const singleChannelAfter = afterChannels.size === 1;
-  const sameChannel = singleChannelBefore && singleChannelAfter && [...beforeChannels][0] === [...afterChannels][0];
+  const beforeChannels = enginesByChannel(beforeEngineIds);
+  const afterChannels = enginesByChannel(afterEngineIds);
+  const sameChannel = beforeChannels.size === 1 && afterChannels.size === 1 && afterChannels.has(beforeChannels.keys().next().value!);
   const sameEngineSet = sameSet(new Set(beforeEngineIds), new Set(afterEngineIds));
 
-  const changes: MetricChange[] = [];
-
-  const pushChanges = (scope: "overall" | EngineId, a: VisibilityMetrics | undefined, b: VisibilityMetrics | undefined) => {
-    if (!a || !b) return;
+  const compareScope = (
+    scope: MetricChange["scope"], engines: EngineId[], beforeMetrics?: VisibilityMetrics, afterMetrics?: VisibilityMetrics,
+  ) => {
+    const isChannel = scope === "api" || scope === "cli";
+    const aggregate = scope === "overall" || isChannel;
+    const label = scope === "overall" ? "Overall" : isChannel ? `${scope.toUpperCase()} channel` : scope;
+    const unit = aggregate ? "engine/question" : "question";
+    const beforeCounts = measuredPairCounts(before, engines);
+    const afterCounts = measuredPairCounts(after, engines);
+    const beforePairs = new Set(beforeCounts.keys());
+    const afterPairs = new Set(afterCounts.keys());
+    const sharedPairs = intersect(beforePairs, afterPairs);
+    const fullCoverage = sameSet(beforePairs, afterPairs);
+    if (!fullCoverage && (aggregate || sharedPairs.size > 0)) {
+      const coverage = aggregate ? "engine/question pair(s) because baseline and current coverage differ" : "question(s)";
+      warnings.push(`${label} comparison restricted to ${sharedPairs.size} shared measured ${coverage}.`);
+    }
+    if (!sharedPairs.size) return;
+    if (!sameRelativeWeights(beforeCounts, afterCounts, sharedPairs)) {
+      warnings.push(`${label} comparison suppressed because sample weights per ${unit} differ between baseline and current run.`);
+      return;
+    }
+    const a = scopedMetrics(before, sharedPairs, fullCoverage, beforeMetrics);
+    const b = scopedMetrics(after, sharedPairs, fullCoverage, afterMetrics);
+    if (!a || !b) {
+      if (aggregate) {
+        const reason = fullCoverage ? "summary metrics were unavailable" : "raw results were unavailable to align partial coverage";
+        warnings.push(`${label} comparison suppressed because ${reason}.`);
+      }
+      return;
+    }
     for (const metric of ["mentionRate", "citationRate", "sourceRate"] as const) {
       const x = a[metric], y = b[metric];
       if (!x || !y) continue;
@@ -560,103 +674,37 @@ export function compareVisibility(before: VisibilityReport, after: VisibilityRep
     }
   };
 
+  let gained: string[] = [];
+  let lost: string[] = [];
+  const byChannel: NonNullable<VisibilityComparison["byChannel"]> = {};
   if (!sameChannel) {
-    warnings.push("Overall comparison and gained/lost prompts were suppressed because baseline and current runs mix or differ in API vs CLI channels.");
+    warnings.push("Overall comparison and overall gained/lost prompts were suppressed because baseline and current runs mix or differ in API vs CLI channels.");
+    const beforeSummaries = channelSummaries(before);
+    const afterSummaries = channelSummaries(after);
+    for (const channel of ["api", "cli"] as const) {
+      const beforeIds = beforeChannels.get(channel);
+      const afterIds = afterChannels.get(channel);
+      const label = `${channel.toUpperCase()} channel`;
+      if (!beforeIds || !afterIds) {
+        if (beforeIds || afterIds) warnings.push(`${label} is present only in the ${beforeIds ? "baseline" : "current"} run.`);
+      } else if (!sameSet(new Set(beforeIds), new Set(afterIds))) {
+        warnings.push(`${label} comparison and gained/lost prompts were suppressed because baseline and current runs use different engine sets.`);
+      } else {
+        compareScope(channel, afterIds, beforeSummaries[channel]?.metrics, afterSummaries[channel]?.metrics);
+        byChannel[channel] = comparePromptMajorities(before, after, afterIds, warnings, channel);
+      }
+    }
   } else if (!sameEngineSet) {
     warnings.push("Overall comparison and gained/lost prompts were suppressed because baseline and current runs use different engine sets.");
   } else if (sharedEngines.length) {
-    const beforeCounts = measuredPairCounts(before, sharedEngines);
-    const afterCounts = measuredPairCounts(after, sharedEngines);
-    const beforePairs = new Set(beforeCounts.keys());
-    const afterPairs = new Set(afterCounts.keys());
-    const sharedPairs = intersect(beforePairs, afterPairs);
-    const fullCoverage = sameSet(beforePairs, afterPairs);
-    if (!fullCoverage) {
-      warnings.push(`Overall comparison restricted to ${sharedPairs.size} shared measured engine/question pair(s) because baseline and current coverage differ.`);
-    }
-    if (sharedPairs.size > 0) {
-      if (!sameRelativeWeights(beforeCounts, afterCounts, sharedPairs)) {
-        warnings.push("Overall comparison suppressed because sample weights per engine/question differ between baseline and current run.");
-      } else {
-        const a = scopedMetrics(before, "overall", sharedPairs, fullCoverage);
-        const b = scopedMetrics(after, "overall", sharedPairs, fullCoverage);
-        if (a && b) {
-          pushChanges("overall", a, b);
-        } else {
-          warnings.push("Overall comparison suppressed because raw results were unavailable to align partial coverage.");
-        }
-      }
-    }
+    compareScope("overall", sharedEngines, before.summary.overall, after.summary.overall);
   }
 
   for (const id of sharedEngines) {
-    const beforeCounts = measuredPairCounts(before, [id]);
-    const afterCounts = measuredPairCounts(after, [id]);
-    const beforePairs = new Set(beforeCounts.keys());
-    const afterPairs = new Set(afterCounts.keys());
-    const sharedPairs = intersect(beforePairs, afterPairs);
-    const fullCoverage = sameSet(beforePairs, afterPairs);
-    if (!fullCoverage && sharedPairs.size > 0) {
-      warnings.push(`${id} comparison restricted to ${sharedPairs.size} shared measured question(s).`);
-    }
-    if (sharedPairs.size > 0) {
-      if (!sameRelativeWeights(beforeCounts, afterCounts, sharedPairs)) {
-        warnings.push(`${id} comparison suppressed because sample weights per question differ between baseline and current run.`);
-      } else {
-        const a = scopedMetrics(before, id, sharedPairs, fullCoverage);
-        const b = scopedMetrics(after, id, sharedPairs, fullCoverage);
-        pushChanges(id, a, b);
-      }
-    }
+    compareScope(id, [id], before.summary.byEngine[id], after.summary.byEngine[id]);
   }
-
-  const gained: string[] = [];
-  const lost: string[] = [];
   if (sameChannel && sameEngineSet && sharedEngines.length) {
-    let skippedWeightedPrompts = 0;
-    const majority = (
-      beforeReport: VisibilityReport,
-      afterReport: VisibilityReport,
-      prompt: string,
-      enginesForPrompt: EngineId[],
-    ): { was: boolean | null; now: boolean | null; weightMismatch?: boolean } => {
-      const beforeRow = beforeReport.summary.byPrompt.find((p) => p.prompt === prompt);
-      const afterRow = afterReport.summary.byPrompt.find((p) => p.prompt === prompt);
-      if (!beforeRow || !afterRow) return { was: null, now: null };
-      const bMap = new Map<string, number>();
-      const aMap = new Map<string, number>();
-      let bAnswers = 0, bMentioned = 0, aAnswers = 0, aMentioned = 0;
-      for (const id of enginesForPrompt) {
-        const bCell = beforeRow.byEngine[id];
-        const aCell = afterRow.byEngine[id];
-        if (!bCell?.answers || !aCell?.answers) return { was: null, now: null };
-        bMap.set(id, bCell.answers);
-        aMap.set(id, aCell.answers);
-        bAnswers += bCell.answers;
-        bMentioned += bCell.mentioned;
-        aAnswers += aCell.answers;
-        aMentioned += aCell.mentioned;
-      }
-      if (!sameRelativeWeights(bMap, aMap, new Set(enginesForPrompt))) {
-        return { was: null, now: null, weightMismatch: true };
-      }
-      return {
-        was: bAnswers ? bMentioned / bAnswers >= 0.5 : null,
-        now: aAnswers ? aMentioned / aAnswers >= 0.5 : null,
-      };
-    };
-    for (const prompt of after.prompts) {
-      const { was, now, weightMismatch } = majority(before, after, prompt, sharedEngines);
-      if (weightMismatch) {
-        skippedWeightedPrompts++;
-        continue;
-      }
-      if (was === false && now === true) gained.push(prompt);
-      if (was === true && now === false) lost.push(prompt);
-    }
-    if (skippedWeightedPrompts > 0) {
-      warnings.push(`Skipped gained/lost classification for ${skippedWeightedPrompts} question(s) whose per-engine sample weights differ between baseline and current run.`);
-    }
+    ({ gained, lost } = comparePromptMajorities(before, after, sharedEngines, warnings));
   }
 
   return {
@@ -664,6 +712,7 @@ export function compareVisibility(before: VisibilityReport, after: VisibilityRep
     changes,
     gained,
     lost,
+    ...(beforeChannels.size > 1 || afterChannels.size > 1 ? { byChannel } : {}),
     ...(warnings.length ? { warnings } : {}),
   };
 }

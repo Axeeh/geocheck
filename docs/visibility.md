@@ -150,14 +150,52 @@ local press. Those are often easier to get onto than to outrank.
   mentioned": it is left out of every rate and counted separately. If no engine
   answers at all, the command exits 2 and writes no report (while preserving
   records already saved in `--dir`).
-- `--baseline` compares the overall and per-engine rates. A change is marked
-  *within noise* unless a two-proportion test at 95% says otherwise, and
-  never counts as real with fewer than 10 answers on either side.
+- `--baseline` compares rates against a previous JSON report. Single-channel
+  runs on the same channel and engine set compare `"overall"` and per-engine
+  rates and populate top-level `gained` and `lost`. When either run mixes API
+  and CLI engines (or the runs use different channels), no pooled `"overall"`
+  comparison is computed: each channel present in both runs with matching
+  engines is compared separately with scope `"api"` (`API engines`) or `"cli"`
+  (`CLI agents`), and `comparison.byChannel[channel]` holds that channel's
+  `gained` and `lost` prompts (leaving top-level `gained` and `lost` empty).
+  A change is marked *within noise* unless a two-proportion test at 95% says
+  otherwise, and never counts as real with fewer than 10 answers on either
+  side.
 - API answers come from the providers' APIs with web search on and no system
   prompt. They are close to, not identical with, what the consumer apps show
   a signed-in person, whose history and location also change the answer.
 - The JSON report keeps every answer's full text and sources, so a number can
   always be traced back to what the engine said.
+
+### Channels: API engines and CLI coding agents
+
+API engines (`openai`, `perplexity`, `gemini`, `anthropic`, channel `"api"`)
+and CLI coding agents (`codex`, `claude-code`, channel `"cli"`) measure
+different things and are never pooled in text reports, Markdown reports or
+baseline comparisons.
+
+- **`summary.byChannel`**: always populated by `summarize()`, with one
+  `ChannelSummary` per channel present in the run (`"api"`, `"cli"`). Each
+  entry carries `channel`, `engines`, `metrics`, `competitors` and
+  `topDomains` computed strictly from that channel's engines.
+- **`summary.mixedChannels`**: `true` when the run includes both API engines
+  and CLI coding agents.
+- **`channelSummaries(report)`**: helper that returns `summary.byChannel` on
+  current reports and derives per-channel metrics from older pre-0.3.0 JSON
+  reports (where `competitors` and `topDomains` may be absent).
+- **`summary.overall` (compatibility only)**: remains pooled across all
+  engines in the JSON payload so older consumers do not break. For mixed runs,
+  read `summary.byChannel` (or call `channelSummaries(report)`) instead of
+  `summary.overall`, `summary.competitors` or `summary.topDomains`.
+- **Reports**: single-channel runs render the `All engines` row and top-level
+  competitor and cited-site tables. Mixed runs omit the pooled `All engines`
+  row and render `All API engines` followed by the API engine rows and
+  `All CLI agents` followed by the CLI engine rows, with `Competitors`,
+  `Most cited sites` and low-sample notes split per channel.
+- **Comparisons**: `MetricChange.scope` is `"overall"` (single-channel runs
+  with the same channel and engines), `"api"` or `"cli"` (one channel of a
+  mixed or channel-differing comparison), or an engine id. Per-channel
+  gained/lost prompts live under `comparison.byChannel`.
 
 Each API call is billed by its provider, web search included. `--dry-run`
 prints the plan, panel hash, location mode and number of calls first: 30
@@ -208,9 +246,11 @@ How each call runs:
 agent searched or fetched. Neither CLI has a location setting, so keep the
 city in the question. The answers come from coding agents with their own
 instructions, not from chatgpt.com or claude.ai: they are close enough to
-follow a trend month to month, not to say what a customer sees. Do not mix
-CLI and API engines in the same baseline comparison, and check your
-provider's subscription terms before running large automated batches.
+follow a trend month to month, not to say what a customer sees. If you run
+CLI and API engines together, reports and baseline comparisons keep the two
+channels separate (`summary.byChannel`, `comparison.byChannel`, `All API
+engines` and `All CLI agents`) and never pool them. Check your provider's
+subscription terms before running large automated batches.
 
 ## `geocheck logs`
 
