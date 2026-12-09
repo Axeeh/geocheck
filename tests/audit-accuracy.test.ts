@@ -82,6 +82,39 @@ describe("bot protection in comparisons and the dashboard", () => {
       .checks.find((p) => p.rule === "sitemap-url-error");
     expect(outcome?.status).toBe("not-measured");
   });
+
+  it("treats a challenge served with status 200 as not measured everywhere it can answer", async () => {
+    // Cloudflare can answer a challenge with 200 and cf-mitigated: challenge.
+    const challenge: Route = {
+      status: 200,
+      headers: { "cf-mitigated": "challenge" },
+      body: "<!doctype html><html><head><title>Just a moment...</title></head><body><script src=\"/cdn-cgi/challenge-platform/h/b/orchestrate/jsch/v1\"></script></body></html>",
+    };
+    const r = await runAudit({ url: `${origin}/`, fetch: fakeFetch({
+      [`${origin}/`]: challenge,
+      "http://example.com/": { status: 301, headers: { location: `${origin}/` } },
+      "https://www.example.com/": challenge,
+      [`${origin}/robots.txt`]: challenge,
+      [`${origin}/llms.txt`]: challenge,
+      [`${origin}/sitemap.xml`]: challenge,
+    }) });
+    const found = ids(r);
+    expect(found).toContain("bot-protection");
+    expect(r.site.home.blocked).toBe("Cloudflare");
+    expect(r.pages.every((p) => !p.ok)).toBe(true);
+    // Not a second copy of the site, not a missing robots.txt, llms.txt or sitemap.
+    expect(found).not.toContain("duplicate-host");
+    expect(found).not.toContain("robots-missing");
+    expect(found).not.toContain("llms-txt-missing");
+    expect(found).not.toContain("sitemap-missing");
+    expect(r.site.robots.blocked).toBe("Cloudflare");
+    expect(r.site.bots.every((b) => b.status === "unknown")).toBe(true);
+    expect(r.issues.find((i) => i.id === "robots-unavailable")?.severity).toBe("info");
+    const checks = toDashboardReport(r, { id: "x", target: origin, createdAt: "2026-01-01T00:00:00.000Z" } as never).checks;
+    for (const rule of ["home-status", "duplicate-host", "robots-missing", "llms-txt-missing"]) {
+      expect(checks.find((c) => c.rule === rule)?.status, rule).toBe("not-measured");
+    }
+  });
 });
 
 describe("sampling", () => {

@@ -1,5 +1,6 @@
 import { decode } from "./html.js";
 import type { Fetcher } from "./fetch.js";
+import { detectBotWall } from "./botwall.js";
 import { preferScope } from "./sample.js";
 import type { Hop } from "./types.js";
 
@@ -19,8 +20,10 @@ export async function readSitemaps(http: Fetcher, candidates: string[], scope = 
     if (seen.has(sm)) continue;
     seen.add(sm);
     const r = await http.get(sm);
-    read.push(r.error ? { url: sm, status: r.status, error: r.error } : { url: sm, status: r.status });
-    if (r.status !== 200) continue;
+    // A bot challenge in place of a sitemap file is not an empty or missing sitemap.
+    const blocked = r.error ? null : detectBotWall(r);
+    read.push(r.error ? { url: sm, status: r.status, error: r.error } : blocked ? { url: sm, status: r.status, blocked } : { url: sm, status: r.status });
+    if (blocked || r.status !== 200) continue;
     const { isIndex, locs } = extractLocs(r.body);
     // Files that look like the requested section are read first; the rest keep their order.
     if (isIndex) queue.push(...preferScope(locs, scope));

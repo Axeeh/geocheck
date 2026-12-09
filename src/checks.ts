@@ -41,7 +41,8 @@ export function checkRedirects(r: { http: Hop[]; alt: Hop[]; altHost: string }, 
     out.push(issue("redirect-chain", "low", "crawl", "site", `Chain of ${r.http.length - 1} redirects from http`, `http://${host}/`));
   }
   const last = r.alt.at(-1);
-  if (r.alt.length === 1 && last?.status === 200) {
+  // A challenge from bot protection on the other host is not a second copy of the site.
+  if (r.alt.length === 1 && last?.status === 200 && !last.blocked) {
     out.push(issue("duplicate-host", "medium", "crawl", "site", `${r.altHost} answers 200 without redirecting: two copies of the same site`, `https://${r.altHost}/`));
   }
   return out;
@@ -50,7 +51,10 @@ export function checkRedirects(r: { http: Hop[]; alt: Hop[]; altHost: string }, 
 export function checkRobots(robots: SiteData["robots"], bots: BotVerdict[], origin: string): Issue[] {
   const out: Issue[] = [];
   const where = `${origin}/robots.txt`;
-  if (robots.status === 200) {
+  if (robots.blocked) {
+    // Not measured: no cost, and never "missing".
+    out.push(issue("robots-unavailable", "info", "crawl", "site", `robots.txt could not be read: bot protection (${robots.blocked}) answered instead, so declared crawler rules are unknown`, where));
+  } else if (robots.status === 200) {
     if (!robots.sitemaps.length) out.push(issue("robots-no-sitemap", "low", "crawl", "site", "robots.txt does not point to a sitemap (no Sitemap: line)", where));
   } else if (robots.status === 404 || robots.status === 410) {
     out.push(issue("robots-missing", "medium", "crawl", "site", `robots.txt not found (status ${robots.status})`, where));
@@ -131,7 +135,7 @@ export function checkSitemap(
 }
 
 export const sitemapReadUnavailable = (read: Hop[]): boolean =>
-  read.some(({ status }) => status === 0 || status === 401 || status === 403 || status === 429 || status >= 500);
+  read.some(({ status, blocked }) => Boolean(blocked) || status === 0 || status === 401 || status === 403 || status === 429 || status >= 500);
 
 export function checkPage(p: OkPage, { origin, isLocal, crawled }: { origin: string; isLocal: boolean; crawled: boolean }): Issue[] {
   const out: Issue[] = [];
@@ -246,7 +250,7 @@ export const isContentPage = (page: OkPage): boolean => {
   return page.words >= 150 && !isProductPage(page);
 };
 
-export const llmsMeasured = ({ status, present }: SiteData["llmsTxt"]): boolean => present || [200, 404, 410].includes(status);
+export const llmsMeasured = ({ status, present, blocked }: SiteData["llmsTxt"]): boolean => !blocked && (present || [200, 404, 410].includes(status));
 
 export function summarize(pages: OkPage[], phonePrefix?: string): Pick<SiteData, "nap" | "geo"> {
   const phones = new Set(pages.flatMap((p) => p.tel));

@@ -52,6 +52,9 @@ function canonicalKeyOf(canonical: string | null, base: string): string | null {
   }
 }
 
+/** Bot protection answering instead of the resource, at any status (a challenge can answer 200). */
+const wallOf = (r: FetchResult): string | null => (r.error ? null : detectBotWall(r));
+
 export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const requested = new URL(options.url);
   const isLocal = isLocalHost(requested.hostname);
@@ -76,7 +79,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const rebased = !isLocal && landed.origin !== requested.origin;
   const start = rebased ? landed : requested;
   const origin = start.origin;
-  const homeWall = detectBotWall(home);
+  const homeWall = wallOf(home);
   issues.push(...checkHome(home.status, start.href, homeWall));
 
   // Redirects: http to https, www to apex. Only meaningful on a real domain.
@@ -94,19 +97,29 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   // robots.txt
   progress("robots.txt");
   const robotsRes = await http.get(`${origin}/robots.txt`);
-  const robotsReadable = robotsRes.status === 200 && !/<html/i.test(robotsRes.body.slice(0, 500));
+  // A bot challenge in place of robots.txt is neither the file nor its absence.
+  const robotsWall = wallOf(robotsRes);
+  const robotsReadable = !robotsWall && robotsRes.status === 200 && !/<html/i.test(robotsRes.body.slice(0, 500));
   const robotsParsed = parseRobots(robotsReadable ? robotsRes.body : "");
-  const robots: SiteData["robots"] = { status: robotsReadable ? 200 : robotsRes.status === 200 ? 404 : robotsRes.status, sitemaps: robotsParsed.sitemaps };
+  const robots: SiteData["robots"] = {
+    status: robotsWall || robotsReadable ? robotsRes.status : robotsRes.status === 200 ? 404 : robotsRes.status,
+    sitemaps: robotsParsed.sitemaps, ...(robotsWall ? { blocked: robotsWall } : {}),
+  };
   if (robotsReadable) robots.raw = robotsRes.body.slice(0, 3000);
-  const robotsAbsent = robots.status === 404 || robots.status === 410;
+  const robotsAbsent = !robotsWall && (robots.status === 404 || robots.status === 410);
   const robotsUnknown = !robotsReadable && !robotsAbsent;
-  if (robotsUnknown) robots.note = `robots.txt not read (${robotsRes.error ?? robotsRes.status}): crawler rules are unknown, not absent`;
+  if (robotsUnknown) robots.note = robotsWall
+    ? `robots.txt not read: bot protection (${robotsWall}) answered instead, so crawler rules are unknown, not absent`
+    : `robots.txt not read (${robotsRes.error ?? robotsRes.status}): crawler rules are unknown, not absent`;
   const bots = robotsUnknown ? unknownBots() : robotsParsed.bots;
   issues.push(...checkRobots(robots, bots, origin));
 
   // llms.txt
   const llms = await http.get(`${origin}/llms.txt`);
-  const llmsTxt = { status: llms.status, present: llms.status === 200 && !/<html/i.test(llms.body.slice(0, 300)) };
+  const llmsWall = wallOf(llms);
+  const llmsTxt: SiteData["llmsTxt"] = llmsWall
+    ? { status: llms.status, present: false, blocked: llmsWall }
+    : { status: llms.status, present: llms.status === 200 && !/<html/i.test(llms.body.slice(0, 300)) };
 
   // Sitemap. Locally, robots.txt points to the real domain: read the local copy instead.
   progress("sitemap");
@@ -131,7 +144,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     sitemapStatus.push(...(await Promise.all(toCheck.slice(i, i + 8).map(async (url) => {
       const r = await http.get(url, { redirect: "manual", method: "HEAD" });
       const r2 = r.status === 405 || r.status === 0 ? await http.get(url, { redirect: "manual" }) : r;
-      const blocked = r2.error ? null : detectBotWall(r2);
+      const blocked = wallOf(r2);
       return { url, status: r2.status, location: r2.headers?.get("location") ?? null, ...(blocked ? { blocked } : {}) };
     }))));
   }
@@ -172,8 +185,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       seen.add(finalKey);
     }
     const type = r.headers?.get("content-type") ?? "text/html";
-    if (r.status !== 200 || !/html/i.test(type)) {
-      const blocked = r.error ? null : detectBotWall(r);
+    const blocked = wallOf(r);
+    if (blocked || r.status !== 200 || !/html/i.test(type)) {
       wall ??= blocked;
       if (blocked) blockedPages++;
       pages.push(r.error ? { ok: false, url: u, status: r.status, error: r.error }
@@ -222,10 +235,16 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     if (!canonicalTargets.has(url)) {
       progress(`canonical target: ${url}`);
       const r = fetched.get(url) ?? await http.get(url);
-      const data = /html/i.test(r.headers?.get("content-type") ?? "text/html") ? parsePage(r.url, r.body, { origin }) : null;
-      canonicalTargets.set(url, { url, status: r.status, finalUrl: r.url,
-        noindex: hasNoindex(data?.robots ?? null) || hasNoindex(r.headers?.get("x-robots-tag") ?? null),
-        ...(r.error ? { error: r.error } : {}) });
+      const targetWall = wallOf(r);
+      if (targetWall) {
+        // The wall answered, not the target: unverified (status 0), never "broken".
+        canonicalTargets.set(url, { url, status: 0, finalUrl: r.url, noindex: false, error: `bot protection (${targetWall}) answered instead` });
+      } else {
+        const data = /html/i.test(r.headers?.get("content-type") ?? "text/html") ? parsePage(r.url, r.body, { origin }) : null;
+        canonicalTargets.set(url, { url, status: r.status, finalUrl: r.url,
+          noindex: hasNoindex(data?.robots ?? null) || hasNoindex(r.headers?.get("x-robots-tag") ?? null),
+          ...(r.error ? { error: r.error } : {}) });
+      }
     }
     issues.push(...checkCanonicalTarget(p, canonicalTargets.get(url)!));
   }
@@ -247,7 +266,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     date: new Date().toISOString().slice(0, 10),
     home: home.error
       ? { status: home.status, finalUrl: home.url, ms: home.ms, kb: Math.round(home.body.length / 1024), error: home.error }
-      : { status: home.status, finalUrl: home.url, ms: home.ms, kb: Math.round(home.body.length / 1024) },
+      : { status: home.status, finalUrl: home.url, ms: home.ms, kb: Math.round(home.body.length / 1024), ...(homeWall ? { blocked: homeWall } : {}) },
     ...(redirects ? { redirects } : {}),
     robots,
     bots,

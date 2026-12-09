@@ -16,7 +16,11 @@ scores did not match what the sites actually serve.
   reported once as `bot-protection` (info, no score cost). It no longer
   produces `home-status`, `http-not-https` or `sitemap-url-error`, pages
   behind it are marked `blocked`, and the crawl stops after three identical
-  challenges.
+  challenges. Challenges answered with 200 are caught too, and a wall in
+  place of robots.txt, llms.txt, a sitemap, the alternate host or a
+  canonical target leaves that measurement unknown instead of reporting it
+  missing, duplicated or broken. Wall answers are never a dashboard pass or
+  a confirmed fix in comparisons.
 - Categories and pillars with nothing measured are no longer scored 100: the
   legacy `score.categories` value is `null` and SEO/GEO pillars carry
   `measured: false`, with weights rescaled over measured pillars. The text,

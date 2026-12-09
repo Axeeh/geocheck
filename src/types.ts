@@ -131,11 +131,12 @@ export interface SiteData {
   redirectedFrom?: string;
   isLocal: boolean;
   date: string;
-  home: { status: number; finalUrl: string; ms: number; kb: number; error?: string };
+  home: { status: number; finalUrl: string; ms: number; kb: number; error?: string; blocked?: string };
   redirects?: { http: Hop[]; alt: Hop[]; altHost: string; note?: string };
-  robots: { status: number; sitemaps: string[]; raw?: string; note?: string };
+  /** `blocked`: bot protection answered instead of robots.txt, so the rules are unknown. */
+  robots: { status: number; sitemaps: string[]; raw?: string; note?: string; blocked?: string };
   bots: BotVerdict[];
-  llmsTxt: { status: number; present: boolean };
+  llmsTxt: { status: number; present: boolean; blocked?: string };
   sitemap: { read: Hop[]; count: number; crawled: boolean };
   sitemapStatus: { url: string; status: number; location: string | null; blocked?: string }[];
   /** Bot protection seen in place of the site's own pages (vendor name), so those pages were not measured. */
