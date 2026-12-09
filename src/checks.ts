@@ -5,8 +5,8 @@
  */
 import { CLASSIC_SEARCH, evaluateRobots } from "./robots.js";
 import type { Robots } from "./robots.js";
-import { blocksSnippets, normPhone } from "./html.js";
-import type { BotVerdict, CanonicalTarget, Category, Hop, Issue, PageResult, PageSpeed, Scope, Severity, SiteData } from "./types.js";
+import { blocksSnippets, isHomePath, normPhone } from "./html.js";
+import type { BotVerdict, CanonicalTarget, Category, Hop, Issue, JsonLdItem, PageResult, PageSpeed, Scope, Severity, SiteData } from "./types.js";
 
 type OkPage = Extract<PageResult, { ok: true }>;
 
@@ -22,13 +22,19 @@ export const pathOf = (u: string): string => {
   }
 };
 
-export function checkHome(status: number, url: string): Issue[] {
+export function checkHome(status: number, url: string, blocked?: string | null): Issue[] {
+  if (blocked) {
+    // The wall answered, not the site: nothing about the home page itself was measured.
+    return [issue("bot-protection", "info", "crawl", "site",
+      `Bot protection (${blocked}) answered geocheck with status ${status} instead of the page, so the pages behind it were not measured. Search and AI crawlers may be let through or blocked: check Search Console and your server logs`, url)];
+  }
   return status === 200 ? [] : [issue("home-status", "high", "crawl", "site", `Home page does not return 200 (status ${status})`, url)];
 }
 
 export function checkRedirects(r: { http: Hop[]; alt: Hop[]; altHost: string }, host: string): Issue[] {
   const out: Issue[] = [];
-  if (!r.http.some((h) => h.url.startsWith("https://"))) {
+  // A bot wall on the http:// URL hides the redirect: not measured, not missing.
+  if (!r.http.some((h) => h.url.startsWith("https://")) && !r.http.some((h) => h.blocked)) {
     out.push(issue("http-not-https", "high", "crawl", "site", "http:// does not redirect to https://", `http://${host}/`));
   }
   if (r.http.length > 3) {
@@ -111,7 +117,8 @@ export function checkSitemap(
     out.push(issue("sitemap-foreign-urls", "high", "crawl", "site", `${foreign.length} sitemap URLs point to another host or protocol (e.g. ${foreign[0]})`, "sitemap"));
   }
   const redirects = status.filter((r) => r.status >= 300 && r.status < 400);
-  const errors = status.filter((r) => r.status !== 200 && !(r.status >= 300 && r.status < 400));
+  // Answers from bot protection are not the site's own status: leave them out.
+  const errors = status.filter((r) => !r.blocked && r.status !== 200 && !(r.status >= 300 && r.status < 400));
   if (redirects.length) {
     out.push(issue("sitemap-url-redirect", "medium", "crawl", "site",
       `${redirects.length} sitemap URLs redirect (e.g. ${redirects[0].url} → ${redirects[0].location ?? "?"}): list the final URL instead`, "sitemap"));
@@ -164,10 +171,12 @@ export function checkPage(p: OkPage, { origin, isLocal, crawled }: { origin: str
   if (p.contentSignals?.headingSkip) add("heading-skip", "low", "onpage", `Heading levels skip from ${p.contentSignals.headingSkip}`);
   if (p.imgNoAlt.length) add("img-alt-missing", "medium", "onpage", `${p.imgNoAlt.length}/${p.imgCount} images have no alt attribute`);
 
-  if (p.words < 60 && p.scripts >= 5) {
-    add("js-rendered-content", "high", "ai", `Only ${p.words} words in the served HTML and ${p.scripts} scripts: the text is probably drawn by JavaScript, which AI crawlers do not run`);
-  } else if (p.words < 150) {
-    add("thin-content", "medium", "onpage", `Thin page: ${p.words} words of content`);
+  if (!noindex) {
+    if (p.words < 60 && p.scripts >= 5) {
+      add("js-rendered-content", "high", "ai", `Only ${p.words} words in the served HTML and ${p.scripts} scripts: the text is probably drawn by JavaScript, which AI crawlers do not run`);
+    } else if (p.words < 150) {
+      add("thin-content", "medium", "onpage", `Thin page: ${p.words} words of content`);
+    }
   }
   for (const j of p.jsonld) if (j.error) add("jsonld-invalid", "high", "onpage", `Broken JSON-LD: ${j.error}`);
   if (p.kb > 500) add("html-heavy", "low", "onpage", `Heavy HTML: ${p.kb} KB`);
@@ -187,22 +196,69 @@ export function checkPage(p: OkPage, { origin, isLocal, crawled }: { origin: str
   return out;
 }
 
-export const isBusinessType = (type = ""): boolean => type.split(",").some((t) =>
-  /^(?:LocalBusiness|[\w]*Organization|[\w]*Store|[\w]*Restaurant|Bakery|CafeOrCoffeeShop|FoodEstablishment|Physician|MedicalBusiness|ProfessionalService|HomeAndConstructionBusiness|Dentist|Attorney|Hotel|LodgingBusiness|Corporation)$/i.test(t.split(/[/#]/).at(-1) ?? ""));
+/** Schema.org LocalBusiness and common physical-location subtypes (lowercase). Excludes OnlineStore/OnlineBusiness. */
+export const LOCAL_BUSINESS_TYPES: ReadonlySet<string> = new Set([
+  "localbusiness",
+  "animalshelter", "veterinarycare", "archiveorganization", "library",
+  "automotivebusiness", "autobodyshop", "autodealer", "autopartsstore", "autorental", "autorepair", "autowash", "gasstation", "motorcycledealer", "motorcyclerepair",
+  "childcare", "drycleaningorlaundry", "employmentagency", "internetcafe", "recyclingcenter", "selfstorage", "shoppingcenter", "touristinformationcenter", "travelagency",
+  "dentist", "emergencyservice", "firestation", "hospital", "policestation", "medicalbusiness", "medicalclinic", "optician", "pharmacy", "physician", "physiotherapy",
+  "entertainmentbusiness", "amusementpark", "artgallery", "casino", "comedyclub", "movietheater", "nightclub",
+  "financialservice", "accountingservice", "automatedteller", "bankorcreditunion", "insuranceagency",
+  "foodestablishment", "bakery", "barorpub", "brewery", "cafeorcoffeeshop", "distillery", "fastfoodrestaurant", "icecreamshop", "restaurant", "winery",
+  "governmentoffice", "postoffice",
+  "healthandbeautybusiness", "beautysalon", "dayspa", "hairsalon", "healthclub", "nailsalon", "tattooparlor",
+  "homeandconstructionbusiness", "electrician", "generalcontractor", "hvacbusiness", "housepainter", "locksmith", "movingcompany", "plumber", "roofingcontractor",
+  "legalservice", "attorney", "notary",
+  "lodgingbusiness", "bedandbreakfast", "campground", "hostel", "hotel", "motel", "resort", "vacationrental",
+  "professionalservice", "radiostation", "televisionstation", "realestateagent",
+  "sportsactivitylocation", "bowlingalley", "exercisegym", "golfcourse", "publicswimmingpool", "skiresort", "sportsclub", "stadiumorarena", "tenniscomplex",
+  "store", "bikestore", "bookstore", "clothingstore", "computerstore", "conveniencestore", "departmentstore", "electronicsstore", "florist", "furniturestore",
+  "gardenstore", "grocerystore", "hardwarestore", "hobbyshop", "homegoodsstore", "jewelrystore", "liquorstore", "mensclothingstore", "mobilephonestore",
+  "movierentalstore", "musicstore", "officeequipmentstore", "outletstore", "pawnshop", "petstore", "shoestore", "sportinggoodsstore", "tireshop", "toystore", "wholesalestore",
+]);
 
-export const isContentPage = (page: OkPage): boolean => page.words >= 150 || Boolean(page.contentSignals?.article);
+const typeNames = (type = ""): string[] =>
+  type.split(",").map((t) => (t.trim().split(/[/#]/).at(-1) ?? "").toLowerCase()).filter(Boolean);
+
+export const isLocalBusinessType = (type = ""): boolean =>
+  typeNames(type).some((name) => LOCAL_BUSINESS_TYPES.has(name));
+
+export const isBusinessType = (type = ""): boolean =>
+  isLocalBusinessType(type) || typeNames(type).some((name) => /^(?:[\w]*organization|[\w]*store|[\w]*restaurant|corporation|onlinebusiness)$/i.test(name));
+
+/** True when a JSON-LD item describes a LocalBusiness subtype or an organization with address plus phone or hours. */
+export const isLocalBusinessItem = (item: JsonLdItem): boolean => {
+  // "OnlineStore, FurnitureStore" is a web shop first: it needs a real address to count as local.
+  const online = typeNames(item.type).some((name) => name === "onlinestore" || name === "onlinebusiness");
+  if (isLocalBusinessType(item.type) && !online) return true;
+  return isBusinessType(item.type) && Boolean(item.hasAddress) && (Boolean(item.telephone) || Boolean(item.hasOpeningHours));
+};
+
+const isProductPage = (page: OkPage): boolean =>
+  page.jsonld.some((j) => /(?:^|[,/#])Product(?:,|$)/i.test(j.type ?? ""));
+
+export const isContentPage = (page: OkPage): boolean => {
+  if (hasNoindex(page.robots) || hasNoindex(page.xRobots)) return false;
+  if (page.contentSignals?.listing) return false;
+  if (isHomePath(page.url) || isHomePath(page.finalUrl)) return false;
+  if (page.contentSignals?.article) return true;
+  return page.words >= 150 && !isProductPage(page);
+};
 
 export const llmsMeasured = ({ status, present }: SiteData["llmsTxt"]): boolean => present || [200, 404, 410].includes(status);
 
 export function summarize(pages: OkPage[], phonePrefix?: string): Pick<SiteData, "nap" | "geo"> {
   const phones = new Set(pages.flatMap((p) => p.tel));
   const ldPhones = new Set(pages.flatMap((p) => p.jsonld.map((j) => j.telephone).filter((t): t is string => Boolean(t)).map((t) => normPhone(t, phonePrefix))));
+  const localBusiness = pages.some((p) => p.jsonld.some(isLocalBusinessItem));
   return {
     nap: {
       phonesInLinks: [...phones],
       phonesInJsonLd: [...ldPhones],
       emails: [...new Set(pages.flatMap((p) => p.mail))],
       whatsapp: pages.some((p) => p.whatsapp),
+      localBusiness,
     },
     geo: {
       questionHeadings: pages.reduce((n, p) => n + p.questionHeadings.length, 0),
@@ -251,7 +307,7 @@ export function checkSiteWide(pages: OkPage[], site: Pick<SiteData, "nap" | "geo
       out.push(issue("phone-mismatch", "medium", "local", "site", `Phone in JSON-LD (${ph}) differs from the clickable ones on the site (${[...linked].join(", ")})`, "NAP"));
     }
   }
-  if (pages.length && !linked.size && !nap.whatsapp) out.push(issue("no-click-to-call", "medium", "local", "site", "No clickable tel: or WhatsApp link on the audited pages", "contacts"));
+  if (pages.length && nap.localBusiness && !linked.size && !nap.whatsapp) out.push(issue("no-click-to-call", "medium", "local", "site", "No clickable tel: or WhatsApp link on the audited pages", "contacts"));
 
   if (pages.length && !geo.questionHeadings) out.push(issue("no-question-headings", "info", "ai", "site", "No heading phrased as a question", "all pages"));
   if (pages.length && !geo.answerBlocks) out.push(issue("no-answer-blocks", "info", "ai", "site", `No 40-60 word first paragraph after an H2 or H3 (${geo.blocksMeasured} paragraphs measured)`, "all pages"));

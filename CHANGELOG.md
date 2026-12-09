@@ -6,6 +6,46 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+Accuracy fixes from audits of real public sites, where several findings and
+scores did not match what the sites actually serve.
+
+- Bot protection (DataDome, Cloudflare, Akamai, AWS WAF, HUMAN, Imperva,
+  Sucuri, Kasada, Vercel, rate limits) answering instead of the pages is now
+  reported once as `bot-protection` (info, no score cost). It no longer
+  produces `home-status`, `http-not-https` or `sitemap-url-error`, pages
+  behind it are marked `blocked`, and the crawl stops after three identical
+  challenges.
+- Categories and pillars with nothing measured are no longer scored 100: the
+  legacy `score.categories` value is `null` and SEO/GEO pillars carry
+  `measured: false`, with weights rescaled over measured pillars. The text,
+  Markdown, HTML reports and the dashboard show "not measured".
+- Sampling stays under the requested path, reads the matching nested
+  sitemaps first, spreads pages (and `--max-check` status checks) across
+  sections and templates instead of taking the first sitemap entries, skips
+  query-string variants with the same canonical (`coverage.consolidated`) and
+  does not follow links disallowed for Googlebot.
+- Content measured outside an empty `<main>` shell, so server-rendered pages
+  are no longer reported as `js-rendered-content`; that rule and
+  `thin-content` skip `noindex` pages.
+- Home pages, locale roots and listing pages (tag, archive, `CollectionPage`,
+  `ItemList`, teaser feeds) are no longer "article-like": `no-author` and
+  `no-dates` only judge real content pages and do not fire when the sample
+  has none.
+- Local rules (`no-click-to-call`) only apply to sites that declare a local
+  business in JSON-LD (`site.nap.localBusiness`); elsewhere Local is not
+  measured.
+- robots.txt rules that open with a wildcard (`Disallow: */cart/`) now match,
+  as they do for Google.
+
+### Changed
+
+- A page-scoped rule now costs `0.5 + 1.5 x share` of its weight (up to twice
+  its weight when every audited page has it), in both the legacy score and the
+  SEO/GEO scores, so a problem on every page weighs more than one on a single
+  page. Scores of existing baselines shift accordingly.
+
 ## [0.2.1] - 2026-12-08
 
 ### Changed

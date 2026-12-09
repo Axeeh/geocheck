@@ -1,3 +1,4 @@
+import { detectBotWall } from "./botwall.js";
 import type { FetchResult, Hop } from "./types.js";
 
 export interface FetcherOptions {
@@ -40,7 +41,8 @@ export function createFetcher({ userAgent, timeoutMs, fetchImpl = globalThis.fet
     let cur = url;
     for (let i = 0; i < max; i++) {
       const r = await get(cur, { redirect: "manual" });
-      hops.push(r.error ? { url: cur, status: r.status, error: r.error } : { url: cur, status: r.status });
+      const blocked = r.error ? null : detectBotWall(r);
+      hops.push(r.error ? { url: cur, status: r.status, error: r.error } : blocked ? { url: cur, status: r.status, blocked } : { url: cur, status: r.status });
       const loc = r.headers?.get("location");
       if (r.status >= 300 && r.status < 400 && loc) cur = new URL(loc, cur).href;
       else break;

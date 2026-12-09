@@ -39,12 +39,45 @@ export function stripNoise(html: string): string {
     .replace(/<(script|style|noscript|svg|template|iframe)\b[\s\S]*?<\/\1>/gi, " ");
 }
 
-/** Content HTML: <main> if present, otherwise the page without nav, header, footer and aside. */
+const MAIN_SHELL_MAX_WORDS = 25;
+const MAIN_FALLBACK_MIN_WORDS = 60;
+const MAIN_FALLBACK_RATIO = 4;
+
+/**
+ * Content HTML: <main> when it holds real content, otherwise the body without
+ * nav, header, footer and aside. Falls back when <main> is a near-empty shell
+ * (fewer than 25 words) and the chrome-stripped body holds substantially more
+ * text (at least 60 words and at least 4x the <main> word count).
+ */
 export function mainHtml(html: string): string {
   const noNoise = stripNoise(html);
+  const body = noNoise.match(/<body\b[\s\S]*?<\/body>/i)?.[0]
+    ?? noNoise.replace(/<head\b[\s\S]*?<\/head>/gi, " ");
+  const fallback = body.replace(/<(nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi, " ");
   const main = noNoise.match(/<main\b[\s\S]*?<\/main>/i)?.[0];
-  if (main) return main;
-  return noNoise.replace(/<(nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi, " ");
+  if (!main) return fallback;
+  const mainWords = countWords(clean(main));
+  if (mainWords < MAIN_SHELL_MAX_WORDS) {
+    const fallbackWords = countWords(clean(fallback));
+    if (fallbackWords >= Math.max(MAIN_FALLBACK_MIN_WORDS, mainWords * MAIN_FALLBACK_RATIO)) {
+      return fallback;
+    }
+  }
+  return main;
+}
+
+const LOCALE_SEGMENT = "[a-z]{2}(?:-(?:[a-z]{2}|\\d{3}|hans|hant|latn|cyrl|arab)(?:-[a-z]{2})?)?";
+const LOCALE_ROOT_RE = new RegExp(`^\\/${LOCALE_SEGMENT}(?:\\/${LOCALE_SEGMENT})?$`, "i");
+
+/** True for the site root ("/", "/index.html") or a locale-only root ("/en-US/", "/it/it/"). */
+export function isHomePath(url: string): boolean {
+  try {
+    const pathname = new URL(url).pathname.replace(/\/+$/, "") || "/";
+    if (pathname === "/" || /^\/index\.html?$/i.test(pathname)) return true;
+    return LOCALE_ROOT_RE.test(pathname);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -66,6 +99,23 @@ export function normPhone(s: string, prefix?: string): string {
 
 const ASSET = /\.(pdf|jpe?g|png|webp|avif|gif|svg|zip|mp4|webm|mp3)$/i;
 
+const ADDRESS_KEYS = ["streetAddress", "addressLocality", "addressRegion", "postalCode", "addressCountry"] as const;
+
+const firstString = (value: unknown): string | null =>
+  ([] as unknown[]).concat(value ?? []).find((v): v is string => typeof v === "string" && Boolean(v.trim())) ?? null;
+
+const hasPostalAddress = (value: unknown): boolean =>
+  ([] as unknown[]).concat(value ?? []).some((entry) => {
+    if (typeof entry === "string") return Boolean(entry.trim());
+    if (!entry || typeof entry !== "object") return false;
+    const record = entry as Record<string, unknown>;
+    return ADDRESS_KEYS.some((key) => typeof record[key] === "string" && Boolean(record[key].trim()));
+  });
+
+const hasOpeningHours = (it: Record<string, unknown>): boolean =>
+  ([] as unknown[]).concat(it.openingHours ?? []).some((v) => typeof v === "string" && Boolean(v.trim())) ||
+  ([] as unknown[]).concat(it.openingHoursSpecification ?? []).some((v) => v !== null && typeof v === "object" && Object.keys(v).length > 0);
+
 function parseJsonLd(html: string): JsonLdItem[] {
   const out: JsonLdItem[] = [];
   for (const m of html.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi)) {
@@ -78,7 +128,9 @@ function parseJsonLd(html: string): JsonLdItem[] {
         out.push({
           type: ([] as unknown[]).concat(it["@type"] ?? "?").join(","),
           id: typeof it["@id"] === "string" ? it["@id"] : null,
-          telephone: typeof it.telephone === "string" ? it.telephone : null,
+          telephone: firstString(it.telephone),
+          hasAddress: hasPostalAddress(it.address),
+          hasOpeningHours: hasOpeningHours(it),
           hasRating: Boolean(it.aggregateRating || it.review),
           sameAs: ([] as unknown[]).concat(it.sameAs ?? []).filter((link) => typeof link === "string" && /^https?:\/\/\S+$/i.test(link.trim())).length,
           hasDate: [it.datePublished, it.dateModified].some(hasDate),
@@ -189,6 +241,28 @@ export function parsePage(url: string, html: string, { origin, phonePrefix }: { 
     }
   }
 
+  const hasArticleLd = jsonld.some((item) => /(?:^|[,/#])(?:[\w]*Article|BlogPosting|LiveBlogPosting|Report)(?:,|$)/i.test(item.type ?? ""));
+  const hasCollectionLd = jsonld.some((item) => /(?:^|[,/#])(?:CollectionPage|SearchResultsPage)(?:,|$)/i.test(item.type ?? ""));
+  const hasItemListLd = jsonld.some((item) => /(?:^|[,/#])ItemList(?:,|$)/i.test(item.type ?? ""));
+  const articleOpenCount = (body.match(/<article\b/gi) ?? []).length;
+  let hasDominantArticle = false;
+  if (articleOpenCount >= 2) {
+    const articleWordCounts = (body.match(/<article\b[\s\S]*?<\/article>/gi) ?? []).map((block) => countWords(clean(block)));
+    const maxArticleWords = Math.max(0, ...articleWordCounts);
+    const totalArticleWords = articleWordCounts.reduce((sum, n) => sum + n, 0);
+    hasDominantArticle = maxArticleWords >= 150 && totalArticleWords > 0 && maxArticleWords / totalArticleWords >= 0.6;
+  }
+  const manyArticleCards = articleOpenCount >= 2 && !hasDominantArticle;
+  const linkedInHeading = (body.match(/<h[2-4]\b[^>]*>\s*<a\b[^>]*\bhref\s*=\s*(?:"(?!#)[^"]+"|'(?!#)[^']+'|(?!#)[^\s>]+)/gi) ?? []).length;
+  const headingInLink = (body.match(/<a\b[^>]*\bhref\s*=\s*(?:"(?!#)[^"]+"|'(?!#)[^']+'|(?!#)[^\s>]+)[^>]*>(?:(?!<\/a>)[\s\S])*?<h[2-4]\b/gi) ?? []).length;
+  const linkedCardHeadings = linkedInHeading + headingInLink;
+  const totalSubHeadings = (body.match(/<h[2-4]\b/gi) ?? []).length;
+  const manyTeaserCards = linkedCardHeadings >= 5 && totalSubHeadings > 0 && linkedCardHeadings / totalSubHeadings >= 0.5;
+  const listing = hasCollectionLd || (hasItemListLd && !hasArticleLd) || manyArticleCards || (manyTeaserCards && !hasArticleLd);
+  const article = !isHomePath(url) && !listing && (
+    hasArticleLd || meta("og:type")?.toLowerCase() === "article" || articleOpenCount === 1 || hasDominantArticle
+  );
+
   return {
     title,
     titleLen: title?.length ?? 0,
@@ -221,8 +295,8 @@ export function parsePage(url: string, html: string, { origin, phonePrefix }: { 
       snippetRestricted: metas.some(({ name, content }) => /^(robots|googlebot)$/i.test(name ?? "") && blocksSnippets(content ?? null)),
       noSnippetWords: noSnippetWords(body),
       headingSkip: skipped === -1 ? null : `H${headings[skipped - 1].level} to H${headings[skipped].level}`,
-      article: /<article\b/i.test(body) || meta("og:type")?.toLowerCase() === "article" ||
-        jsonld.some((item) => /(?:^|[,/#])(?:[\w]*Article|BlogPosting|LiveBlogPosting|Report)(?:,|$)/i.test(item.type ?? "")),
+      article,
+      listing,
       dated: jsonld.some((item) => item.hasDate) || tags(body, "time").some(({ datetime }) => hasDate(datetime)),
       attributed: jsonld.some((item) => item.hasAuthor) || /<a\b[^>]*\brel\s*=\s*(?:"[^"]*\bauthor\b[^"]*"|'[^']*\bauthor\b[^']*'|author(?=[\s>]))/i.test(body) ||
         /<([a-z][\w-]*)\b[^>]*\bclass\s*=\s*["'][^"']*\bbyline\b[^"']*["'][^>]*>\s*[^<\s]/i.test(body) ||

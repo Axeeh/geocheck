@@ -16,10 +16,11 @@ describe("computeScore", () => {
   });
 
   it("scales a page-scoped rule with the share of pages it affects", () => {
-    const one = computeScore([onPage("h1-missing", "/a")], 4).categories.onpage;
-    const all = computeScore(["/a", "/b", "/c", "/d"].map((p) => onPage("h1-missing", p)), 4).categories.onpage;
-    expect(one).toBe(100 - Math.round(8 * (0.5 + 0.5 / 4)));
-    expect(all).toBe(92);
+    const one = computeScore([onPage("h1-missing", "/a")], 4).categories.onpage!;
+    const all = computeScore(["/a", "/b", "/c", "/d"].map((p) => onPage("h1-missing", p)), 4).categories.onpage!;
+    expect(one).toBe(100 - Math.round(8 * (0.5 + 1.5 / 4)));
+    // A problem on every audited page costs twice its weight, not just its weight.
+    expect(all).toBe(84);
     expect(one).toBeGreaterThan(all);
   });
 

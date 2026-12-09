@@ -118,6 +118,7 @@ const DICT = {
     pillarIssuesCountOne: "1 open",
     pillarIssuesCount: "{count} open",
     pillarClean: "All clear",
+    pillarNotMeasured: "Not measured",
     pillarFilterHint: "Click any pillar to filter findings below.",
     pillarClearFilter: "Clear pillar filter",
 
@@ -399,6 +400,7 @@ const DICT = {
     pillarIssuesCountOne: "1 aperto",
     pillarIssuesCount: "{count} aperti",
     pillarClean: "Tutto a posto",
+    pillarNotMeasured: "Non misurato",
     pillarFilterHint: "Clicca su un'area per filtrare gli interventi qui sotto.",
     pillarClearFilter: "Togli filtro area",
 

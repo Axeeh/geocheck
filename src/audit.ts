@@ -1,6 +1,8 @@
 import { createFetcher } from "./fetch.js";
+import { detectBotWall } from "./botwall.js";
+import { inScope, sampleOrder, scopeOf } from "./sample.js";
 import { parsePage } from "./html.js";
-import { parseRobots, unknownBots } from "./robots.js";
+import { evaluateRobots, parseRobots, unknownBots } from "./robots.js";
 import { readSitemaps } from "./sitemap.js";
 import {
   checkHome, checkPage, checkPageSpeed, checkRedirects, checkRobots, checkSitemap, checkSiteWide, sortIssues, summarize,
@@ -8,7 +10,7 @@ import {
 } from "./checks.js";
 import { computeScore } from "./score.js";
 import { computeDualScore } from "./dual-score.js";
-import type { AuditOptions, AuditResult, CanonicalTarget, FetchResult, Issue, PageResult, PageSpeed, SiteData } from "./types.js";
+import type { AuditOptions, AuditResult, CanonicalTarget, Category, FetchResult, Issue, PageResult, PageSpeed, SiteData } from "./types.js";
 
 export const DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; geocheck; +https://github.com/Axeeh/geocheck)";
 
@@ -28,6 +30,27 @@ export const isLocalHost = (hostname: string): boolean =>
 
 /** "/index.html" and "/" are the same page. */
 const pageKey = (u: string): string => u.replace(/index\.html?$/i, "").replace(/\/$/, "");
+
+function pathKeyOf(url: string): string {
+  try {
+    const u = new URL(url);
+    return pageKey(u.origin + u.pathname);
+  } catch {
+    return url;
+  }
+}
+
+function canonicalKeyOf(canonical: string | null, base: string): string | null {
+  if (!canonical) return null;
+  try {
+    const u = new URL(canonical, base);
+    if (!/^https?:$/.test(u.protocol)) return null;
+    u.hash = "";
+    return pageKey(u.href);
+  } catch {
+    return null;
+  }
+}
 
 export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const requested = new URL(options.url);
@@ -53,7 +76,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const rebased = !isLocal && landed.origin !== requested.origin;
   const start = rebased ? landed : requested;
   const origin = start.origin;
-  issues.push(...checkHome(home.status, start.href));
+  const homeWall = detectBotWall(home);
+  issues.push(...checkHome(home.status, start.href, homeWall));
 
   // Redirects: http to https, www to apex. Only meaningful on a real domain.
   let redirects: SiteData["redirects"];
@@ -95,29 +119,28 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   };
   let candidates = robots.sitemaps.length ? robots.sitemaps : [`${origin}/sitemap.xml`, `${origin}/sitemap-index.xml`, `${origin}/sitemap_index.xml`];
   if (isLocal) candidates = candidates.map(toLocal);
-  const sm = await readSitemaps(http, candidates);
+  const scope = scopeOf(start);
+  const sm = await readSitemaps(http, candidates, scope);
   const smUrls = isLocal ? sm.urls.map(toLocal) : sm.urls;
 
   const sitemapStatus: SiteData["sitemapStatus"] = [];
-  const toCheck = smUrls.slice(0, maxCheck);
+  // Spread the status checks over the sitemap's sections instead of its first entries.
+  const toCheck = sampleOrder(smUrls).slice(0, maxCheck);
   for (let i = 0; i < toCheck.length; i += 8) {
     progress(`sitemap URLs ${i + 1}-${Math.min(i + 8, toCheck.length)} of ${toCheck.length}`);
     sitemapStatus.push(...(await Promise.all(toCheck.slice(i, i + 8).map(async (url) => {
       const r = await http.get(url, { redirect: "manual", method: "HEAD" });
       const r2 = r.status === 405 || r.status === 0 ? await http.get(url, { redirect: "manual" }) : r;
-      return { url, status: r2.status, location: r2.headers?.get("location") ?? null };
+      const blocked = r2.error ? null : detectBotWall(r2);
+      return { url, status: r2.status, location: r2.headers?.get("location") ?? null, ...(blocked ? { blocked } : {}) };
     }))));
   }
   issues.push(...checkSitemap({ count: sm.urls.length, candidates, urls: sm.urls, read: sm.read }, sitemapStatus, { origin, isLocal }));
 
-  // Seed from the sitemap and also follow internal links, within the page limit.
-  let pageUrls = isLocal ? smUrls : smUrls.filter((u) => {
-    try {
-      return new URL(u).origin === origin;
-    } catch {
-      return false;
-    }
-  });
+  // Seed from the sitemap and also follow internal links, within the page limit. Stay under
+  // the requested path (example.com/it/ audits /it/) and take one page per section and
+  // template in turn, so the sample is not just the first entries of the sitemap.
+  let pageUrls = sampleOrder(smUrls.filter((u) => inScope(u, origin, scope)));
   const crawled = !pageUrls.length;
   pageUrls = [start.href, ...pageUrls.filter((u) => pageKey(u) !== pageKey(start.href))];
 
@@ -127,7 +150,13 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const seen = new Set<string>();
   const queue = [...pageUrls];
   const discovered = new Set(queue.map(pageKey));
-  while (queue.length && pages.length < maxPages) {
+  const canonicalSeen = new Set<string>();
+  let consolidated = 0;
+  let wall: string | null = homeWall;
+  let blockedPages = 0;
+  // Behind a bot wall every request gets the same challenge: stop after a few instead of
+  // spending the whole page budget on answers that measure nothing.
+  while (queue.length && pages.length < maxPages && !(blockedPages >= 3 && pages.every((p) => !p.ok))) {
     const u = queue.shift()!;
     const key = pageKey(u);
     if (seen.has(key)) continue;
@@ -144,7 +173,12 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     }
     const type = r.headers?.get("content-type") ?? "text/html";
     if (r.status !== 200 || !/html/i.test(type)) {
-      pages.push(r.error ? { ok: false, url: u, status: r.status, error: r.error } : { ok: false, url: u, status: r.status });
+      const blocked = r.error ? null : detectBotWall(r);
+      wall ??= blocked;
+      if (blocked) blockedPages++;
+      pages.push(r.error ? { ok: false, url: u, status: r.status, error: r.error }
+        : blocked ? { ok: false, url: u, status: r.status, error: `bot protection (${blocked}) answered instead of the page`, blocked }
+        : { ok: false, url: u, status: r.status });
       continue;
     }
     if (new URL(r.url).origin !== origin && !isLocal) {
@@ -152,12 +186,24 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
       continue;
     }
     const p = parsePage(r.url, r.body, { origin, phonePrefix: options.phonePrefix });
+    // A query-string variant of an audited page (?size=25, ?size=50) that declares the same
+    // canonical is the same page again. Different paths sharing a canonical stay separate.
+    const canonicalKey = canonicalKeyOf(p.canonical, r.url);
+    const variantKey = `${pathKeyOf(r.url)} ${canonicalKey}`;
+    if (canonicalKey && u !== start.href && canonicalSeen.has(variantKey)) {
+      consolidated++;
+      continue;
+    }
+    if (canonicalKey) canonicalSeen.add(variantKey);
     const url = u === start.href ? u : r.url;
     pages.push({ ok: true, url, finalUrl: r.url, status: r.status, ms: r.ms, kb: Math.round(r.body.length / 1024), xRobots: r.headers?.get("x-robots-tag") ?? null,
       inSitemap: sitemapKeys.has(key) || sitemapKeys.has(finalKey), ...p });
     for (const l of p.internal) {
       const linkKey = pageKey(l);
-      if (!discovered.has(linkKey)) { discovered.add(linkKey); queue.push(l); }
+      // Follow only links in scope that search engines may crawl: a cart or login page
+      // disallowed in robots.txt is not a page meant to be found.
+      if (!discovered.has(linkKey) && (isLocal || inScope(l, origin, scope)) &&
+        (!robotsReadable || evaluateRobots(robotsParsed, "Googlebot", l).allowed)) { discovered.add(linkKey); queue.push(l); }
     }
   }
 
@@ -208,7 +254,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     llmsTxt,
     sitemap: { read: sm.read, count: sm.urls.length, crawled },
     sitemapStatus,
-    coverage: { discovered: discovered.size, audited: pages.length,
+    ...(wall ? { botWall: wall } : {}),
+    coverage: { discovered: discovered.size, audited: pages.length, ...(consolidated ? { consolidated } : {}),
       truncated: queue.some((u) => !seen.has(pageKey(u))), sitemapChecked: sitemapStatus.length, sitemapTruncated: smUrls.length > maxCheck },
     canonicalTargets: [...canonicalTargets.values()],
     nap,
@@ -216,10 +263,13 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     ...(pageSpeed ? { pageSpeed } : {}),
   };
   const sorted = sortIssues(issues);
-  const { scores } = computeDualScore({ issues: sorted, pages });
+  const { scores } = computeDualScore({ issues: sorted, pages, site });
+  // With no page read, on-page and local findings were never measured: no score, not 100.
+  const unmeasured: Category[] = ok.length ? [] : ["onpage", "local"];
+  if (site.nap.localBusiness === false && !unmeasured.includes("local")) unmeasured.push("local");
   return {
     site, pages, issues: sorted,
-    score: computeScore(sorted.filter((i) => !DUAL_SCORE_ONLY.has(i.id)), ok.length),
+    score: computeScore(sorted.filter((i) => !DUAL_SCORE_ONLY.has(i.id)), ok.length, { unmeasured }),
     scores: { seo: scores.seo.value, geo: scores.geo.value },
   };
 }

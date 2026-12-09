@@ -92,7 +92,7 @@ a{color:var(--ink)}
 
 </style></head><body><main>
 <header><h1>geocheck report</h1><p>${link(site.start)}</p><p class="meta">${escape(site.date)} · ${pages.length} pages audited · ${site.sitemap.count} URLs in sitemap</p></header>
-<section aria-labelledby="overview"><h2 id="overview">Audit overview</h2><p class="scoreline">Overall score: <strong>${score.overall}/100</strong></p><ul class="scores">${CATEGORIES.map((c) => `<li><span>${CATEGORY_LABEL[c]}</span><b>${score.categories[c]}/100</b></li>`).join("")}</ul>
+<section aria-labelledby="overview"><h2 id="overview">Audit overview</h2><p class="scoreline">Overall score: <strong>${score.overall}/100</strong></p><ul class="scores">${CATEGORIES.map((c) => `<li><span>${CATEGORY_LABEL[c]}</span><b>${score.categories[c] === null ? "not measured" : `${score.categories[c]}/100`}</b></li>`).join("")}</ul>
 <p>The score summarizes the checks performed. It does not measure search rankings or prove that an AI engine cites this site.</p>
 ${limited ? `<p class="notice">Coverage is limited. ${coverage!.audited} pages audited from ${coverage!.discovered} discovered URLs; ${coverage!.sitemapChecked} sitemap URLs status-checked. A page absent from this report was not necessarily checked.</p>` : ""}
 <p class="meta">Pages discovered from ${site.sitemap.crawled ? "internal links (no usable sitemap)" : "the sitemap and internal links"}. The audit does not render JavaScript.</p></section>

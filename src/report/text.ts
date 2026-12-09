@@ -23,13 +23,14 @@ export function formatText(result: AuditResult, { color = false, limit = 15 }: T
   const L: string[] = [];
   L.push(`${c("bold", "geocheck")}  ${site.start}  ${c("dim", site.date)}`);
   if (site.redirectedFrom) L.push(c("dim", `(${site.redirectedFrom} redirects here, so this is the host audited)`));
-  L.push(c("dim", `${pages.length} pages audited (${site.sitemap.crawled ? "crawled from links, no sitemap" : "sitemap and internal links"}), ${site.sitemap.count} URLs in sitemap`));
+  L.push(c("dim", `${pages.length} pages audited (${site.sitemap.crawled ? `crawled from links, ${site.sitemap.count ? "no sitemap URL in this section" : "no sitemap"}` : "sitemap and internal links"}), ${site.sitemap.count} URLs in sitemap`));
   if (site.coverage?.truncated || site.coverage?.sitemapTruncated) L.push("Coverage limited by --max-pages or --max-check; this is a sample, not the whole site.");
   L.push("");
   L.push(`SEO ${scores.seo.value}/100  ·  GEO ${scores.geo.value}/100`);
   L.push(`${c("bold", "Score")}  ${c(tone(score.overall), c("bold", `${score.overall}/100`))}`);
   for (const cat of CATEGORIES) {
     const n = score.categories[cat];
+    if (n === null) { L.push(`  ${CATEGORY_LABEL[cat].padEnd(14)} ${c("dim", "not measured")}`); continue; }
     L.push(`  ${CATEGORY_LABEL[cat].padEnd(14)} ${c(tone(n), bar(n))} ${String(n).padStart(3)}`);
   }
   L.push("");

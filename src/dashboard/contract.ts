@@ -38,6 +38,12 @@ export interface Pillar {
   weight: number;
   /** 0-100. */
   score: number;
+  /**
+   * false when nothing measured this pillar (no page could be read) or it does not
+   * apply (Local on a site that is not a local business). It is then left out of
+   * `Score.value` and the other weights are rescaled. Absent means measured.
+   */
+  measured?: false;
   /** Ids of the findings that cost points here (`Finding.key`). */
   findings: string[];
   /** Rule ids that were evaluated in this pillar and passed. */
@@ -47,8 +53,8 @@ export interface Pillar {
 export interface Score {
   kind: ScoreKind;
   /**
-   * 0-100. Always equal to round(sum over pillars of pillar.score * pillar.weight),
-   * where pillar.score is computed from the formula above. The UI relies on this
+   * 0-100. Always equal to round(sum over measured pillars of pillar.score * pillar.weight
+   * / sum of their weights), where pillar.score is computed from the formula above. The UI relies on this
    * to recompute the score live when findings are toggled as "fixed".
    */
   value: number;
@@ -64,7 +70,7 @@ export interface Impact {
   pillar: string;
   /** Points removed from the pillar (before weighting). */
   penalty: number;
-  /** Points the overall score would gain if only this finding were fixed: penalty * pillar weight, after clamping. Rounded to 0.1. */
+  /** Points the overall score would gain if only this finding were fixed: penalty * pillar weight (rescaled over the measured pillars), after clamping. Rounded to 0.1. */
   gain: number;
 }
 

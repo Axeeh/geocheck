@@ -60,7 +60,11 @@ export function compareAudits(before: AuditResult, after: AuditResult): AuditCom
   return {
     before: { url: before.site.start, date: before.site.date }, after: { url: after.site.start, date: after.site.date },
     scoreDelta: { overall: after.score.overall - before.score.overall,
-      categories: Object.fromEntries(CATEGORIES.map((c) => [c, after.score.categories[c] - before.score.categories[c]])) as Record<Category, number> },
+      // A category measured on only one side has no delta.
+      categories: Object.fromEntries(CATEGORIES.map((c) => {
+        const a = after.score.categories[c], b = before.score.categories[c];
+        return [c, a === null || b === null ? null : a - b];
+      })) as Record<Category, number | null> },
     added, resolved: disappeared.filter(observed), unverified: disappeared.filter((i) => !observed(i)), unchanged, changed, warnings,
   };
 }
@@ -75,7 +79,7 @@ export function readBaseline(value: unknown): AuditResult {
   if (typeof r.site.date !== "string" || !r.site.sitemap || !Array.isArray(r.site.sitemap.read) || !Array.isArray(r.site.sitemapStatus) ||
     !r.site.llmsTxt || typeof r.site.llmsTxt.status !== "number" || !Array.isArray(r.site.bots)) return fail();
   const score = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100;
-  if (!score(r.score.overall) || !r.score.categories || !CATEGORIES.every((c) => score(r.score.categories[c]))) return fail();
+  if (!score(r.score.overall) || !r.score.categories || !CATEGORIES.every((c) => r.score.categories[c] === null || score(r.score.categories[c]))) return fail();
   if (!r.pages.every((p) => p && typeof p.url === "string" && typeof p.ok === "boolean" && typeof p.status === "number")) return fail();
   if (!r.issues.every((i) => i && typeof i.id === "string" && typeof i.message === "string" &&
     ["high", "medium", "low", "info"].includes(i.severity) && CATEGORIES.includes(i.category) &&

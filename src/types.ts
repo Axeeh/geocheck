@@ -30,6 +30,8 @@ export interface Hop {
   url: string;
   status: number;
   error?: string;
+  /** Bot protection (vendor name) answered instead of the site: the hop says nothing about the site. */
+  blocked?: string;
 }
 
 export type BotKind = "search" | "training" | "user";
@@ -47,6 +49,8 @@ export interface JsonLdItem {
   type?: string;
   id?: string | null;
   telephone?: string | null;
+  hasAddress?: boolean;
+  hasOpeningHours?: boolean;
   hasRating?: boolean;
   sameAs?: number;
   hasDate?: boolean;
@@ -89,6 +93,7 @@ export interface PageData {
     noSnippetWords: number;
     headingSkip: string | null;
     article: boolean;
+    listing?: boolean;
     dated: boolean;
     attributed: boolean;
     hasListOrTable: boolean;
@@ -98,7 +103,7 @@ export interface PageData {
 }
 
 export type PageResult =
-  | { ok: false; url: string; status: number; error?: string }
+  | { ok: false; url: string; status: number; error?: string; blocked?: string }
   | ({ ok: true; url: string; status: number; finalUrl: string; ms: number; kb: number; xRobots: string | null; inSitemap?: boolean } & PageData);
 
 export interface CanonicalTarget {
@@ -132,18 +137,23 @@ export interface SiteData {
   bots: BotVerdict[];
   llmsTxt: { status: number; present: boolean };
   sitemap: { read: Hop[]; count: number; crawled: boolean };
-  sitemapStatus: { url: string; status: number; location: string | null }[];
+  sitemapStatus: { url: string; status: number; location: string | null; blocked?: string }[];
+  /** Bot protection seen in place of the site's own pages (vendor name), so those pages were not measured. */
+  botWall?: string;
   /** Audit sampling limits, not proof that every page on the site was discovered. */
-  coverage?: { discovered: number; audited: number; truncated: boolean; sitemapChecked: number; sitemapTruncated: boolean };
+  coverage?: { discovered: number; audited: number; truncated: boolean; sitemapChecked: number; sitemapTruncated: boolean;
+    /** Sampled URLs skipped because they declare an already audited page as canonical. */
+    consolidated?: number };
   canonicalTargets?: CanonicalTarget[];
-  nap: { phonesInLinks: string[]; phonesInJsonLd: string[]; emails: string[]; whatsapp: boolean };
+  nap: { phonesInLinks: string[]; phonesInJsonLd: string[]; emails: string[]; whatsapp: boolean; localBusiness?: boolean };
   geo: { questionHeadings: number; answerBlocks: number; nearAnswerBlocks: number; blocksMeasured: number };
   pageSpeed?: PageSpeed;
 }
 
 export interface ScoreCard {
   overall: number;
-  categories: Record<Category, number>;
+  /** null: nothing in that category could be measured, or it does not apply (Local on a site that is not a local business). */
+  categories: Record<Category, number | null>;
 }
 
 export interface AuditResult {

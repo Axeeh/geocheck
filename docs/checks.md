@@ -12,7 +12,8 @@ heuristics can affect GEO. Training and user-fetch restrictions carry no penalty
 
 | Id | Severity | Scope | What and why |
 |---|---|---|---|
-| `home-status` | high | site | The home page does not answer 200. |
+| `home-status` | high | site | The home page does not answer 200. Not reported when bot protection answered instead (see `bot-protection`). |
+| `bot-protection` | info | site | A bot manager or WAF (DataDome, Cloudflare, Akamai, AWS WAF, HUMAN, Imperva, Sucuri, Kasada, Vercel) or a rate limit answered with a challenge instead of the page. Pages behind it are marked `blocked` and not measured; `http-not-https` and `sitemap-url-error` are not concluded from those answers, and categories with no page read get no score instead of 100. No score cost: whether real search and AI crawlers get through cannot be seen from outside. |
 | `http-not-https` | high | site | `http://` never reaches `https://`: browsers warn, engines may index the insecure copy. |
 | `redirect-chain` | low | site | More than two hops from `http://`. Each hop costs time and crawl budget. |
 | `duplicate-host` | medium | site | `www` and the apex both answer 200 without redirecting: two copies of the same site compete. Skipped on localhost. |
@@ -52,7 +53,7 @@ heuristics can affect GEO. Training and user-fetch restrictions carry no penalty
 | `h1-missing` / `h1-multiple` | medium / low | page | No H1, or several. |
 | `heading-skip` | low | page | A heading opens a subsection more than one level deeper than the preceding heading, for example H2 to H4. |
 | `img-alt-missing` | medium | page | Images without an `alt` attribute (an empty `alt=""` counts as present: it is right for decoration). |
-| `thin-content` | medium | page | Under 150 words of content outside nav, header and footer. Can be fine on a gallery: judge it. |
+| `thin-content` | medium | page | Under 150 words of content outside nav, header and footer on indexable pages. Skipped on noindex pages. Can be fine on a gallery: judge it. |
 | `jsonld-invalid` | high | page | A JSON-LD block that does not parse: engines ignore all of it. |
 | `html-heavy` | low | page | HTML document over 500 KB. |
 | `pagespeed-poor` / `pagespeed-average` | high / medium | site | PageSpeed mobile performance under 50 / under 80. Only with `--pagespeed`. |
@@ -64,16 +65,16 @@ heuristics can affect GEO. Training and user-fetch restrictions carry no penalty
 |---|---|---|---|
 | `ai-bot-blocked:<bot>` | high | site | An AI **search** crawler (OAI-SearchBot, PerplexityBot, Claude-SearchBot) is blocked: that engine cannot fetch the page under the declared rules. |
 | `ai-training-blocked:<bot>` | info | site | An AI training crawler is blocked site-wide. This is a declared preference with no score cost. |
-| `js-rendered-content` | high | page | Under 60 words in the served HTML and 5+ scripts: the content is drawn by JavaScript, which AI crawlers generally do not run. |
+| `js-rendered-content` | high | page | Under 60 words in the served HTML and 5+ scripts on an indexable page: the content is drawn by JavaScript, which AI crawlers generally do not run. Skipped on noindex pages; falls back to the chrome-stripped body when `<main>` is a near-empty shell. |
 | `nosnippet` | medium | page | A generic or Googlebot robots directive sets `nosnippet` or `max-snippet:0`, or supported `data-nosnippet` elements cover at least half the measured content words. Google applies preview controls to its AI features. |
 | `jsonld-missing-home` | medium | site | No JSON-LD on the home page: the business is not described as an entity (name, address, phone, same-as profiles). |
 | `entity-split` | medium | site | Business-type JSON-LD with different `@id`s across pages: one business looks like several. |
 | `same-as-missing` | low | site | Business or organization JSON-LD was found without HTTP(S) profile links in `sameAs`. |
 | `no-question-headings` | info | site | No heading phrased as a question. |
 | `no-answer-blocks` | info | site | No 40-60 word first paragraph after an H2/H3, the length that can be quoted as a standalone answer. |
-| `no-structured-content` | info | page | No lists or tables detected in a page with at least 150 content words or article-like markup. Evaluate whether this format helps the reader. |
-| `no-dates` | low | site | No `datePublished`, `dateModified` or `<time datetime>` dates on any measured content page. |
-| `no-author` | low | page | An article-like page has no recognized structured author, author meta tag, author link or byline. |
+| `no-structured-content` | info | page | No lists or tables detected in a non-home, non-listing content page with at least 150 content words or article-like markup. Evaluate whether this format helps the reader. |
+| `no-dates` | low | site | No `datePublished`, `dateModified` or `<time datetime>` dates on any measured content or article page (home, listing, product and noindex pages are excluded; not reported when none are in the sample). |
+| `no-author` | low | page | An article-like page (excluding home pages and listing or archive pages) has no recognized structured author, author meta tag, author link or byline. |
 | `citation-url-invalid` | info | page | A quotation declares a `cite` attribute that does not resolve to an HTTP(S) URL. The audit checks the address syntax without fetching the source. |
 | `llms-txt-missing` | low | site | No `/llms.txt` (404, 410 or an HTML fallback). A weak signal: no major engine has confirmed using it. An unavailable response leaves this unmeasured. |
 
@@ -82,7 +83,7 @@ heuristics can affect GEO. Training and user-fetch restrictions carry no penalty
 | Id | Severity | Scope | What and why |
 |---|---|---|---|
 | `phone-mismatch` | medium | site | The JSON-LD phone differs from the clickable ones. Use `--phone-prefix` to prepend a country code to local numbers without `+` (it does not strip a national leading `0`). |
-| `no-click-to-call` | medium | site | No `tel:` or WhatsApp link on the audited pages. |
+| `no-click-to-call` | medium | site | No `tel:` or WhatsApp link on the audited pages. Applies only to sites detected as a local business via JSON-LD (`site.nap.localBusiness`): a schema.org LocalBusiness type or subtype, or an organization with a postal `address` plus `telephone` or opening hours. A web shop (`OnlineStore`, `OnlineBusiness`) counts only with that address, even when it also names a store subtype. |
 
 ## Interpretation and sources
 

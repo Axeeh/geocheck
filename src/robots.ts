@@ -31,7 +31,8 @@ function normalizePath(path: string): string {
 }
 
 function matchRule(rule: Rule, path: string): number | null {
-  if (!rule.path.startsWith("/")) return null;
+  // Google also honors patterns that open with a wildcard ("Disallow: */cart/").
+  if (!rule.path.startsWith("/") && !rule.path.startsWith("*")) return null;
   const normalized = normalizePath(rule.path);
   const anchored = normalized.endsWith("$");
   const pattern = anchored ? normalized.slice(0, -1) : normalized;

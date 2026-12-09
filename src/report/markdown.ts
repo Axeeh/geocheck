@@ -10,13 +10,13 @@ const cell = (s: string) => s.replace(/\|/g, "\\|");
 export function formatMarkdown({ site, pages, issues, score, comparison }: AuditResult): string {
   const L: string[] = [];
   L.push(`# geocheck report: ${site.start}`, "");
-  L.push(`Date: ${site.date} · pages audited: ${pages.length}${site.sitemap.crawled ? " (crawled from links, no sitemap)" : " (sitemap and internal links)"} · URLs in sitemap: ${site.sitemap.count}`, "");
+  L.push(`Date: ${site.date} · pages audited: ${pages.length}${site.sitemap.crawled ? ` (crawled from links, ${site.sitemap.count ? "no sitemap URL in this section" : "no sitemap"})` : " (sitemap and internal links)"} · URLs in sitemap: ${site.sitemap.count}`, "");
   if (site.coverage?.truncated || site.coverage?.sitemapTruncated) L.push("Coverage limited by --max-pages or --max-check. This report is a sample, not the whole site.", "");
 
-  const { scores } = computeDualScore({ pages, issues });
+  const { scores } = computeDualScore({ pages, issues, site });
   L.push(`SEO ${scores.seo.value}/100  ·  GEO ${scores.geo.value}/100`, "");
   L.push("## Score", "", "| Category | Score |", "|---|---|");
-  for (const c of CATEGORIES) L.push(`| ${CATEGORY_LABEL[c]} | ${score.categories[c]} |`);
+  for (const c of CATEGORIES) L.push(`| ${CATEGORY_LABEL[c]} | ${score.categories[c] ?? "not measured"} |`);
   L.push(`| **Overall** | **${score.overall}** |`, "");
 
   L.push("## Site", "");

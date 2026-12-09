@@ -1,7 +1,8 @@
 // Pure scoring, What-If simulation, history delta, and localStorage helpers.
 // Follows the exact formula specified in src/dashboard/contract.ts:
 //   pillar.score = max(0, round(100 - sum of penalty of open findings in that pillar))
-//   score.value  = round(sum over pillars of pillar.score * pillar.weight)
+//   score.value  = round(sum over measured pillars of pillar.score * pillar.weight
+//                  / sum of their weights); a pillar with measured === false is left out
 
 const FIX_STORAGE_PREFIX = "geocheck.sim.";
 
@@ -42,8 +43,10 @@ export function simulateScoreKind(report, kind, fixedSet) {
     };
   });
 
-  const weighted = pillars.reduce((sum, p) => sum + p.simulatedScore * p.weight, 0);
-  const simulatedValue = Math.round(weighted);
+  const counted = pillars.filter((p) => p.measured !== false);
+  const totalWeight = counted.reduce((sum, p) => sum + p.weight, 0);
+  const weighted = counted.reduce((sum, p) => sum + p.simulatedScore * p.weight, 0);
+  const simulatedValue = totalWeight ? Math.round(weighted / totalWeight) : 0;
   const simulatedBand = bandFor(simulatedValue);
 
   return {

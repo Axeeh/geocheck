@@ -412,6 +412,8 @@ export function renderReportView(container, reportId, ctx) {
           const pSim = pillar.simulatedScore;
           const pChanged = pSim !== pillar.score;
           const pBand = bandFor(pSim);
+          // Nothing measured this pillar or it does not apply: show that, never a 100.
+          const notMeasured = pillar.measured === false;
 
           return el(
             "button",
@@ -450,7 +452,9 @@ export function renderReportView(container, reportId, ctx) {
               el(
                 "span",
                 { className: "pillar-score-group" },
-                pChanged
+                notMeasured
+                  ? el("span", { className: "pillar-open-count is-clear" }, t(lang, "pillarNotMeasured"))
+                  : pChanged
                   ? el(
                       "span",
                       { className: "pillar-score-sim" },
@@ -458,7 +462,7 @@ export function renderReportView(container, reportId, ctx) {
                       el("strong", null, String(pSim))
                     )
                   : el("strong", { className: "pillar-score-num" }, `${pillar.score}`),
-                el(
+                notMeasured ? null : el(
                   "span",
                   { className: pillar.openCount > 0 ? "pillar-open-count" : "pillar-open-count is-clear" },
                   pillar.openCount === 1
@@ -472,13 +476,13 @@ export function renderReportView(container, reportId, ctx) {
             el(
               "div",
               { className: "pillar-bar-track", "aria-hidden": "true" },
-              pChanged
+              !notMeasured && pChanged
                 ? el("div", {
                     className: `pillar-bar-fill-sim band-${pBand}`,
                     style: `width:${pSim}%`
                   })
                 : null,
-              el("div", {
+              notMeasured ? null : el("div", {
                 className: pChanged ? "pillar-bar-fill-orig" : `pillar-bar-fill band-${pBand}`,
                 style: `width:${pillar.score}%`
               })
