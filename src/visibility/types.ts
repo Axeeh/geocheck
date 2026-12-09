@@ -4,11 +4,34 @@
  * ChatGPT or Claude subscription instead.
  */
 export type EngineId = "openai" | "perplexity" | "gemini" | "anthropic" | "codex" | "claude-code";
+export type EngineKind = "api" | "cli";
+
+export type PromptKind = "discovery" | "control" | "brand";
+
+export interface PanelPrompt {
+  id: string;
+  text: string;
+  kind: PromptKind;
+}
+
+export type PromptInput = string | PanelPrompt;
+
+export interface ResolvedPrompt {
+  id: string;
+  text: string;
+  kind: PromptKind | "legacy";
+}
+
+export type LocationMode = "api" | "prompt_only" | "api_default_us";
+
+export type AnswerState = "pending" | "rate_limited" | "completed" | "error";
 
 export interface Competitor {
   name: string;
   aliases?: string[];
   domain?: string;
+  /** Additional domains belonging to this competitor (IDN supported). */
+  domains?: string[];
 }
 
 export interface VisibilityLocation {
@@ -16,7 +39,7 @@ export interface VisibilityLocation {
   country?: string;
   region?: string;
   city?: string;
-  /** IANA time zone, e.g. "Europe/Rome". */
+  /** IANA time zone name, e.g. "Europe/Rome". Numeric offsets are rejected. */
   timezone?: string;
 }
 
@@ -24,12 +47,20 @@ export interface VisibilityLocation {
 export interface VisibilityConfig {
   brand: string;
   aliases?: string[];
-  /** Your domain, e.g. "example.com". Subdomains count as yours. */
+  /** Your primary domain, e.g. "example.com". Subdomains count as yours. */
   domain: string;
+  /** Additional domains belonging to your brand (e.g. national ccTLDs, IDNs). */
+  domains?: string[];
   competitors?: Competitor[];
+  /** BCP-47 language tag used for segmentation and text normalization, e.g. "en-US", "ja-JP". */
+  language?: string;
   location?: VisibilityLocation;
   /** Questions a customer would ask, in the language your customers use. */
   prompts: string[];
+  /** Structured panel definitions when the config uses typed prompt objects. */
+  panel?: PanelPrompt[];
+  /** Human-readable panel version label, e.g. "1.0". */
+  panelVersion?: string;
   /** Per-engine model overrides. */
   models?: Partial<Record<EngineId, string>>;
 }
@@ -46,7 +77,59 @@ export interface EngineAnswer {
   citations: Source[];
   /** Sources the engine consulted, cited or not (when the API exposes them). */
   sources: Source[];
+  /** Model label for reporting (provider-reported when available, otherwise requested). */
   model: string;
+  /** Exact model reported by the provider or CLI, omitted when unreported. */
+  actualModel?: string;
+  /** Total HTTP requests or CLI invocations made to produce this answer. */
+  httpCalls?: number;
+}
+
+export interface EngineFingerprint {
+  id: EngineId;
+  kind: EngineKind;
+  requestedModel: string;
+  /** First observed provider-reported model for this engine in the store. */
+  actualModel?: string;
+  /** Distinct provider-reported models observed across completed records (surfaces model drift). */
+  actualModels?: string[];
+  locationMode: LocationMode;
+  cliVersion?: string;
+}
+
+export interface VisibilityJobKey {
+  engine: EngineId;
+  promptId: string;
+  run: number;
+}
+
+export interface VisibilityManifest {
+  schemaVersion: 1;
+  panelHash: string;
+  panelVersion?: string;
+  runs: number;
+  engines: readonly EngineFingerprint[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type StoredVisibilityRecord = VisibilityJobKey & {
+  updatedAt: string;
+} & (
+  | { state: "pending" }
+  | { state: "rate_limited"; error: string; retryAt?: string }
+  | { state: "completed"; answer: EngineAnswer }
+  | { state: "error"; error: string }
+);
+
+export interface VisibilityStore {
+  readonly dir: string;
+  readonly manifest: VisibilityManifest;
+  read(key: VisibilityJobKey): Promise<StoredVisibilityRecord | undefined>;
+  list(): Promise<StoredVisibilityRecord[]>;
+  write(record: StoredVisibilityRecord): Promise<void>;
+  remove(key: VisibilityJobKey): Promise<void>;
+  close(): Promise<void>;
 }
 
 export interface AnswerAnalysis {
@@ -67,12 +150,18 @@ export interface AnswerAnalysis {
 
 export interface AnswerRecord {
   prompt: string;
+  promptId?: string;
+  promptKind?: PromptKind | "legacy";
   engine: EngineId;
   model: string;
+  actualModel?: string;
   run: number;
   ok: boolean;
+  state?: AnswerState;
   /** Why the answer is missing. A failed call is "not measured", never "not mentioned". */
   error?: string;
+  retryAt?: string;
+  httpCalls?: number;
   text?: string;
   citations?: Source[];
   sources?: Source[];
@@ -102,7 +191,33 @@ export interface VisibilityMetrics {
 
 export interface PromptRow {
   prompt: string;
+  promptId?: string;
+  promptKind?: PromptKind | "legacy";
   byEngine: Partial<Record<EngineId, { answers: number; mentioned: number; cited: number; failed: number }>>;
+}
+
+export interface VisibilityRunCounts {
+  planned: number;
+  attempted: number;
+  completed: number;
+  failed: number;
+  rateLimited: number;
+  pending: number;
+  skippedByCap: number;
+  deferredByRateLimit: number;
+  httpCalls: number;
+  stoppedByCap: boolean;
+  hasStore?: boolean;
+}
+
+export interface VisibilityReportEngine {
+  id: EngineId;
+  model: string;
+  requestedModel?: string;
+  actualModels?: string[];
+  cliVersion?: string;
+  locationMode?: LocationMode;
+  note?: string;
 }
 
 export interface VisibilityReport {
@@ -112,10 +227,16 @@ export interface VisibilityReport {
   createdAt: string;
   brand: string;
   domain: string;
+  domains?: string[];
+  language?: string;
+  panelVersion?: string;
+  panelHash?: string;
+  panel?: PanelPrompt[];
   runs: number;
   location?: VisibilityLocation;
-  engines: { id: EngineId; model: string; note?: string }[];
+  engines: VisibilityReportEngine[];
   prompts: string[];
+  counts?: VisibilityRunCounts;
   results: AnswerRecord[];
   summary: {
     overall: VisibilityMetrics;
@@ -145,4 +266,6 @@ export interface VisibilityComparison {
   /** Prompts where you went from mentioned in most answers to fewer, or back. */
   gained: string[];
   lost: string[];
+  /** Caveats when partial coverage or incompatible channels restricted or suppressed comparisons. */
+  warnings?: string[];
 }

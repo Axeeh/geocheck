@@ -1,64 +1,365 @@
+import { domainToASCII } from "node:url";
 import type {
-  AnswerAnalysis, AnswerRecord, EngineAnswer, EngineId, MetricChange, PromptRow, Rate, Source,
+  AnswerAnalysis, AnswerRecord, EngineAnswer, EngineId, EngineKind, MetricChange, PromptRow, Rate, Source,
   VisibilityComparison, VisibilityConfig, VisibilityMetrics, VisibilityReport,
 } from "./types.js";
 
-/** Lowercase, no accents, every run of punctuation or space collapsed to one space. */
-export function normalizeText(text: string): string {
-  return ` ${text.normalize("NFKD").replace(/\p{M}+/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+const DEFAULT_LOCALE = "en";
+const LATIN_RUN = /\p{Script=Latin}\p{M}*/gu;
+const NON_WORD_RUN = /[^\p{L}\p{M}\p{N}\u200C\u200D]+/uy;
+const SPACELESS_CHAR = /[\p{Script_Extensions=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}\p{Script_Extensions=Thai}\p{Script_Extensions=Lao}\p{Script_Extensions=Khmer}\p{Script_Extensions=Myanmar}]/u;
+const ASCII_DOMAIN_RE = /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?)+$/;
+const GOOGLE_REDIRECT = /(^|\.)vertexaisearch\.cloud\.google\.com$/;
+const EXPLICIT_URL_RE = /https?:\/\/[^\s<>"'`()[\]{}]+/gi;
+const BARE_HOST_RE = /[\p{L}\p{M}\p{N}\u00B7\u0375\u05F3\u05F4\u200C\u200D\u30FB-]+(?:[.。．｡][\p{L}\p{M}\p{N}\u00B7\u0375\u05F3\u05F4\u200C\u200D\u30FB-]+)+/gu;
+const URL_TRAILING_PUNCT = /[.,;:!?。、）」』】]+$/;
+const CLI_ENGINES = new Set<EngineId>(["codex", "claude-code"]);
+
+/** Validate and normalize a bare hostname (Unicode or ASCII) to lowercase ASCII punycode, or null. Idempotent. */
+export function parseBareHost(raw: string): string | null {
+  const host = raw.trim();
+  if (!host || /[\s/?#@:\\]/.test(host) || /[.。．｡]{2}$/.test(host)) return null;
+  let ascii = domainToASCII(host).toLowerCase();
+  if (!ascii) return null;
+  if (ascii.endsWith(".")) ascii = ascii.slice(0, -1);
+  if (!ascii || ascii.endsWith(".")) return null;
+  while (ascii.startsWith("www.") && ascii.indexOf(".", 4) !== -1) ascii = ascii.slice(4);
+  if (!ascii || ascii.length > 253 || !ASCII_DOMAIN_RE.test(ascii)) return null;
+  return ascii;
 }
 
-/** Index of the first whole-word occurrence of any of the names, or -1. */
-function firstIndex(normalized: string, names: string[]): number {
+/** Bare host, lowercased ASCII punycode, without scheme, path, trailing dot or "www.". */
+export function normalizeDomain(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) throw new Error(`"${value}" is not a domain like example.com.`);
+  let candidate: string;
+  if (/^[a-z][a-z\d+.-]*:\/\//i.test(trimmed)) {
+    let url: URL;
+    try {
+      url = new URL(trimmed);
+    } catch {
+      throw new Error(`"${value}" is not a domain like example.com.`);
+    }
+    if (url.port || url.username || url.password) {
+      throw new Error(`"${value}" is not a domain like example.com.`);
+    }
+    candidate = url.hostname;
+  } else {
+    if (/[\s?#@:\\]/.test(trimmed)) throw new Error(`"${value}" is not a domain like example.com.`);
+    candidate = trimmed.replace(/\/.*$/, "");
+  }
+  const normalized = parseBareHost(candidate);
+  if (!normalized) throw new Error(`"${value}" is not a domain like example.com.`);
+  return normalized;
+}
+
+/** Deduplicated normalized domains for a brand or competitor (primary domain first). */
+export function entityDomains(entity: { domain?: string; domains?: string[] }): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (value: string | undefined) => {
+    if (!value) return;
+    const host = parseBareHost(value) ?? value.trim().toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
+    if (host && !seen.has(host)) {
+      seen.add(host);
+      out.push(host);
+    }
+  };
+  add(entity.domain);
+  for (const extra of entity.domains ?? []) add(extra);
+  return out;
+}
+
+/**
+ * Case- and script-aware text folding that preserves non-Latin combining marks
+ * (Devanagari matras, Arabic marks, Thai tone marks, Japanese dakuten).
+ * Latin diacritics are folded only on Latin runs, Turkish dotless i folds to i,
+ * and Greek final sigma folds to medial sigma.
+ */
+export function foldText(text: string): string {
+  const nfkc = text.normalize("NFKC");
+  const latinFolded = nfkc.replace(LATIN_RUN, (run) =>
+    run.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().replace(/ı/g, "i"),
+  );
+  return latinFolded.toLowerCase().replace(/ς/g, "σ");
+}
+
+function foldWithRawMap(rawText: string): { folded: string; toRawIdx: number[] } {
+  const parts: string[] = [];
+  const toRawIdx: number[] = [];
+  const graphemeSeg = new Intl.Segmenter(DEFAULT_LOCALE, { granularity: "grapheme" });
+  for (const { segment, index } of graphemeSeg.segment(rawText)) {
+    const folded = foldText(segment);
+    for (let j = 0; j < folded.length; j++) {
+      parts.push(folded[j]);
+      toRawIdx.push(index);
+    }
+  }
+  return { folded: parts.join(""), toRawIdx };
+}
+
+function cleanFolded(folded: string, foldedToRaw?: number[]): { text: string; toRawIdx: number[] } {
+  const chars: string[] = [" "];
+  const map: number[] = [0];
+  let i = 0;
+  let pendingSpace = false;
+  let spaceOrigin = 0;
+  while (i < folded.length) {
+    NON_WORD_RUN.lastIndex = i;
+    const m = NON_WORD_RUN.exec(folded);
+    if (m) {
+      if (chars.length > 1) {
+        pendingSpace = true;
+        spaceOrigin = foldedToRaw ? foldedToRaw[i] : i;
+      }
+      i += m[0].length;
+      continue;
+    }
+    if (pendingSpace) {
+      chars.push(" ");
+      map.push(spaceOrigin);
+      pendingSpace = false;
+    }
+    const cp = folded.codePointAt(i)!;
+    const step = cp > 0xffff ? 2 : 1;
+    const rawOrigin = foldedToRaw ? foldedToRaw[i] : i;
+    chars.push(folded[i]);
+    map.push(rawOrigin);
+    if (step === 2) {
+      chars.push(folded[i + 1]);
+      map.push(rawOrigin);
+    }
+    i += step;
+  }
+  chars.push(" ");
+  map.push(foldedToRaw ? (foldedToRaw.length ? foldedToRaw[foldedToRaw.length - 1] + 1 : 0) : folded.length);
+  return { text: chars.join(""), toRawIdx: map };
+}
+
+/** Lowercase, Latin accents folded, non-Latin marks preserved, punctuation collapsed to one space. */
+export function normalizeText(text: string): string {
+  return cleanFolded(foldText(text)).text;
+}
+
+function safeLocale(language?: string): string {
+  if (!language) return DEFAULT_LOCALE;
+  try {
+    return Intl.getCanonicalLocales(language)[0] ?? DEFAULT_LOCALE;
+  } catch {
+    return DEFAULT_LOCALE;
+  }
+}
+
+interface HostOccurrence {
+  host: string;
+  index: number;
+}
+
+interface TextIndex {
+  cleaned: string;
+  toRawIdx: number[];
+  wordStarts: Set<number>;
+  wordEnds: Set<number>;
+  graphemeBounds: Set<number>;
+  graphemeSegmenter: Intl.Segmenter;
+  hosts: HostOccurrence[];
+}
+
+/**
+ * Extract canonical hostnames from text with exact DNS/IDNA semantics:
+ * 1. Parse explicit URLs first and compare their canonical WHATWG hostnames.
+ * 2. Outside URL spans, canonicalize bare host candidates whole through domainToASCII
+ *    (no Latin accent folding, so distinct domains like backerei.example and
+ *    bäckerei.example never collide).
+ */
+function extractHostOccurrences(rawText: string): HostOccurrence[] {
+  const occurrences: HostOccurrence[] = [];
+  const urlSpans: [number, number][] = [];
+
+  for (const m of rawText.matchAll(EXPLICIT_URL_RE)) {
+    const start = m.index!;
+    const rawCandidate = m[0].replace(URL_TRAILING_PUNCT, "");
+    const end = start + rawCandidate.length;
+    try {
+      const url = new URL(rawCandidate);
+      const host = parseBareHost(url.hostname);
+      if (host) {
+        occurrences.push({ host, index: start });
+        urlSpans.push([start, end]);
+      }
+    } catch {
+      // Not a parseable URL; leave it for bare-host scanning.
+    }
+  }
+
+  const insideUrl = (start: number, end: number) =>
+    urlSpans.some(([uStart, uEnd]) => start < uEnd && end > uStart);
+
+  for (const m of rawText.matchAll(BARE_HOST_RE)) {
+    const start = m.index!;
+    const end = start + m[0].length;
+    if (insideUrl(start, end)) continue;
+    const host = parseBareHost(m[0]);
+    if (host) occurrences.push({ host, index: start });
+  }
+
+  occurrences.sort((a, b) => a.index - b.index);
+  return occurrences;
+}
+
+function buildTextIndex(rawText: string, language?: string): TextIndex {
+  const locale = safeLocale(language);
+  const { folded, toRawIdx: foldedToRaw } = foldWithRawMap(rawText);
+  const { text: cleaned, toRawIdx } = cleanFolded(folded, foldedToRaw);
+  const wordSegmenter = new Intl.Segmenter(locale, { granularity: "word" });
+  const graphemeSegmenter = new Intl.Segmenter(locale, { granularity: "grapheme" });
+  const wordStarts = new Set<number>();
+  const wordEnds = new Set<number>();
+  for (const seg of wordSegmenter.segment(cleaned)) {
+    if (!seg.isWordLike) continue;
+    wordStarts.add(seg.index);
+    wordEnds.add(seg.index + seg.segment.length);
+  }
+  const graphemeBounds = new Set<number>([0, cleaned.length]);
+  for (const seg of graphemeSegmenter.segment(cleaned)) {
+    graphemeBounds.add(seg.index);
+    graphemeBounds.add(seg.index + seg.segment.length);
+  }
+  return {
+    cleaned,
+    toRawIdx,
+    wordStarts,
+    wordEnds,
+    graphemeBounds,
+    graphemeSegmenter,
+    hosts: extractHostOccurrences(rawText),
+  };
+}
+
+function edgeGraphemes(text: string, segmenter: Intl.Segmenter): { first: string; last: string } {
+  let first = "";
+  let last = "";
+  for (const seg of segmenter.segment(text)) {
+    if (!first) first = seg.segment;
+    last = seg.segment;
+  }
+  return { first, last };
+}
+
+/**
+ * First offset in rawText where `name` occurs with script-appropriate boundaries:
+ * word boundaries on space-delimited script edges, grapheme boundaries on spaceless script edges.
+ * Arabic/Hebrew attached prefixes (e.g. "وال...") are kept distinct and handled via explicit aliases.
+ */
+function firstNameIndex(index: TextIndex, name: string): number {
+  const needle = normalizeText(name).trim();
+  if (!needle) return -1;
+  const { first, last } = edgeGraphemes(needle, index.graphemeSegmenter);
+  const leftSpaceless = SPACELESS_CHAR.test(first);
+  const rightSpaceless = SPACELESS_CHAR.test(last);
+
+  let from = 0;
+  while (from <= index.cleaned.length - needle.length) {
+    const pos = index.cleaned.indexOf(needle, from);
+    if (pos < 0) return -1;
+    const end = pos + needle.length;
+    const leftOk = leftSpaceless ? index.graphemeBounds.has(pos) : index.wordStarts.has(pos);
+    const rightOk = rightSpaceless ? index.graphemeBounds.has(end) : index.wordEnds.has(end);
+    if (leftOk && rightOk) return index.toRawIdx[pos];
+    from = pos + 1;
+  }
+  return -1;
+}
+
+function firstDomainIndex(index: TextIndex, domain: string): number {
+  for (const occ of index.hosts) {
+    if (hostBelongs(occ.host, domain)) return occ.index;
+  }
+  return -1;
+}
+
+function firstEntityIndex(
+  index: TextIndex,
+  entity: { name: string; aliases?: string[]; domain?: string; domains?: string[] },
+): number {
   let best = -1;
-  for (const name of names) {
-    const needle = normalizeText(name);
-    if (needle.trim() === "") continue;
-    const i = normalized.indexOf(needle);
-    if (i >= 0 && (best < 0 || i < best)) best = i;
+  for (const name of [entity.name, ...(entity.aliases ?? [])]) {
+    const at = firstNameIndex(index, name);
+    if (at >= 0 && (best < 0 || at < best)) best = at;
+  }
+  for (const domain of entityDomains(entity)) {
+    const at = firstDomainIndex(index, domain);
+    if (at >= 0 && (best < 0 || at < best)) best = at;
   }
   return best;
 }
 
-const GOOGLE_REDIRECT = /(^|\.)vertexaisearch\.cloud\.google\.com$/;
+/** Shared brand matcher used by both answer analysis and discovery anti-leak validation. */
+export function matchesBrand(
+  text: string,
+  config: Pick<VisibilityConfig, "brand" | "aliases" | "domain" | "domains" | "language">,
+): boolean {
+  const index = buildTextIndex(text, config.language);
+  return firstEntityIndex(index, {
+    name: config.brand,
+    aliases: config.aliases,
+    domain: config.domain,
+    domains: config.domains,
+  }) >= 0;
+}
 
-/** The site a source belongs to. Gemini cites through redirect URLs whose title is the domain. */
+/** The site a source belongs to (ASCII punycode). Gemini cites through redirect URLs whose title is the domain. */
 export function sourceHost(source: Source): string | null {
   let host: string;
   try {
-    host = new URL(source.url).hostname.toLowerCase();
+    host = new URL(source.url).hostname.toLowerCase().replace(/\.$/, "");
   } catch {
     return null;
   }
-  if (GOOGLE_REDIRECT.test(host) && source.title && /^[a-z\d-]+(\.[a-z\d-]+)+$/i.test(source.title.trim())) host = source.title.trim().toLowerCase();
-  return host.replace(/^www\./, "");
+  if (GOOGLE_REDIRECT.test(host) && source.title) {
+    const redirected = parseBareHost(source.title);
+    if (redirected) return redirected;
+  }
+  return parseBareHost(host) ?? (host.replace(/^www\./, "") || null);
 }
 
 export function hostBelongs(host: string | null, domain: string | undefined): boolean {
   if (!host || !domain) return false;
-  return host === domain || host.endsWith(`.${domain}`);
+  const h = parseBareHost(host) ?? host.toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
+  const d = parseBareHost(domain) ?? domain.toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
+  return h === d || h.endsWith(`.${d}`);
 }
 
-function namesFor(entity: { name: string; aliases?: string[]; domain?: string }): string[] {
-  return [entity.name, ...(entity.aliases ?? []), ...(entity.domain ? [entity.domain] : [])];
+function hostBelongsAny(host: string | null, domains: string[]): boolean {
+  return domains.some((d) => hostBelongs(host, d));
 }
 
 /** Pure: did this answer name you, cite you, and where did you rank among the brands it named? */
 export function analyzeAnswer(answer: Pick<EngineAnswer, "text" | "citations" | "sources">, config: VisibilityConfig): AnswerAnalysis {
-  const text = normalizeText(answer.text);
-  const brandAt = firstIndex(text, namesFor({ name: config.brand, aliases: config.aliases, domain: config.domain }));
-  const competitors = (config.competitors ?? []).map((c) => ({ name: c.name, domain: c.domain, at: firstIndex(text, namesFor(c)) }));
+  const index = buildTextIndex(answer.text, config.language);
+  const brandDoms = entityDomains(config);
+  const brandAt = firstEntityIndex(index, {
+    name: config.brand,
+    aliases: config.aliases,
+    domain: config.domain,
+    domains: config.domains,
+  });
+  const competitors = (config.competitors ?? []).map((c) => ({
+    name: c.name,
+    domains: entityDomains(c),
+    at: firstEntityIndex(index, c),
+  }));
   const citedHosts = answer.citations.map(sourceHost);
   const sourceHosts = [...answer.sources, ...answer.citations].map(sourceHost);
   const mentionedCompetitors = competitors.filter((c) => c.at >= 0).sort((a, b) => a.at - b.at);
   const order = [...mentionedCompetitors.map((c) => c.at), ...(brandAt >= 0 ? [brandAt] : [])].sort((a, b) => a - b);
   return {
     mentioned: brandAt >= 0,
-    cited: citedHosts.some((h) => hostBelongs(h, config.domain)),
-    sourced: sourceHosts.some((h) => hostBelongs(h, config.domain)),
+    cited: citedHosts.some((h) => hostBelongsAny(h, brandDoms)),
+    sourced: sourceHosts.some((h) => hostBelongsAny(h, brandDoms)),
     position: brandAt >= 0 ? order.indexOf(brandAt) + 1 : null,
     competitorsMentioned: mentionedCompetitors.map((c) => c.name),
-    competitorsCited: competitors.filter((c) => citedHosts.some((h) => hostBelongs(h, c.domain))).map((c) => c.name),
+    competitorsCited: competitors.filter((c) => citedHosts.some((h) => hostBelongsAny(h, c.domains))).map((c) => c.name),
     citedDomains: [...new Set(citedHosts.filter((h): h is string => Boolean(h)))],
   };
 }
@@ -77,13 +378,14 @@ export function wilson(hits: number, n: number): Rate | null {
 
 export function metricsFor(records: AnswerRecord[]): VisibilityMetrics {
   const ok = records.filter((r) => r.ok && r.analysis);
+  const failed = records.filter((r) => !r.ok && r.state !== "rate_limited" && r.state !== "pending").length;
   const count = (f: (a: AnswerAnalysis) => boolean) => ok.filter((r) => f(r.analysis!)).length;
   const positions = ok.map((r) => r.analysis!.position).filter((p): p is number => p !== null);
   const brand = count((a) => a.mentioned);
   const others = ok.reduce((n, r) => n + r.analysis!.competitorsMentioned.length, 0);
   return {
     answers: ok.length,
-    failed: records.length - ok.length,
+    failed,
     mentionRate: wilson(brand, ok.length),
     citationRate: wilson(count((a) => a.cited), ok.length),
     sourceRate: wilson(count((a) => a.sourced), ok.length),
@@ -97,8 +399,14 @@ export function summarize(results: AnswerRecord[], config: VisibilityConfig, eng
   const byEngine: VisibilityReport["summary"]["byEngine"] = {};
   for (const e of engines) byEngine[e] = metricsFor(results.filter((r) => r.engine === e));
 
+  const panelByText = new Map((config.panel ?? []).map((p) => [p.text, p]));
   const byPrompt: PromptRow[] = config.prompts.map((prompt) => {
-    const row: PromptRow = { prompt, byEngine: {} };
+    const meta = panelByText.get(prompt);
+    const row: PromptRow = {
+      prompt,
+      ...(meta ? { promptId: meta.id, promptKind: meta.kind } : {}),
+      byEngine: {},
+    };
     for (const e of engines) {
       const rs = results.filter((r) => r.prompt === prompt && r.engine === e);
       const ok = rs.filter((r) => r.ok && r.analysis);
@@ -106,7 +414,7 @@ export function summarize(results: AnswerRecord[], config: VisibilityConfig, eng
         answers: ok.length,
         mentioned: ok.filter((r) => r.analysis!.mentioned).length,
         cited: ok.filter((r) => r.analysis!.cited).length,
-        failed: rs.length - ok.length,
+        failed: rs.filter((r) => !r.ok && r.state !== "rate_limited" && r.state !== "pending").length,
       };
     }
     return row;
@@ -117,19 +425,21 @@ export function summarize(results: AnswerRecord[], config: VisibilityConfig, eng
   const share = (n: number) => (ok.length ? Math.round((n / ok.length) * 1000) / 1000 : null);
   const competitors = (config.competitors ?? []).map((c) => {
     const mentions = ok.filter((r) => r.analysis!.competitorsMentioned.includes(c.name)).length;
+    const compDomains = entityDomains(c);
     return {
       name: c.name,
       mentionRate: share(mentions),
-      citationRate: c.domain ? share(ok.filter((r) => r.analysis!.competitorsCited.includes(c.name)).length) : null,
+      citationRate: compDomains.length ? share(ok.filter((r) => r.analysis!.competitorsCited.includes(c.name)).length) : null,
       shareOfVoice: totalMentions ? Math.round((mentions / totalMentions) * 1000) / 1000 : null,
     };
   });
 
+  const brandDoms = entityDomains(config);
   const domainCounts = new Map<string, number>();
   for (const r of ok) for (const d of r.analysis!.citedDomains) domainCounts.set(d, (domainCounts.get(d) ?? 0) + 1);
   const topDomains = [...domainCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 15).map(([domain, answers]) => {
-    if (hostBelongs(domain, config.domain)) return { domain, answers, owner: "you" as const };
-    const competitor = (config.competitors ?? []).find((c) => hostBelongs(domain, c.domain));
+    if (hostBelongsAny(domain, brandDoms)) return { domain, answers, owner: "you" as const };
+    const competitor = (config.competitors ?? []).find((c) => hostBelongsAny(domain, entityDomains(c)));
     return competitor ? { domain, answers, owner: "competitor" as const, name: competitor.name } : { domain, answers, owner: "other" as const };
   });
 
@@ -145,34 +455,215 @@ function zSignificant(a: Rate, b: Rate): boolean {
   return Math.abs((b.hits / b.n - a.hits / a.n) / se) >= 1.96;
 }
 
-/** Compare two visibility reports of the same brand. Small samples are flagged as noise, never as wins. */
+function engineChannel(id: EngineId): EngineKind {
+  return CLI_ENGINES.has(id) ? "cli" : "api";
+}
+
+function reportChannels(report: VisibilityReport): Set<EngineKind> {
+  return new Set(report.engines.map((e) => engineChannel(e.id)));
+}
+
+function measuredPairCounts(report: VisibilityReport, engines: EngineId[]): Map<string, number> {
+  const allowed = new Set(engines);
+  const counts = new Map<string, number>();
+  if (report.results?.length) {
+    for (const r of report.results) {
+      if (r.ok && r.analysis && allowed.has(r.engine)) {
+        const key = `${r.engine}\0${r.prompt}`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }
+  for (const row of report.summary.byPrompt ?? []) {
+    for (const id of engines) {
+      const answers = row.byEngine[id]?.answers ?? 0;
+      if (answers > 0) counts.set(`${id}\0${row.prompt}`, answers);
+    }
+  }
+  return counts;
+}
+
+function sameSet(a: Set<string>, b: Set<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const item of a) if (!b.has(item)) return false;
+  return true;
+}
+
+function intersect(a: Set<string>, b: Set<string>): Set<string> {
+  const out = new Set<string>();
+  for (const item of a) if (b.has(item)) out.add(item);
+  return out;
+}
+
+/** Exact integer cross-multiplication check that relative pair weights match across two maps. */
+function sameRelativeWeights(before: Map<string, number>, after: Map<string, number>, keys: Set<string>): boolean {
+  let totalBefore = 0;
+  let totalAfter = 0;
+  for (const k of keys) {
+    totalBefore += before.get(k) ?? 0;
+    totalAfter += after.get(k) ?? 0;
+  }
+  if (!totalBefore || !totalAfter) return false;
+  for (const k of keys) {
+    if ((before.get(k) ?? 0) * totalAfter !== (after.get(k) ?? 0) * totalBefore) return false;
+  }
+  return true;
+}
+
+function scopedMetrics(
+  report: VisibilityReport,
+  scope: "overall" | EngineId,
+  allowedPairs: Set<string>,
+  fullCoverage: boolean,
+): VisibilityMetrics | undefined {
+  if (fullCoverage) {
+    return scope === "overall" ? report.summary.overall : report.summary.byEngine[scope];
+  }
+  if (!report.results?.length) return undefined;
+  const filtered = report.results.filter(
+    (r) => (scope === "overall" || r.engine === scope) && allowedPairs.has(`${r.engine}\0${r.prompt}`),
+  );
+  return metricsFor(filtered);
+}
+
+/**
+ * Compare two visibility reports of the same brand.
+ * Small samples are flagged as noise, API and CLI channels are never pooled across
+ * incompatible runs, partial runs are restricted to shared measured (engine, prompt) pairs,
+ * and pooled comparisons are suppressed when sample weights differ across pairs.
+ */
 export function compareVisibility(before: VisibilityReport, after: VisibilityReport): VisibilityComparison {
   if (before.kind !== "visibility" || !before.summary) throw new Error("The baseline is not a geocheck visibility report (--format json).");
   if (before.domain !== after.domain) throw new Error(`The baseline is for ${before.domain}, this run is for ${after.domain}: different domains cannot be compared.`);
+
+  const warnings: string[] = [];
+  const beforeEngineIds = before.engines.map((e) => e.id);
+  const afterEngineIds = after.engines.map((e) => e.id);
+  const sharedEngines = afterEngineIds.filter((id) => beforeEngineIds.includes(id) && before.summary.byEngine[id]);
+
+  const beforeChannels = reportChannels(before);
+  const afterChannels = reportChannels(after);
+  const singleChannelBefore = beforeChannels.size === 1;
+  const singleChannelAfter = afterChannels.size === 1;
+  const sameChannel = singleChannelBefore && singleChannelAfter && [...beforeChannels][0] === [...afterChannels][0];
+  const sameEngineSet = sameSet(new Set(beforeEngineIds), new Set(afterEngineIds));
+
   const changes: MetricChange[] = [];
-  const scopes: ("overall" | EngineId)[] = ["overall", ...after.engines.map((e) => e.id).filter((id) => before.summary.byEngine[id])];
-  for (const scope of scopes) {
-    const a = scope === "overall" ? before.summary.overall : before.summary.byEngine[scope];
-    const b = scope === "overall" ? after.summary.overall : after.summary.byEngine[scope];
-    if (!a || !b) continue;
+
+  const pushChanges = (scope: "overall" | EngineId, a: VisibilityMetrics | undefined, b: VisibilityMetrics | undefined) => {
+    if (!a || !b) return;
     for (const metric of ["mentionRate", "citationRate", "sourceRate"] as const) {
       const x = a[metric], y = b[metric];
       if (!x || !y) continue;
       changes.push({ metric, scope, before: x.value, after: y.value, delta: Math.round((y.value - x.value) * 1000) / 10, significant: zSignificant(x, y) });
     }
-  }
-  const majority = (report: VisibilityReport, prompt: string): boolean | null => {
-    const row = report.summary.byPrompt.find((p) => p.prompt === prompt);
-    if (!row) return null;
-    let answers = 0, mentioned = 0;
-    for (const v of Object.values(row.byEngine)) { answers += v?.answers ?? 0; mentioned += v?.mentioned ?? 0; }
-    return answers ? mentioned / answers >= 0.5 : null;
   };
-  const gained: string[] = [], lost: string[] = [];
-  for (const prompt of after.prompts) {
-    const was = majority(before, prompt), now = majority(after, prompt);
-    if (was === false && now === true) gained.push(prompt);
-    if (was === true && now === false) lost.push(prompt);
+
+  if (!sameChannel) {
+    warnings.push("Overall comparison and gained/lost prompts were suppressed because baseline and current runs mix or differ in API vs CLI channels.");
+  } else if (!sameEngineSet) {
+    warnings.push("Overall comparison and gained/lost prompts were suppressed because baseline and current runs use different engine sets.");
+  } else if (sharedEngines.length) {
+    const beforeCounts = measuredPairCounts(before, sharedEngines);
+    const afterCounts = measuredPairCounts(after, sharedEngines);
+    const beforePairs = new Set(beforeCounts.keys());
+    const afterPairs = new Set(afterCounts.keys());
+    const sharedPairs = intersect(beforePairs, afterPairs);
+    const fullCoverage = sameSet(beforePairs, afterPairs);
+    if (!fullCoverage) {
+      warnings.push(`Overall comparison restricted to ${sharedPairs.size} shared measured engine/question pair(s) because baseline and current coverage differ.`);
+    }
+    if (sharedPairs.size > 0) {
+      if (!sameRelativeWeights(beforeCounts, afterCounts, sharedPairs)) {
+        warnings.push("Overall comparison suppressed because sample weights per engine/question differ between baseline and current run.");
+      } else {
+        const a = scopedMetrics(before, "overall", sharedPairs, fullCoverage);
+        const b = scopedMetrics(after, "overall", sharedPairs, fullCoverage);
+        if (a && b) {
+          pushChanges("overall", a, b);
+        } else {
+          warnings.push("Overall comparison suppressed because raw results were unavailable to align partial coverage.");
+        }
+      }
+    }
   }
-  return { baselineDate: before.createdAt, changes, gained, lost };
+
+  for (const id of sharedEngines) {
+    const beforeCounts = measuredPairCounts(before, [id]);
+    const afterCounts = measuredPairCounts(after, [id]);
+    const beforePairs = new Set(beforeCounts.keys());
+    const afterPairs = new Set(afterCounts.keys());
+    const sharedPairs = intersect(beforePairs, afterPairs);
+    const fullCoverage = sameSet(beforePairs, afterPairs);
+    if (!fullCoverage && sharedPairs.size > 0) {
+      warnings.push(`${id} comparison restricted to ${sharedPairs.size} shared measured question(s).`);
+    }
+    if (sharedPairs.size > 0) {
+      if (!sameRelativeWeights(beforeCounts, afterCounts, sharedPairs)) {
+        warnings.push(`${id} comparison suppressed because sample weights per question differ between baseline and current run.`);
+      } else {
+        const a = scopedMetrics(before, id, sharedPairs, fullCoverage);
+        const b = scopedMetrics(after, id, sharedPairs, fullCoverage);
+        pushChanges(id, a, b);
+      }
+    }
+  }
+
+  const gained: string[] = [];
+  const lost: string[] = [];
+  if (sameChannel && sameEngineSet && sharedEngines.length) {
+    let skippedWeightedPrompts = 0;
+    const majority = (
+      beforeReport: VisibilityReport,
+      afterReport: VisibilityReport,
+      prompt: string,
+      enginesForPrompt: EngineId[],
+    ): { was: boolean | null; now: boolean | null; weightMismatch?: boolean } => {
+      const beforeRow = beforeReport.summary.byPrompt.find((p) => p.prompt === prompt);
+      const afterRow = afterReport.summary.byPrompt.find((p) => p.prompt === prompt);
+      if (!beforeRow || !afterRow) return { was: null, now: null };
+      const bMap = new Map<string, number>();
+      const aMap = new Map<string, number>();
+      let bAnswers = 0, bMentioned = 0, aAnswers = 0, aMentioned = 0;
+      for (const id of enginesForPrompt) {
+        const bCell = beforeRow.byEngine[id];
+        const aCell = afterRow.byEngine[id];
+        if (!bCell?.answers || !aCell?.answers) return { was: null, now: null };
+        bMap.set(id, bCell.answers);
+        aMap.set(id, aCell.answers);
+        bAnswers += bCell.answers;
+        bMentioned += bCell.mentioned;
+        aAnswers += aCell.answers;
+        aMentioned += aCell.mentioned;
+      }
+      if (!sameRelativeWeights(bMap, aMap, new Set(enginesForPrompt))) {
+        return { was: null, now: null, weightMismatch: true };
+      }
+      return {
+        was: bAnswers ? bMentioned / bAnswers >= 0.5 : null,
+        now: aAnswers ? aMentioned / aAnswers >= 0.5 : null,
+      };
+    };
+    for (const prompt of after.prompts) {
+      const { was, now, weightMismatch } = majority(before, after, prompt, sharedEngines);
+      if (weightMismatch) {
+        skippedWeightedPrompts++;
+        continue;
+      }
+      if (was === false && now === true) gained.push(prompt);
+      if (was === true && now === false) lost.push(prompt);
+    }
+    if (skippedWeightedPrompts > 0) {
+      warnings.push(`Skipped gained/lost classification for ${skippedWeightedPrompts} question(s) whose per-engine sample weights differ between baseline and current run.`);
+    }
+  }
+
+  return {
+    baselineDate: before.createdAt,
+    changes,
+    gained,
+    lost,
+    ...(warnings.length ? { warnings } : {}),
+  };
 }

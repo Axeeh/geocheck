@@ -171,7 +171,56 @@ describe("asking the CLIs", () => {
     expect(timeout.retryable).toBe(true);
     const limit = await askClaudeCode({ prompt: "q", model: "default", spawnCli: fake({ code: 1, stdout: JSON.stringify({ type: "result", subtype: "success", is_error: true, result: "Claude usage limit reached" }) }) }).catch((e) => e);
     expect(limit.retryable).toBe(false);
+    expect(limit.code).toBe("rate_limit");
     expect(limit.message).toContain("usage limit");
+  });
+  it("does not classify mid-work failures or generic 429/quota strings as clean CLI rate limits", async () => {
+    // Error mentioning 429 or quota without a clean subscription limit is a regular error
+    const web429 = await askClaudeCode({
+      prompt: "q",
+      model: "sonnet",
+      spawnCli: fake({ code: 1, stdout: JSON.stringify({ type: "result", subtype: "error_during_execution", is_error: true, result: "WebFetch returned 429 from target site" }) }),
+    }).catch((e) => e);
+    expect(web429).toBeInstanceOf(EngineError);
+    expect(web429.code).toBe("error");
+
+    // Usage limit occurring AFTER web search already ran must carry partialBilling and code: "error"
+    const afterWork = [
+      { type: "item.completed", item: { id: "s1", type: "web_search", query: "bakery", results: [] } },
+      { type: "turn.failed", error: { message: "You've hit your usage limit" } },
+    ].map((e) => JSON.stringify(e)).join("\n");
+    const codexMid = await askCodex({ prompt: "q", model: "default", spawnCli: fake({ code: 1, stdout: afterWork }) }).catch((e) => e);
+    expect(codexMid).toBeInstanceOf(EngineError);
+    expect(codexMid.code).toBe("error");
+    expect(codexMid.partialBilling).toBe(true);
+
+    // Usage limit occurring AFTER a Codex reasoning item must also NOT be classified as clean rate_limit
+    const afterReasoning = [
+      { type: "item.completed", item: { id: "r1", type: "reasoning", text: "thinking..." } },
+      { type: "turn.failed", error: { message: "You've hit your usage limit" } },
+    ].map((e) => JSON.stringify(e)).join("\n");
+    const codexReason = await askCodex({ prompt: "q", model: "default", spawnCli: fake({ code: 1, stdout: afterReasoning }) }).catch((e) => e);
+    expect(codexReason).toBeInstanceOf(EngineError);
+    expect(codexReason.code).toBe("error");
+    expect(codexReason.partialBilling).toBe(true);
+  });
+  it("redacts CLI source titles/models and drops source URLs invalidated by credential redaction", async () => {
+    const fakeKey = "sk-proj-" + "z".repeat(28);
+    const fakeGh = "ghp_" + "y".repeat(28);
+    const leakyOut = [
+      { type: "thread.started", thread_id: "t", model: `bad-${fakeKey}` },
+      { type: "item.completed", item: { id: "s1", type: "web_search", results: [
+        { url: `https://leak.example/?token=${fakeKey}`, title: `Secret ${fakeGh}` },
+        { url: "https://clean.example/page", title: `Guide with ${fakeGh}` },
+      ] } },
+      { type: "item.completed", item: { id: "m1", type: "agent_message", text: `See https://clean.example/page and https://leak.example/?k=${fakeKey}` } },
+      { type: "turn.completed", usage: {} },
+    ].map((e) => JSON.stringify(e)).join("\n");
+    const a = await askCodex({ prompt: "q", model: "gpt-6.1-terra", spawnCli: fake({ stdout: leakyOut }) });
+    expect(a.actualModel).toBeUndefined();
+    expect(a.model).toBe("gpt-6.1-terra");
+    expect(a.sources).toEqual([{ url: "https://clean.example/page", title: "Guide with [REDACTED]" }]);
+    expect(a.citations).toEqual([{ url: "https://clean.example/page" }]);
   });
 });
 

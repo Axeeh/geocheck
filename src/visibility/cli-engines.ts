@@ -39,6 +39,7 @@ export interface CliAskOptions {
 }
 
 const CLI_TIMEOUT_MS = 300_000;
+const CLI_VERSION_TIMEOUT_MS = 5_000;
 
 /** Full path of a command on PATH (with PATHEXT on Windows), or null. */
 export function findCommand(name: string, env: NodeJS.ProcessEnv = process.env): string | null {
@@ -107,7 +108,11 @@ export function extractLinks(text: string): Source[] {
   return dedupe(out);
 }
 
-const LIMIT = /usage limit|rate.?limit|quota|too many requests|\b429\b/i;
+/**
+ * Specific CLI subscription/rate-limit messages (deliberately avoids matching bare "429"
+ * or "quota", which can appear in unrelated web-fetch errors after work has started).
+ */
+const CLI_LIMIT = /\b(?:hit|reached|exceeded)\b.*\b(?:usage|rate)\s*limit\b|\b(?:usage|rate)\s*limit\s+(?:reached|exceeded)\b|\byou(?:'ve| have)\s+hit\s+your\s+usage\s+limit\b|\btoo many requests\b/i;
 
 const SECRET_PATTERNS: [RegExp, string][] = [
   [/-----BEGIN [A-Z0-9 ]+ PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]+ PRIVATE KEY-----/g, "[REDACTED]"],
@@ -122,18 +127,70 @@ export function redactSecrets(text: string): string {
   return out;
 }
 
-function failure(what: string, run: CliRun, detail: string | undefined, timeoutMs: number): EngineError {
-  if (run.timedOut) return new EngineError(`${what} timed out after ${Math.round(timeoutMs / 1000)}s`, true);
+/** Scrub credential patterns from source URLs and titles; drop URLs invalidated by redaction. */
+function sanitizeSources(sources: Source[]): Source[] {
+  const out: Source[] = [];
+  for (const item of sources) {
+    const cleanUrl = redactSecrets(item.url).trim();
+    if (!cleanUrl || cleanUrl.includes("[REDACTED]")) continue;
+    try {
+      const parsed = new URL(cleanUrl);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") continue;
+    } catch {
+      continue;
+    }
+    const cleanTitle = item.title !== undefined ? redactSecrets(item.title).trim() : undefined;
+    out.push(cleanTitle ? { url: cleanUrl, title: cleanTitle } : { url: cleanUrl });
+  }
+  return dedupe(out);
+}
+
+function sanitizeModel(model: string | undefined): string | undefined {
+  if (!model) return undefined;
+  const cleaned = redactSecrets(model).trim();
+  if (!cleaned || cleaned.includes("[REDACTED]")) return undefined;
+  return cleaned;
+}
+
+function failure(
+  what: string,
+  run: CliRun,
+  detail: string | undefined,
+  timeoutMs: number,
+  options: { structuredRateLimit?: boolean; hadWork?: boolean } = {},
+): EngineError {
+  const hadWork = options.hadWork ?? false;
+  if (run.timedOut) return new EngineError(`${what} timed out after ${Math.round(timeoutMs / 1000)}s`, true, { partialBilling: hadWork });
   const text = redactSecrets(detail || run.stderr.trim().split(/\r?\n/).filter(Boolean).slice(-3).join(" ") || `exit code ${run.code}`).slice(0, 300);
+  const limitSignal = Boolean(options.structuredRateLimit) || CLI_LIMIT.test(text);
   // A subscription limit lasts hours: retrying in a few seconds would only fail again.
-  if (LIMIT.test(text)) return new EngineError(`${what} hit the subscription usage limit: ${text}`, false);
-  return new EngineError(`${what} gave no answer: ${text}`, run.code !== 0);
+  // Only classify as clean `rate_limit` when no prior agent work started in this turn.
+  if (limitSignal) {
+    return new EngineError(`${what} hit the subscription usage limit: ${text}`, false, {
+      code: hadWork ? "error" : "rate_limit",
+      partialBilling: hadWork,
+    });
+  }
+  return new EngineError(`${what} gave no answer: ${text}`, run.code !== 0, { partialBilling: hadWork });
+}
+
+export interface ParsedCliOutput {
+  text: string;
+  citations: Source[];
+  sources: Source[];
+  completed: boolean;
+  hadWork: boolean;
+  rateLimited: boolean;
+  model?: string;
+  error?: string;
 }
 
 /** `codex exec --json` events: the last agent message is the answer, web_search items hold the pages read. */
-export function parseCodexEvents(stdout: string): { text: string; citations: Source[]; sources: Source[]; completed: boolean; model?: string; error?: string } {
+export function parseCodexEvents(stdout: string): ParsedCliOutput {
   let text = "";
   let completed = false;
+  let hadWork = false;
+  let rateLimited = false;
   let model: string | undefined;
   let error: string | undefined;
   const sources: Source[] = [];
@@ -141,16 +198,39 @@ export function parseCodexEvents(stdout: string): { text: string; citations: Sou
     const item = (event.item ?? {}) as Json;
     const turn = (event.turn ?? {}) as Json;
     model = str(event.model) ?? str(turn.model) ?? str(item.model) ?? model;
-    if (event.type === "item.completed" && item.type === "agent_message") text = str(item.text) ?? text;
+    if (event.type === "item.started" && str(item.type)) hadWork = true;
+    if (event.type === "item.completed" && str(item.type)) hadWork = true;
+    if (event.type === "item.completed" && item.type === "agent_message") {
+      const msg = str(item.text);
+      if (msg) text = msg;
+    }
     if (event.type === "item.completed" && item.type === "web_search") {
       for (const r of arr(item.results)) if (str(r.url)) sources.push(source(r.url as string, str(r.title)));
     }
     if (event.type === "turn.completed") completed = true;
-    if (event.type === "error") error = str(event.message) ?? error;
-    if (event.type === "turn.failed") error = str((event.error as Json | undefined)?.message) ?? error ?? "turn failed";
+    if (event.type === "error") {
+      const msg = str(event.message);
+      error = msg ?? error;
+      if (msg && CLI_LIMIT.test(msg)) rateLimited = true;
+    }
+    if (event.type === "turn.failed") {
+      const errObj = event.error as Json | undefined;
+      const msg = str(errObj?.message);
+      error = msg ?? error ?? "turn failed";
+      if (str(errObj?.code) === "rate_limit_exceeded" || (msg && CLI_LIMIT.test(msg))) rateLimited = true;
+    }
   }
   text = text.trim();
-  return { text, citations: extractLinks(text), sources: dedupe(sources), completed, ...(model ? { model } : {}), ...(error ? { error } : {}) };
+  return {
+    text,
+    citations: extractLinks(text),
+    sources: dedupe(sources),
+    completed,
+    hadWork,
+    rateLimited,
+    ...(model ? { model } : {}),
+    ...(error ? { error } : {}),
+  };
 }
 
 /** Pages a Claude Code WebSearch result lists: a "Links: [...]" JSON line, or any URL as a fallback. */
@@ -164,9 +244,11 @@ function searchResultLinks(content: unknown): Source[] {
 }
 
 /** `claude -p --output-format stream-json` events: the result event is the answer, tool results hold the pages read. */
-export function parseClaudeStream(stdout: string): { text: string; citations: Source[]; sources: Source[]; completed: boolean; model?: string; error?: string } {
+export function parseClaudeStream(stdout: string): ParsedCliOutput {
   let text = "";
   let completed = false;
+  let hadWork = false;
+  let rateLimited = false;
   let model: string | undefined;
   let error: string | undefined;
   const sources: Source[] = [];
@@ -176,6 +258,7 @@ export function parseClaudeStream(stdout: string): { text: string; citations: So
     const content = arr((event.message as Json | undefined)?.content);
     if (event.type === "assistant") {
       for (const block of content) {
+        if (str(block.type)) hadWork = true;
         if (block.type !== "tool_use") continue;
         tools.set(str(block.id) ?? "", str(block.name) ?? "");
         const url = str((block.input as Json | undefined)?.url);
@@ -187,17 +270,32 @@ export function parseClaudeStream(stdout: string): { text: string; citations: So
         if (block.type === "tool_result" && tools.get(str(block.tool_use_id) ?? "") === "WebSearch") sources.push(...searchResultLinks(block.content));
       }
     }
-    if (event.type === "rate_limit_event" && (event.rate_limit_info as Json | undefined)?.status === "rejected") error = "usage limit reached";
+    if (event.type === "rate_limit_event" && (event.rate_limit_info as Json | undefined)?.status === "rejected") {
+      rateLimited = true;
+      error = "usage limit reached";
+    }
     if (event.type === "result") {
-      if (event.is_error || event.subtype !== "success") error = str(event.result) || arr(event.errors).map(String).join("; ") || String(event.subtype);
-      else {
+      if (event.is_error || event.subtype !== "success") {
+        const msg = str(event.result) || arr(event.errors).map(String).join("; ") || String(event.subtype);
+        error = msg;
+        if (CLI_LIMIT.test(msg)) rateLimited = true;
+      } else {
         completed = true;
         text = str(event.result) ?? "";
       }
     }
   }
   text = text.trim();
-  return { text, citations: extractLinks(text), sources: dedupe(sources), completed, ...(model ? { model } : {}), ...(error && !completed ? { error } : {}) };
+  return {
+    text,
+    citations: extractLinks(text),
+    sources: dedupe(sources),
+    completed,
+    hadWork,
+    rateLimited,
+    ...(model ? { model } : {}),
+    ...(error && !completed ? { error } : {}),
+  };
 }
 
 function modelArgs(flag: string, model: string): string[] {
@@ -241,6 +339,27 @@ function reportedModel(actual: string | undefined, requested: string): string {
   return requested && requested !== "default" ? requested : "default (unreported)";
 }
 
+/** Probe a local CLI version string (`codex --version` or `claude --version`) without counting toward call budgets. */
+export async function detectCliVersion(
+  engine: "codex" | "claude-code",
+  spawnCli: SpawnCli = defaultSpawn,
+): Promise<string | undefined> {
+  const command = engine === "codex" ? "codex" : "claude";
+  const extraAllow = engine === "codex" ? ["CODEX_HOME"] : ["CLAUDE_CONFIG_DIR"];
+  try {
+    const run = await spawnCli(command, ["--version"], "", {
+      cwd: tmpdir(),
+      env: childEnv(extraAllow),
+      timeoutMs: CLI_VERSION_TIMEOUT_MS,
+    });
+    if (run.timedOut || run.code !== 0) return undefined;
+    const raw = (run.stdout || run.stderr).split(/\r?\n/).map((line) => line.trim()).find(Boolean);
+    return raw ? redactSecrets(raw).slice(0, 120) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function askCodex(o: CliAskOptions): Promise<EngineAnswer> {
   const args = [
     "exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--json",
@@ -252,10 +371,24 @@ export async function askCodex(o: CliAskOptions): Promise<EngineAnswer> {
   const run = await inEmptyFolder((cwd) => (o.spawnCli ?? defaultSpawn)("codex", args, o.prompt, { cwd, timeoutMs, env: childEnv(["CODEX_HOME"]) }));
   const parsed = parseCodexEvents(run.stdout);
   if (run.timedOut || run.code !== 0 || parsed.error || !parsed.completed || !parsed.text) {
-    throw failure("codex", run, parsed.error ?? (!parsed.completed && run.code === 0 ? "exited before completing the turn" : undefined), timeoutMs);
+    throw failure(
+      "codex",
+      run,
+      parsed.error ?? (!parsed.completed && run.code === 0 ? "exited before completing the turn" : undefined),
+      timeoutMs,
+      { structuredRateLimit: parsed.rateLimited, hadWork: parsed.hadWork },
+    );
   }
   const text = redactSecrets(parsed.text);
-  return { text, citations: extractLinks(text), sources: parsed.sources, model: reportedModel(parsed.model, o.model) };
+  const actualModel = sanitizeModel(parsed.model);
+  return {
+    text,
+    citations: sanitizeSources(parsed.citations),
+    sources: sanitizeSources(parsed.sources),
+    model: reportedModel(actualModel, o.model),
+    ...(actualModel ? { actualModel } : {}),
+    httpCalls: 1,
+  };
 }
 
 export async function askClaudeCode(o: CliAskOptions): Promise<EngineAnswer> {
@@ -269,8 +402,22 @@ export async function askClaudeCode(o: CliAskOptions): Promise<EngineAnswer> {
   const run = await inEmptyFolder((cwd) => (o.spawnCli ?? defaultSpawn)("claude", args, o.prompt, { cwd, timeoutMs, env: childEnv(["CLAUDE_CONFIG_DIR"]) }));
   const parsed = parseClaudeStream(run.stdout);
   if (run.timedOut || run.code !== 0 || parsed.error || !parsed.completed || !parsed.text) {
-    throw failure("claude", run, parsed.error ?? (!parsed.completed && run.code === 0 ? "exited without a final success result" : undefined), timeoutMs);
+    throw failure(
+      "claude",
+      run,
+      parsed.error ?? (!parsed.completed && run.code === 0 ? "exited without a final success result" : undefined),
+      timeoutMs,
+      { structuredRateLimit: parsed.rateLimited, hadWork: parsed.hadWork },
+    );
   }
   const text = redactSecrets(parsed.text);
-  return { text, citations: extractLinks(text), sources: parsed.sources, model: reportedModel(parsed.model, o.model) };
+  const actualModel = sanitizeModel(parsed.model);
+  return {
+    text,
+    citations: sanitizeSources(parsed.citations),
+    sources: sanitizeSources(parsed.sources),
+    model: reportedModel(actualModel, o.model),
+    ...(actualModel ? { actualModel } : {}),
+    httpCalls: 1,
+  };
 }

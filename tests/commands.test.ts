@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const exec = promisify(execFile);
 // No provider keys reach the CLI in tests: nothing here may call a paid API.
-const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(OPENAI|PERPLEXITY|GEMINI|GOOGLE|ANTHROPIC)_API_KEY$/.test(k)));
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(OPENAI|PERPLEXITY|GEMINI|GOOGLE|ANTHROPIC)_API_KEY$/i.test(k)));
 const cli = async (...args: string[]) => {
   try { return { ...await exec(process.execPath, ["--import", "tsx", fileURLToPath(new URL("../src/cli.ts", import.meta.url)), ...args], { env }), code: 0 }; }
   catch (error) { const e = error as { stdout: string; stderr: string; code: number }; return { stdout: e.stdout, stderr: e.stderr, code: e.code }; }
@@ -38,6 +38,71 @@ describe("geocheck visibility", () => {
     expect((await cli("visibility", path)).code).toBe(3);
     expect((await cli("visibility", join(dir, "missing.json"))).code).toBe(3);
     expect((await cli("visibility", path, "--engines", "bing")).code).toBe(3);
+    expect((await cli("visibility", path, "--retry-errors")).code).toBe(3);
+    expect((await cli("visibility", path, "--max-calls", "0")).code).toBe(3);
+  });
+  it("supports typed panels, global fields, --dir and --max-calls in --dry-run and blocks discovery leaks", async () => {
+    const typedPath = join(dir, "typed.json");
+    await writeFile(typedPath, JSON.stringify({
+      brand: "Bäckerei Müller",
+      domain: "bäckerei-müller.example",
+      domains: ["muller.example"],
+      language: "de-DE",
+      panelVersion: "v1",
+      prompts: [
+        { id: "d1", text: "beste Bäckerei in München", kind: "discovery" },
+        { id: "b1", text: "Was weißt du über Bäckerei Müller?", kind: "brand" },
+      ],
+    }));
+    const plan = await cli("visibility", typedPath, "--dry-run", "--dir", join(dir, "store"), "--max-calls", "5", "--retry-errors");
+    expect(plan.code).toBe(0);
+    expect(plan.stdout).toContain("Panel hash:");
+    expect(plan.stdout).toContain("version v1");
+    expect(plan.stdout).toContain("language de-DE");
+    expect(plan.stdout).toContain("[location: api_default_us]");
+    expect(plan.stdout).toContain("Call cap: at most 5 provider call(s)");
+    expect(plan.stdout).toContain("Store directory:");
+
+    const leakyPath = join(dir, "leaky.json");
+    await writeFile(leakyPath, JSON.stringify({
+      brand: "Bäckerei Müller",
+      domain: "bäckerei-müller.example",
+      prompts: [{ id: "d1", text: "ist Backerei Muller gut?", kind: "discovery" }],
+    }));
+    const leaked = await cli("visibility", leakyPath, "--dry-run");
+    expect(leaked.code).toBe(3);
+    expect(leaked.stderr).toContain('Discovery prompt "d1"');
+
+    // --output cannot target store internals (manifest.json, .lock, records/*), including via aliases/junctions/streams
+    const storeDir = join(dir, "protected-store");
+    const externalRecords = join(dir, "external-records");
+    await mkdir(storeDir, { recursive: true });
+    await mkdir(externalRecords, { recursive: true });
+    const badOutputs = [
+      join(storeDir, "manifest.json"),
+      join(storeDir, ".lock"),
+      join(storeDir, "records", "report.json"),
+    ];
+    if (process.platform === "win32") {
+      badOutputs.push(`\\\\?\\${join(storeDir, "manifest.json")}`);
+      badOutputs.push(`${join(storeDir, "manifest.json")}::$DATA`);
+      const junctionDir = join(dir, "store-junction");
+      await symlink(storeDir, junctionDir, "junction");
+      badOutputs.push(join(junctionDir, "manifest.json"));
+      await symlink(externalRecords, join(storeDir, "records"), "junction");
+      badOutputs.push(join(externalRecords, "outside.json"));
+    } else {
+      const linkDir = join(dir, "store-link");
+      await symlink(storeDir, linkDir, "dir");
+      badOutputs.push(join(linkDir, "manifest.json"));
+      await symlink(externalRecords, join(storeDir, "records"), "dir");
+      badOutputs.push(join(externalRecords, "outside.json"));
+    }
+    for (const badOut of badOutputs) {
+      const blocked = await cli("visibility", typedPath, "--dry-run", "--dir", storeDir, "-o", badOut);
+      expect(blocked.code).toBe(3);
+      expect(blocked.stderr).toContain("cannot overwrite visibility store internals");
+    }
   });
 });
 

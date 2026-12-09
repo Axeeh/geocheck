@@ -31,10 +31,13 @@ design tokens: `DESIGN.md`.
   step; `web/?mock=1` runs on `web/fixtures/`.
 - **Outcome**: `src/ai-agents.ts` (list of AI user agents and assistant
   referrers used by `logs` and `ga4`; `robots.ts` keeps its own crawler list),
-  `logs.ts`, `src/visibility/`: `config.ts`, `types.ts`, `errors.ts`
-  (`EngineError` with `retryable`), `engines.ts` (raw-HTTP API adapters,
-  `ENGINES`), `cli-engines.ts` (`codex`, `claude-code`), `analyze.ts`
-  (matching, Wilson rates, comparisons), `run.ts` (orchestrator, retries),
+  `logs.ts`, `src/visibility/`: `config.ts` (typed panels, `panelHash`,
+  anti-leak), `types.ts`, `errors.ts` (`EngineError` with `retryable`, `code`,
+  `partialBilling`), `engines.ts` (raw-HTTP API adapters, `ENGINES`,
+  `resolveLocationMode`), `cli-engines.ts` (`codex`, `claude-code`,
+  `detectCliVersion`), `analyze.ts` (Unicode/IDN matching, Wilson rates,
+  comparisons), `store.ts` (atomic resumable `--dir` store, `.lock`,
+  `manifest.json`), `run.ts` (orchestrator, `--max-calls`, resume),
   `report.ts`.
 - **Tests**: `tests/` (vitest, in-memory fake site in `tests/helpers.ts`, CLI
   tests on a temporary loopback server).
@@ -80,8 +83,9 @@ working as designed, never "site down".
 - **Global-first** (rule for new and updated code): do not assume Latin-only
   text, ASCII domains, Italian phone rules or European locales. Prefer Node
   built-ins (`Intl.Segmenter`, `Intl.DateTimeFormat`, `domainToASCII`) and
-  cover non-Latin scripts and IDNs in tests. (Current `normalizeDomain` and
-  `html.ts` still have ASCII/Latin limits being phased out.)
+  cover non-Latin scripts and IDNs in tests. (Visibility matching and IDNs are
+  globalized; `html.ts` and `checks.ts` still have site-audit limits being
+  phased out.)
 - "Not measured" is never "missing" or "not mentioned": unreadable robots.txt
   is `unknown`, an unreachable home throws `UnreachableError` (exit 2), a
   failed visibility call is not measured.
@@ -101,9 +105,9 @@ working as designed, never "site down".
 - **Channel honesty** (rule for ongoing visibility work): keep CLI coding-agent
   measurements separate from API engine measurements in comparisons and new
   aggregates, and do not add blind auto-retries on billable API calls whose
-  outcome is uncertain. (Current code still pools mixed engines in
-  `summary.overall` and defaults `runVisibility` to `retries = 2` until the
-  planned visibility hardening lands.)
+  outcome is uncertain (`runVisibility` defaults to `retries = 0`, and
+  `pending` slots require `--retry-errors`). (Current code still pools mixed
+  engines in `summary.overall` until Phase 2 channel separation lands.)
 - HTML reports are offline artifacts: escape all site-supplied content, no
   external runtime assets.
 - Dashboard and scoring: loopback only, keep the Host and Origin checks, UI

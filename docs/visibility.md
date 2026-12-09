@@ -20,8 +20,8 @@ the trend is what counts.
 ```bash
 geocheck visibility --init > visibility.json   # edit it
 geocheck visibility visibility.json --dry-run --runs 3
-geocheck visibility visibility.json --runs 3 --format json -o 2026-12.json
-geocheck visibility visibility.json --runs 3 --baseline 2026-12.json
+geocheck visibility visibility.json --runs 3 --dir runs/2026-12 --format json -o 2026-12.json
+geocheck visibility visibility.json --runs 3 --dir runs/2027-01 --baseline 2026-12.json
 ```
 
 ### The config
@@ -31,31 +31,56 @@ geocheck visibility visibility.json --runs 3 --baseline 2026-12.json
   "brand": "Example Bakery",
   "aliases": ["Example Bakery Riverside"],
   "domain": "example.com",
+  "domains": ["example.org"],
+  "language": "en-US",
+  "panelVersion": "1.0",
   "competitors": [
     { "name": "Other Bakery", "domain": "other-bakery.example" },
     { "name": "Corner Bread Co" }
   ],
   "location": { "country": "US", "region": "Oregon", "city": "Riverside", "timezone": "America/Los_Angeles" },
   "prompts": [
-    "best bakery in Riverside",
-    "bakery open on Sunday near Riverside"
+    { "id": "d1", "text": "best bakery in Riverside", "kind": "discovery" },
+    { "id": "c1", "text": "largest grocery chain in Oregon", "kind": "control" },
+    { "id": "b1", "text": "What do you know about Example Bakery?", "kind": "brand" }
   ],
   "models": { "openai": "<model id>" }
 }
 ```
 
 - **prompts**: 20 to 50 questions a real customer would type, in their
-  language, with the city in the text. Mix generic ones ("best bakery in
-  Riverside") with specific ones ("gluten free birthday cake Riverside").
-  Do not put your brand in them: that measures recall, not discovery.
-- **aliases**: other names people use. Matching ignores case, accents and
-  punctuation, and only counts whole words. A brand made of common words
-  ("The Bakery") will match too often: use a more specific alias.
-- **competitors**: the businesses you lose customers to. With a `domain`,
-  their citations are counted too.
+  language, with the city in the text. Supports either legacy `string[]` or
+  typed objects `{ id, text, kind: "discovery" | "control" | "brand" }` (do not
+  mix both in one file). In typed panels, `discovery` prompts are checked
+  against the brand, aliases and domains so you do not accidentally measure
+  recall instead of discovery.
+- **panelVersion**: optional human label for a frozen panel. Every panel also
+  gets a canonical SHA-256 `panelHash` computed over `brand`, `aliases`,
+  `domain`/`domains`, `competitors`, `language`, `location` and prompts
+  (`models` and `panelVersion` are excluded).
+- **language**: optional BCP-47 tag (such as `en-US`, `it-IT`, `ja-JP`,
+  `hi-IN`, `tr-TR`, `ar`) used for `Intl.Segmenter` word boundaries.
+- **domain / domains**: primary domain plus optional extra brand domains
+  (e.g. regional ccTLDs). Unicode IDNs such as `bäckerei-müller.example` or
+  `例え.example` are normalized with `domainToASCII` and matched in both ASCII
+  and Unicode forms with label-aware hostname boundaries.
+- **aliases**: other names people use. Matching folds accents only on Latin
+  scripts (including Turkish `ı`/`I`/`İ`) and folds Greek final sigma `ς`,
+  while keeping non-Latin marks intact (Devanagari vowel signs, Arabic marks,
+  Japanese dakuten, Thai tone marks). Space-delimited scripts use
+  `Intl.Segmenter` word boundaries; spaceless scripts (Han, Hiragana, Katakana,
+  Thai, Lao, Khmer, Myanmar) use grapheme-bounded substring matching. Attached
+  prefixes in Arabic or Hebrew (for example `وال...` or `ب...`) are not
+  stripped automatically: list any common prefixed forms in `aliases`.
+- **competitors**: the businesses you lose customers to. With `domain` (or
+  extra `domains`), their citations are counted too.
 - **location**: sent to the engines that support an approximate location
-  (OpenAI, Perplexity, Claude). The Gemini API has none, so keep the city in
-  the question.
+  (OpenAI and Anthropic accept any of `country`, `region`, `city`, `timezone`;
+  Perplexity accepts `country`, `region`, `city`). `location.timezone` must be
+  a named IANA zone such as `Europe/Rome` (numeric offsets like `+02:00` are
+  rejected). Gemini and the CLI engines have no location setting, so keep the
+  city in the question. When `location` is omitted, OpenAI web search may
+  default to the US, and the report flags that in engine metadata and notes.
 
 API keys come only from the environment: `OPENAI_API_KEY`,
 `PERPLEXITY_API_KEY`, `GEMINI_API_KEY` (or `GOOGLE_API_KEY`),
@@ -64,15 +89,51 @@ says otherwise. Default models are in `src/visibility/engines.ts`; override
 them with `--model openai=<id>` or `models` in the config. For Perplexity the
 value is an effort preset (`fast`) or a `provider/model` id.
 
+### Resumable runs and call budgets (`--dir`, `--max-calls`, `--retry-errors`)
+
+Pass `--dir <path>` to save every answer atomically as it arrives so a long or
+capped run can stop and resume cleanly:
+
+```bash
+geocheck visibility visibility.json --runs 3 --dir runs/2026-12 --max-calls 20
+geocheck visibility visibility.json --runs 3 --dir runs/2026-12
+geocheck visibility visibility.json --runs 3 --dir runs/2026-12 --retry-errors
+```
+
+- **Store layout**: `manifest.json` (records `panelHash`, `panelVersion`,
+  `runs` and per-engine fingerprints including requested/observed models,
+  location mode and CLI version), `.lock` (exclusive writer lock holding PID,
+  hostname and start time), and one atomically replaced JSON file per
+  `(engine, promptId, run)` under `records/`.
+- **Four record states**:
+  - `pending`: written atomically before sending the request. If a process
+    crashes mid-call, the slot stays `pending` and is NOT auto-retried on
+    resume (preventing blind double-billing on uncertain API calls); pass
+    `--retry-errors` to re-run it.
+  - `rate_limited`: clean rate limit or subscription usage-limit rejection
+    before any billable turn succeeded. Pauses further dispatches to that
+    engine for the current invocation (other engines continue), does not count
+    as a failed call, and resumes automatically on the next run.
+  - `completed`: saved answer; skipped on resume (0 provider calls).
+  - `error`: definite error or incomplete multi-turn continuation; skipped on
+    resume unless `--retry-errors` is passed.
+- **Cost policy**: automatic retries default to `0` so billable API calls are
+  never silently replayed. `--max-calls <n>` caps every provider call in the
+  current invocation, including retries and multi-turn HTTP continuations
+  (such as Anthropic `pause_turn`), while excluding local CLI `--version`
+  probes.
+- **Lock recovery**: if a run crashes without removing `.lock`, verify that the
+  PID recorded in `.lock` has exited before deleting `.lock` manually.
+
 ### What is measured
 
 For every answer:
 
 | Measure | Meaning |
 |---|---|
-| **Mentioned** | The brand, an alias or the domain appears in the answer text. |
-| **Cited** | The answer links a page on your domain (or a subdomain) as a source. |
-| **In sources** | A page on your domain was among the pages the engine consulted, cited or not. In sources but rarely cited usually means the content is found but not quotable. |
+| **Mentioned** | The brand, an alias or a brand domain appears in the answer text. |
+| **Cited** | The answer links a page on one of your domains (or subdomains) as a source. |
+| **In sources** | A page on one of your domains was among the pages the engine consulted, cited or not. In sources but rarely cited usually means the content is found but not quotable. |
 | **Position** | Among the brands the answer names (you and your competitors), where you appear: 1 is first. |
 | **Share of voice** | Your mentions divided by all brand mentions (you plus competitors). |
 
@@ -85,10 +146,10 @@ local press. Those are often easier to get onto than to outrank.
 
 ### Rules it follows
 
-- A failed call is **not measured**, never "not mentioned": it is left out of
-  every rate and counted separately. If no engine answers at all, the command
-  exits 2 and writes no report.
-- Rate limits and network errors are retried twice with a growing pause.
+- A failed, rate-limited or pending call is **not measured**, never "not
+  mentioned": it is left out of every rate and counted separately. If no engine
+  answers at all, the command exits 2 and writes no report (while preserving
+  records already saved in `--dir`).
 - `--baseline` compares the overall and per-engine rates. A change is marked
   *within noise* unless a two-proportion test at 95% says otherwise, and
   never counts as real with fewer than 10 answers on either side.
@@ -99,14 +160,14 @@ local press. Those are often easier to get onto than to outrank.
   always be traced back to what the engine said.
 
 Each API call is billed by its provider, web search included. `--dry-run`
-prints the number of calls first: 30 questions, 4 engines and 3 runs are 360
-calls.
+prints the plan, panel hash, location mode and number of calls first: 30
+questions, 4 engines and 3 runs are 360 calls.
 
 ### Without API keys: the Codex and Claude Code CLIs
 
 ```bash
 geocheck visibility visibility.json --engines codex,claude-code --dry-run
-geocheck visibility visibility.json --engines codex,claude-code --runs 3 --format json -o 2026-12.json
+geocheck visibility visibility.json --engines codex,claude-code --runs 3 --dir runs/2026-12 --format json -o 2026-12.json
 ```
 
 | Engine | Runs | Signed in with |
@@ -117,8 +178,9 @@ geocheck visibility visibility.json --engines codex,claude-code --runs 3 --forma
 These two engines are never picked by default: name them in `--engines`.
 Calls count against the subscription's usage limits instead of being billed
 one by one. 30 questions, 2 engines and 3 runs are 180 agent sessions of
-about half a minute each, so a large run can use up a 5-hour window; a
-call that hits the limit is reported as failed, not retried.
+about half a minute each, so a large run can use up a 5-hour window; with
+`--dir`, a call that hits the limit is recorded as `rate_limited`, pauses that
+engine for the current invocation, and resumes cleanly in the next window.
 
 How each call runs:
 
