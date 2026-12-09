@@ -219,7 +219,9 @@ billed by its provider. For every answer it records whether the brand is:
 It also lists the sites the engines cite most and a per-question table.
 Rates carry 95% Wilson intervals, failed calls are counted separately and
 never as "not mentioned", and `--baseline` marks changes within sampling
-noise. Rate limits and network errors on a call are retried up to twice.
+noise. Calls are not retried automatically, so an answer whose billing is
+uncertain is never paid twice: with `--dir`, rate-limited slots resume on the
+next run and `--retry-errors` re-runs failed ones.
 
 Illustrative summary excerpt from `geocheck visibility`:
 
@@ -249,7 +251,8 @@ engines are never picked by default. Each call:
   from the answer, and is rejected if the process times out, exits non-zero
   or does not report a complete run;
 - runs one at a time by default (`--concurrency 1`); a call that hits a
-  subscription limit is reported as failed, not retried.
+  subscription limit is left out of every rate as rate-limited, and with
+  `--dir` that engine pauses and resumes on the next run.
 
 These answers come from coding agents with their own instructions, not from
 the consumer ChatGPT or Claude apps: follow their trend month to month, do
@@ -265,9 +268,11 @@ provider's subscription terms before running large automated batches.
 `visibility` is experimental:
 
 - Runs are held in memory and written at the end unless `--dir` is passed.
-- Matching is whole-word text matching after lowercasing and removing
-  accents and punctuation. It works best for languages that separate words
-  with spaces; brands made of common words need a more specific alias.
+- Matching is text matching on word boundaries (`Intl.Segmenter`, guided by
+  the config's `language`), with accents folded only in Latin scripts and
+  grapheme matching for scripts without spaces. It cannot tell a brand made
+  of common words from the words themselves: give such brands a more
+  specific alias.
 
 ### `geocheck logs` and `geocheck ga4`
 
@@ -326,6 +331,9 @@ Visibility options (`geocheck visibility --help`):
 | `--timeout <ms>` | `120000` APIs, `300000` CLIs | Per-call timeout |
 | `--format <text\|md\|json>` | `text` | Output format |
 | `-o, --output <file>` | | Write the report to a file |
+| `--dir <path>` | | Save every answer atomically and resume an interrupted run |
+| `--max-calls <n>` | | Stop after at most `n` provider calls, retries and continuations included |
+| `--retry-errors` | | With `--dir`, re-run slots stored as failed or pending |
 | `--baseline <file>` | | Compare with a previous `--format json` visibility report |
 | `--dry-run` | | Show the plan and the number of calls, call nothing |
 | `--quiet` | | No progress messages |

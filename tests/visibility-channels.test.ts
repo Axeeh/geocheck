@@ -243,7 +243,7 @@ it("prints channel clauses when writing a mixed visibility report to a file", as
     const args = [configPath, "--format", "json", "--output", outputPath, "--quiet", "--engines"];
     expect(await visibilityCommand([...args, "codex,openai"], "0.3.0")).toBe(0);
     expect(stdout).toHaveBeenLastCalledWith(
-      `API engines: mentioned in 100% of 3 answers, cited in 100%. CLI agents: mentioned in 0% of 3 answers, cited in 0%.\nReport written to ${outputPath}\n`,
+      `星野ベーカリー: API engines: mentioned in 100% of 3 answers, cited in 100%. CLI agents: mentioned in 0% of 3 answers, cited in 0%.\nReport written to ${outputPath}\n`,
     );
     expect(await visibilityCommand([...args, "openai"], "0.3.0")).toBe(0);
     expect(stdout).toHaveBeenLastCalledWith(
@@ -256,4 +256,43 @@ it("prints channel clauses when writing a mixed visibility report to a file", as
     runner.mockRestore();
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+describe("channel comparisons after review", () => {
+  it("adds no channel warning when both runs mix the same channels", async () => {
+    const before = await measure(["openai", "codex"], () => competitor, 10);
+    const after = await measure(["openai", "codex"], () => brand, 10);
+    const comparison = compareVisibility(before, after);
+    expect(mentionChanges(comparison).map(({ scope }) => scope)).toEqual(["api", "cli", "openai", "codex"]);
+    expect(comparison.warnings).toBeUndefined();
+  });
+
+  it("compares a baseline without raw results when the current run adds questions", async () => {
+    const before = await measure(["openai", "codex"], () => competitor, 10);
+    const extra = "バゲットを買える店";
+    const after = await runVisibility({
+      config: readVisibilityConfig({ ...config, prompts: [...config.prompts, extra] }),
+      engines: [{ id: "openai", apiKey: "fake-key" }, { id: "codex", apiKey: "fake-key" }],
+      runs: 10,
+      concurrency: 1,
+      ask: async () => brand,
+    });
+    const comparison = compareVisibility(legacyReport(before, false), after);
+    expect(mentionChanges(comparison).map(({ scope }) => scope)).toContain("api");
+    expect(comparison.warnings?.some((w) => w.includes("raw results were unavailable"))).not.toBe(true);
+  });
+
+  it("omits byChannel when no channel is compared and says when nothing is shared", async () => {
+    const before = await measure(["openai", "perplexity", "codex"], () => competitor);
+    const after = await measure(["openai"], () => brand);
+    expect(compareVisibility(before, after).byChannel).toBeUndefined();
+
+    const mixed = await measure(["openai", "codex"], () => brand);
+    const noCli = await measure(["openai", "codex"], (id) => {
+      if (id === "codex") throw new Error("Fake CLI failure");
+      return brand;
+    });
+    const comparison = compareVisibility(mixed, noCli);
+    expect(comparison.warnings).toContain("CLI channel comparison suppressed because baseline and current runs share no measured engine/question pairs.");
+  });
 });

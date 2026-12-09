@@ -649,6 +649,10 @@ export function compareVisibility(before: VisibilityReport, after: VisibilityRep
     const afterPairs = new Set(afterCounts.keys());
     const sharedPairs = intersect(beforePairs, afterPairs);
     const fullCoverage = sameSet(beforePairs, afterPairs);
+    if (!sharedPairs.size && aggregate && (beforePairs.size || afterPairs.size)) {
+      warnings.push(`${label} comparison suppressed because baseline and current runs share no measured ${unit} pairs.`);
+      return;
+    }
     if (!fullCoverage && (aggregate || sharedPairs.size > 0)) {
       const coverage = aggregate ? "engine/question pair(s) because baseline and current coverage differ" : "question(s)";
       warnings.push(`${label} comparison restricted to ${sharedPairs.size} shared measured ${coverage}.`);
@@ -658,8 +662,9 @@ export function compareVisibility(before: VisibilityReport, after: VisibilityRep
       warnings.push(`${label} comparison suppressed because sample weights per ${unit} differ between baseline and current run.`);
       return;
     }
-    const a = scopedMetrics(before, sharedPairs, fullCoverage, beforeMetrics);
-    const b = scopedMetrics(after, sharedPairs, fullCoverage, afterMetrics);
+    // Each side needs raw results only when its own coverage goes beyond the shared pairs.
+    const a = scopedMetrics(before, sharedPairs, sameSet(beforePairs, sharedPairs), beforeMetrics);
+    const b = scopedMetrics(after, sharedPairs, sameSet(afterPairs, sharedPairs), afterMetrics);
     if (!a || !b) {
       if (aggregate) {
         const reason = fullCoverage ? "summary metrics were unavailable" : "raw results were unavailable to align partial coverage";
@@ -678,7 +683,9 @@ export function compareVisibility(before: VisibilityReport, after: VisibilityRep
   let lost: string[] = [];
   const byChannel: NonNullable<VisibilityComparison["byChannel"]> = {};
   if (!sameChannel) {
-    warnings.push("Overall comparison and overall gained/lost prompts were suppressed because baseline and current runs mix or differ in API vs CLI channels.");
+    if (!sameSet(new Set(beforeChannels.keys()), new Set(afterChannels.keys()))) {
+      warnings.push("Overall comparison and overall gained/lost prompts were suppressed because baseline and current runs use different channels (API engines, CLI agents).");
+    }
     const beforeSummaries = channelSummaries(before);
     const afterSummaries = channelSummaries(after);
     for (const channel of ["api", "cli"] as const) {
@@ -712,7 +719,7 @@ export function compareVisibility(before: VisibilityReport, after: VisibilityRep
     changes,
     gained,
     lost,
-    ...(beforeChannels.size > 1 || afterChannels.size > 1 ? { byChannel } : {}),
+    ...(Object.keys(byChannel).length ? { byChannel } : {}),
     ...(warnings.length ? { warnings } : {}),
   };
 }

@@ -158,6 +158,8 @@ local press. Those are often easier to get onto than to outrank.
   engines is compared separately with scope `"api"` (`API engines`) or `"cli"`
   (`CLI agents`), and `comparison.byChannel[channel]` holds that channel's
   `gained` and `lost` prompts (leaving top-level `gained` and `lost` empty).
+  `comparison.byChannel` is absent when no channel could be compared, and a
+  warning names any channel present in only one run or with different engines.
   A change is marked *within noise* unless a two-proportion test at 95% says
   otherwise, and never counts as real with fewer than 10 answers on either
   side.
@@ -182,7 +184,10 @@ baseline comparisons.
   and CLI coding agents.
 - **`channelSummaries(report)`**: helper that returns `summary.byChannel` on
   current reports and derives per-channel metrics from older pre-0.3.0 JSON
-  reports (where `competitors` and `topDomains` may be absent).
+  reports (where `competitors` and `topDomains` are absent). A pre-0.3.0
+  report without raw `results` that mixes channels only yields channels with
+  a single engine; the others are left out (and their comparison suppressed)
+  rather than filled with pooled numbers.
 - **`summary.overall` (compatibility only)**: remains pooled across all
   engines in the JSON payload so older consumers do not break. For mixed runs,
   read `summary.byChannel` (or call `channelSummaries(report)`) instead of

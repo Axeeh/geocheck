@@ -444,3 +444,63 @@ describe("visibility channel separation in reports", () => {
     expect(md).toContain("- No longer mentioned in most answers (CLI agents): best bakery in Riverside; sourdough in Riverside");
   });
 });
+
+describe("visibility channel reports after review", () => {
+  function apiOnlyReport(): VisibilityReport {
+    const results = [
+      makeRecord("openai", "best bakery in Riverside", 1, "Example Bakery and Other Bakery.", ["https://example.com/"]),
+      makeRecord("openai", "sourdough in Riverside", 1, "Other Bakery.", ["https://other-bakery.example/"]),
+    ];
+    return {
+      tool: "geocheck", kind: "visibility", version: "0.3.0", createdAt: "2026-12-09T10:00:00.000Z",
+      brand: config.brand, domain: config.domain, runs: 1,
+      engines: [{ id: "openai", model: "gpt-6.2-astra" }],
+      prompts: config.prompts, results, summary: summarize(results, config, ["openai"]),
+    };
+  }
+
+  it("keeps single-channel text and Markdown byte for byte", () => {
+    const report = apiOnlyReport();
+    report.comparison = compareVisibility(report, report);
+    expect(formatVisibilityText(report)).toMatchSnapshot();
+    expect(formatVisibilityMarkdown(report)).toMatchSnapshot();
+  });
+
+  it("says a channel with no measured answers is not measured and hides its competitor table", () => {
+    const report = buildMixedReport();
+    const results = report.results.map((r) => (r.engine === "codex" || r.engine === "claude-code"
+      ? { ...r, ok: false, state: "error" as const, analysis: undefined, error: "Fake CLI failure" }
+      : r));
+    const mixed = { ...report, results, summary: summarize(results, config, report.engines.map((e) => e.id)) };
+    for (const out of [formatVisibilityText(mixed), formatVisibilityMarkdown(mixed)]) {
+      expect(out).toContain("No measured answers for CLI agents");
+      expect(out).not.toContain("Only 0 answers");
+      expect(out).not.toContain("Competitors (CLI agents)");
+      expect(out).toContain("Competitors (API engines)");
+    }
+  });
+
+  it("formats a pre-0.3.0 mixed report without results, counts or channel summaries", () => {
+    const report = buildMixedReport();
+    const legacy = { ...report, summary: { ...report.summary } };
+    delete legacy.summary.byChannel;
+    delete legacy.summary.mixedChannels;
+    Reflect.deleteProperty(legacy, "results");
+    Reflect.deleteProperty(legacy, "counts");
+    const text = formatVisibilityText(legacy);
+    expect(text).toContain("2 questions x 4 engines x 1 runs = 8 slots");
+    expect(text).not.toContain("All engines");
+    expect(text).toContain("Only 4 answers for API engines");
+    expect(text).toContain("Only 4 answers for CLI agents");
+    expect(formatVisibilityMarkdown(legacy)).toContain("Only 4 answers for CLI agents");
+  });
+
+  it("orders by-question columns like the summary table in mixed reports", () => {
+    const report = buildMixedReport();
+    const text = formatVisibilityText(report);
+    const firstRow = text.split("By question")[1].split("\n")[2];
+    expect(firstRow.indexOf("ChatGPT")).toBeLessThan(firstRow.indexOf("Codex CLI"));
+    expect(firstRow.indexOf("Claude ")).toBeLessThan(firstRow.indexOf("Claude Code"));
+    expect(formatVisibilityMarkdown(report)).toContain("| Question | ChatGPT | Claude | Codex CLI | Claude Code |");
+  });
+});

@@ -880,7 +880,7 @@ describe("runVisibility", () => {
     expect(mixedCmp.changes.find((c) => c.scope === "codex" && c.metric === "mentionRate")).toMatchObject({ delta: 0, significant: false });
     expect(mixedCmp.gained).toEqual([]);
     expect(mixedCmp.lost).toEqual([]);
-    expect(mixedCmp.warnings?.some((w) => w.includes("API vs CLI"))).toBe(true);
+    expect(mixedCmp.warnings?.some((w) => w.includes("different channels"))).toBe(true);
 
     // Swapping per-question sample weights (20/1 vs 1/20) with identical outcomes per question must NOT report a fake drop
     let wq1 = 0, wq2 = 0;

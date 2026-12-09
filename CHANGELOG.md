@@ -40,7 +40,12 @@ All notable changes to this project are documented here. The format follows
 - Mixed API and CLI visibility reports (text and Markdown) no longer show a
   pooled `All engines` row: they render `All API engines` and `All CLI agents`
   separately, with per-channel competitors, most cited sites and low-sample
-  notes. `summary.overall` remains in JSON only for compatibility.
+  notes. `summary.overall` remains in JSON only for compatibility. The
+  one-line summary printed with `-o` gives one clause per channel.
+- A page-scoped rule now costs `0.5 + 1.5 x share` of its weight (up to twice
+  its weight when every audited page has it), in both the legacy score and the
+  SEO/GEO scores, so a problem on every page weighs more than one on a single
+  page. Scores of existing baselines shift accordingly.
 
 ### Fixed
 
@@ -84,13 +89,6 @@ scores did not match what the sites actually serve.
   measured.
 - robots.txt rules that open with a wildcard (`Disallow: */cart/`) now match,
   as they do for Google.
-
-### Changed
-
-- A page-scoped rule now costs `0.5 + 1.5 x share` of its weight (up to twice
-  its weight when every audited page has it), in both the legacy score and the
-  SEO/GEO scores, so a problem on every page weighs more than one on a single
-  page. Scores of existing baselines shift accordingly.
 
 ## [0.2.1] - 2026-12-08
 

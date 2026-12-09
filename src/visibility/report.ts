@@ -14,7 +14,7 @@ import type {
 
 const SHORT: Record<EngineId, string> = { openai: "ChatGPT", perplexity: "Perplexity", gemini: "Gemini", anthropic: "Claude", codex: "Codex CLI", "claude-code": "Claude Code" };
 const CHANNEL_ORDER: readonly EngineKind[] = ["api", "cli"];
-const CHANNEL_LABEL: Record<EngineKind, string> = { api: "API engines", cli: "CLI agents" };
+export const CHANNEL_LABEL: Record<EngineKind, string> = { api: "API engines", cli: "CLI agents" };
 const CHANNEL_ALL_LABEL: Record<EngineKind, string> = { api: "All API engines", cli: "All CLI agents" };
 const METRIC_LABEL = { mentionRate: "mentioned", citationRate: "cited", sourceRate: "in sources" } as const;
 
@@ -49,10 +49,12 @@ function notes(r: VisibilityReport, byChannel: Partial<Record<EngineKind, Channe
   const out: string[] = [];
   if (mixed) {
     for (const ch of CHANNEL_ORDER) {
-      const summary = byChannel[ch];
-      if (summary && summary.metrics.answers < 30) {
-        out.push(`Only ${summary.metrics.answers} answers for ${CHANNEL_LABEL[ch]}: the ranges in brackets are wide. Use more questions or --runs 3 for a baseline you can compare against.`);
-      }
+      const chEngines = r.engines.map((e) => e.id).filter((id) => ENGINES[id]?.kind === ch);
+      if (!chEngines.length) continue;
+      // Pre-0.3.0 reports may lack channel metrics: fall back to the per-engine answer counts.
+      const n = byChannel[ch]?.metrics.answers ?? chEngines.reduce((sum, id) => sum + (r.summary.byEngine[id]?.answers ?? 0), 0);
+      if (n === 0) out.push(`No measured answers for ${CHANNEL_LABEL[ch]}: their rates are not measured.`);
+      else if (n < 30) out.push(`Only ${n} answers for ${CHANNEL_LABEL[ch]}: the ranges in brackets are wide. Use more questions or --runs 3 for a baseline you can compare against.`);
     }
   } else {
     const n = r.summary.overall.answers;
@@ -83,7 +85,7 @@ function notes(r: VisibilityReport, byChannel: Partial<Record<EngineKind, Channe
     }
   }
   if (r.panel?.some((p) => p.kind === "control" || p.kind === "brand")) {
-    out.push("Panel includes typed control or brand prompts alongside discovery prompts; inspect per-question rows alongside overall rates.");
+    out.push(`Panel includes typed control or brand prompts alongside discovery prompts; inspect per-question rows alongside ${mixed ? "channel" : "overall"} rates.`);
   }
   const kinds = new Set(r.engines.map((e) => ENGINES[e.id]?.kind));
   if (kinds.has("api")) out.push("API answers come from the providers' APIs with web search on. They are close to, not identical with, what the consumer apps show a signed-in person.");
@@ -93,6 +95,12 @@ function notes(r: VisibilityReport, byChannel: Partial<Record<EngineKind, Channe
 
 function metricRow(name: string, m: VisibilityMetrics, nameWidth = 12): string {
   return `${name.padEnd(nameWidth)} ${rate(m.mentionRate).padEnd(17)} ${rate(m.citationRate).padEnd(17)} ${pct(m.sourceRate?.value).padEnd(11)} ${String(m.avgPosition ?? "n/a").padEnd(9)} ${pct(m.shareOfVoice)}`;
+}
+
+/** Question columns follow the summary table: API engines first, then CLI agents, in mixed reports. */
+function questionColumns(engines: EngineId[], mixed: boolean): EngineId[] {
+  if (!mixed) return engines;
+  return CHANNEL_ORDER.flatMap((ch) => engines.filter((id) => (ENGINES[id]?.kind ?? "api") === ch));
 }
 
 function promptLabel(prompt: string, kind?: string): string {
@@ -157,7 +165,7 @@ export function formatVisibilityText(r: VisibilityReport): string {
       );
     }
   } else {
-    L.push(`${r.prompts.length} questions x ${engines.length} engines x ${r.runs} runs = ${r.results.length} slots, ${r.summary.overall.answers} answers`);
+    L.push(`${r.prompts.length} questions x ${engines.length} engines x ${r.runs} runs = ${r.results?.length ?? r.prompts.length * engines.length * r.runs} slots, ${r.summary.overall.answers} answers`);
   }
   L.push("");
   const nameWidth = mixed ? 16 : 12;
@@ -178,7 +186,7 @@ export function formatVisibilityText(r: VisibilityReport): string {
 
   if (mixed) {
     for (const ch of CHANNEL_ORDER) {
-      const competitors = byChannel[ch]?.competitors;
+      const competitors = byChannel[ch]?.metrics.answers ? byChannel[ch]?.competitors : undefined;
       if (competitors?.length) L.push(...textCompetitors(`Competitors (${CHANNEL_LABEL[ch]})`, competitors));
     }
     for (const ch of CHANNEL_ORDER) {
@@ -190,10 +198,11 @@ export function formatVisibilityText(r: VisibilityReport): string {
     L.push(...textTopDomains("Most cited sites", r.summary.topDomains));
   }
 
+  const questionEngines = questionColumns(engines, mixed);
   L.push("", "By question (mentioned / answers)");
   for (const row of r.summary.byPrompt) {
-    const cells = engines.map((id) => {
-      const c = row.byEngine[id]!;
+    const cells = questionEngines.map((id) => {
+      const c = row.byEngine[id] ?? { answers: 0, mentioned: 0, cited: 0 };
       return `${SHORT[id]} ${c.answers ? `${c.mentioned}/${c.answers}` : "n/a"}${c.cited ? ` (cited ${c.cited})` : ""}`;
     });
     L.push(`  ${promptLabel(row.prompt, row.promptKind)}`, `    ${cells.join("  ·  ")}`);
@@ -264,7 +273,7 @@ export function formatVisibilityMarkdown(r: VisibilityReport): string {
   L.push("", "Ranges in brackets are 95% intervals.");
   if (mixed) {
     for (const ch of CHANNEL_ORDER) {
-      const competitors = byChannel[ch]?.competitors;
+      const competitors = byChannel[ch]?.metrics.answers ? byChannel[ch]?.competitors : undefined;
       if (competitors?.length) L.push(...markdownCompetitors(`Competitors (${CHANNEL_LABEL[ch]})`, competitors));
     }
     for (const ch of CHANNEL_ORDER) {
@@ -275,10 +284,11 @@ export function formatVisibilityMarkdown(r: VisibilityReport): string {
     L.push(...markdownCompetitors("Competitors", r.summary.competitors));
     L.push(...markdownTopDomains("Most cited sites", r.summary.topDomains));
   }
-  L.push("", "## By question", "", `| Question | ${engines.map((id) => SHORT[id]).join(" | ")} |`, `|---|${engines.map(() => "---").join("|")}|`);
+  const questionEngines = questionColumns(engines, mixed);
+  L.push("", "## By question", "", `| Question | ${questionEngines.map((id) => SHORT[id]).join(" | ")} |`, `|---|${questionEngines.map(() => "---").join("|")}|`);
   for (const p of r.summary.byPrompt) {
-    L.push(`| ${promptLabel(p.prompt, p.promptKind).replace(/\|/g, "\\|")} | ${engines.map((id) => {
-      const c = p.byEngine[id]!;
+    L.push(`| ${promptLabel(p.prompt, p.promptKind).replace(/\|/g, "\\|")} | ${questionEngines.map((id) => {
+      const c = p.byEngine[id] ?? { answers: 0, mentioned: 0, cited: 0 };
       return c.answers ? `${c.mentioned}/${c.answers}${c.cited ? `, cited ${c.cited}` : ""}` : "n/a";
     }).join(" | ")} |`);
   }
