@@ -7,7 +7,7 @@ import { compareVisibility } from "./visibility/analyze.js";
 import { API_ENGINE_IDS, CLI_ENGINE_IDS, computePanelHash, ENGINE_IDS, EXAMPLE_CONFIG, readVisibilityConfig } from "./visibility/config.js";
 import { findCommand } from "./visibility/cli-engines.js";
 import { ENGINES, engineKey, resolveLocationMode } from "./visibility/engines.js";
-import { formatVisibilityMarkdown, formatVisibilityText } from "./visibility/report.js";
+import { CHANNEL_LABEL, formatVisibilityMarkdown, formatVisibilityText } from "./visibility/report.js";
 import { NothingMeasuredError, plannedCalls, runVisibility } from "./visibility/run.js";
 import { VisibilityStoreError } from "./visibility/store.js";
 import type { EngineId, VisibilityConfig, VisibilityReport } from "./visibility/types.js";
@@ -280,7 +280,16 @@ export async function visibilityCommand(argv: string[], version: string): Promis
   }
   const text = v.format === "json" ? JSON.stringify(report, null, 2) : v.format === "md" ? formatVisibilityMarkdown(report) : formatVisibilityText(report);
   const o = report.summary.overall;
-  emit(text, v.output, `${report.brand}: mentioned in ${o.mentionRate ? Math.round(o.mentionRate.value * 100) : 0}% of ${o.answers} answers, cited in ${o.citationRate ? Math.round(o.citationRate.value * 100) : 0}%.`);
+  const describeMetrics = (metrics: typeof o) =>
+    `mentioned in ${Math.round((metrics.mentionRate?.value ?? 0) * 100)}% of ${metrics.answers} answers, cited in ${Math.round((metrics.citationRate?.value ?? 0) * 100)}%.`;
+  const summary = report.summary.mixedChannels
+    ? `${report.brand}: ` + (["api", "cli"] as const).flatMap((channel) => {
+      const metrics = report.summary.byChannel?.[channel]?.metrics;
+      if (!metrics) return [];
+      return [`${CHANNEL_LABEL[channel]}: ${metrics.answers ? describeMetrics(metrics) : "no measured answers."}`];
+    }).join(" ")
+    : `${report.brand}: ${describeMetrics(o)}`;
+  emit(text, v.output, summary);
   return EXIT.ok;
 }
 

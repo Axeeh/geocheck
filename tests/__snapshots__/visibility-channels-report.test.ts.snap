@@ -1,0 +1,84 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`visibility channel reports after review > keeps single-channel text and Markdown byte for byte 1`] = `
+"geocheck visibility  Example Bakery (example.com)  2026-12-09
+2 questions x 1 engines x 1 runs = 2 slots, 2 answers
+
+             Mentioned         Cited             In sources  Position  Share of voice
+All engines  50% (10%-91%)     50% (10%-91%)     50%         1         33%
+ChatGPT      50% (10%-91%)     50% (10%-91%)     50%         1         33%
+
+Competitors
+  Other Bakery             mentioned 100%, cited 50%, share of voice 67%
+  Corner Bread             mentioned 0%, cited 0%, share of voice 0%
+
+Most cited sites
+     1  example.com  (you)
+     1  other-bakery.example  (Other Bakery)
+
+By question (mentioned / answers)
+  best bakery in Riverside
+    ChatGPT 1/1 (cited 1)
+  sourdough in Riverside
+    ChatGPT 0/1
+
+Compared with 2026-12-09
+  All engines  mentioned   50% -> 50%  0 pts
+  All engines  cited       50% -> 50%  0 pts
+  All engines  in sources  50% -> 50%  0 pts
+  ChatGPT      mentioned   50% -> 50%  0 pts
+  ChatGPT      cited       50% -> 50%  0 pts
+  ChatGPT      in sources  50% -> 50%  0 pts
+
+Notes
+  - Only 2 answers: the ranges in brackets are wide. Use more questions or --runs 3 for a baseline you can compare against.
+  - API answers come from the providers' APIs with web search on. They are close to, not identical with, what the consumer apps show a signed-in person."
+`;
+
+exports[`visibility channel reports after review > keeps single-channel text and Markdown byte for byte 2`] = `
+"# AI visibility: Example Bakery
+
+Domain \`example.com\`, 2026-12-09. 2 questions, 1 engines, 1 runs: 2 answers.
+
+| | Mentioned | Cited | In sources | Avg position | Share of voice |
+|---|---|---|---|---|---|
+| **All engines** | 50% (10%-91%) | 50% (10%-91%) | 50% | 1 | 33% |
+| ChatGPT (OpenAI API, web search) \`gpt-6.2-astra\` | 50% (10%-91%) | 50% (10%-91%) | 50% | 1 | 33% |
+
+Ranges in brackets are 95% intervals.
+
+## Competitors
+
+| Competitor | Mentioned | Cited | Share of voice |
+|---|---|---|---|
+| Other Bakery | 100% | 50% | 67% |
+| Corner Bread | 0% | 0% | 0% |
+
+## Most cited sites
+
+| Site | Answers citing it | Whose |
+|---|---|---|
+| example.com | 1 | you |
+| other-bakery.example | 1 | Other Bakery |
+
+## By question
+
+| Question | ChatGPT |
+|---|---|
+| best bakery in Riverside | 1/1, cited 1 |
+| sourdough in Riverside | 0/1 |
+
+## Changes
+
+- All engines  mentioned   50% -> 50%  0 pts
+- All engines  cited       50% -> 50%  0 pts
+- All engines  in sources  50% -> 50%  0 pts
+- ChatGPT      mentioned   50% -> 50%  0 pts
+- ChatGPT      cited       50% -> 50%  0 pts
+- ChatGPT      in sources  50% -> 50%  0 pts
+
+## Notes
+
+- Only 2 answers: the ranges in brackets are wide. Use more questions or --runs 3 for a baseline you can compare against.
+- API answers come from the providers' APIs with web search on. They are close to, not identical with, what the consumer apps show a signed-in person."
+`;

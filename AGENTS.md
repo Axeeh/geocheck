@@ -36,7 +36,7 @@ design tokens: `DESIGN.md`.
   `partialBilling`), `engines.ts` (raw-HTTP API adapters, `ENGINES`,
   `resolveLocationMode`), `cli-engines.ts` (`codex`, `claude-code`,
   `detectCliVersion`), `analyze.ts` (Unicode/IDN matching, Wilson rates,
-  comparisons), `store.ts` (atomic resumable `--dir` store, `.lock`,
+  `channelSummaries`, comparisons), `store.ts` (atomic resumable `--dir` store, `.lock`,
   `manifest.json`), `run.ts` (orchestrator, `--max-calls`, resume),
   `report.ts`.
 - **Tests**: `tests/` (vitest, in-memory fake site in `tests/helpers.ts`, CLI
@@ -102,12 +102,12 @@ working as designed, never "site down".
   forward host secrets), shell and file tools disabled where supported,
   credential patterns redacted from responses, incomplete or non-zero runs
   rejected, concurrency 1 by default.
-- **Channel honesty** (rule for ongoing visibility work): keep CLI coding-agent
-  measurements separate from API engine measurements in comparisons and new
-  aggregates, and do not add blind auto-retries on billable API calls whose
+- **Channel honesty**: keep CLI coding-agent measurements separate from API
+  engine measurements in reports, comparisons and aggregates (`summary.overall`
+  stays pooled only for compatibility; reports and comparisons use
+  `byChannel`), and do not add blind auto-retries on billable API calls whose
   outcome is uncertain (`runVisibility` defaults to `retries = 0`, and
-  `pending` slots require `--retry-errors`). (Current code still pools mixed
-  engines in `summary.overall` until Phase 2 channel separation lands.)
+  `pending` slots require `--retry-errors`).
 - HTML reports are offline artifacts: escape all site-supplied content, no
   external runtime assets.
 - Dashboard and scoring: loopback only, keep the Host and Origin checks, UI

@@ -6,6 +6,47 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+### Added
+
+- `geocheck visibility --dir <path>`: every answer is saved atomically as it
+  arrives (`manifest.json` plus one record per slot, under an exclusive
+  `.lock`), so an interrupted run resumes where it stopped. `--max-calls <n>`
+  caps billable calls, retries and continuations included, and
+  `--retry-errors` re-runs failed or uncertain slots.
+- Typed prompt panels: `{ id, text, kind: "discovery" | "control" | "brand" }`
+  with an optional `panelVersion` and a canonical SHA-256 `panelHash`.
+  Discovery prompts that name the brand, an alias or a domain are rejected.
+  Plain `string[]` panels still work.
+- Brand matching for every script: `language` (BCP-47) for `Intl.Segmenter`
+  word boundaries, accent folding only on Latin scripts, grapheme matching
+  for spaceless scripts, and internationalized domain names normalized with
+  `domainToASCII`. `domains` lists extra brand and competitor domains, and
+  `location.timezone` must be a named IANA zone.
+- Per-channel visibility summaries and comparisons: `summary.byChannel`,
+  `summary.mixedChannels`, `channelSummaries()` (which also derives
+  per-channel metrics for pre-0.3.0 reports), channel-scoped comparison
+  changes (`scope: "api"` / `"cli"`), and per-channel `comparison.byChannel`
+  gained/lost prompts.
+
+### Changed
+
+- Visibility calls are no longer retried by default (`retries = 0`), so an
+  answer whose billing is uncertain is never paid twice without asking.
+- `--baseline` visibility comparisons only compare engine and prompt pairs
+  measured in both runs with the same sample weights, and keep API and CLI
+  engines apart.
+- Mixed API and CLI visibility reports (text and Markdown) no longer show a
+  pooled `All engines` row: they render `All API engines` and `All CLI agents`
+  separately, with per-channel competitors, most cited sites and low-sample
+  notes. `summary.overall` remains in JSON only for compatibility. The
+  one-line summary printed with `-o` gives one clause per channel.
+- A page-scoped rule now costs `0.5 + 1.5 x share` of its weight (up to twice
+  its weight when every audited page has it), in both the legacy score and the
+  SEO/GEO scores, so a problem on every page weighs more than one on a single
+  page. Scores of existing baselines shift accordingly.
+
 ### Fixed
 
 Accuracy fixes from audits of real public sites, where several findings and
@@ -48,13 +89,6 @@ scores did not match what the sites actually serve.
   measured.
 - robots.txt rules that open with a wildcard (`Disallow: */cart/`) now match,
   as they do for Google.
-
-### Changed
-
-- A page-scoped rule now costs `0.5 + 1.5 x share` of its weight (up to twice
-  its weight when every audited page has it), in both the legacy score and the
-  SEO/GEO scores, so a problem on every page weighs more than one on a single
-  page. Scores of existing baselines shift accordingly.
 
 ## [0.2.1] - 2026-12-08
 
