@@ -288,6 +288,9 @@ export function renderReportView(container, reportId, ctx) {
       });
     }
 
+    // A score nothing measured reads "Not measured", never 0.
+    const shown = (value) => (typeof value === "number" ? String(value) : t(lang, "pillarNotMeasured"));
+
     // Re-render helpers for live simulation without losing focus/scroll
     function toggleFixedKey(key) {
       if (fixedSet.has(key)) fixedSet.delete(key);
@@ -299,7 +302,7 @@ export function renderReportView(container, reportId, ctx) {
       renderImprovePanel(updatedSim);
       renderPagesPanel(updatedSim);
       announce(
-        `${t(lang, "scoreSeoName")} ${updatedSim.seo.simulatedValue}, ${t(lang, "scoreGeoName")} ${updatedSim.geo.simulatedValue}`
+        `${t(lang, "scoreSeoName")} ${shown(updatedSim.seo.simulatedValue)}, ${t(lang, "scoreGeoName")} ${shown(updatedSim.geo.simulatedValue)}`
       );
     }
 
@@ -323,7 +326,7 @@ export function renderReportView(container, reportId, ctx) {
       renderImprovePanel(updatedSim);
       renderPagesPanel(updatedSim);
       announce(
-        `${t(lang, "scoreSeoName")} ${updatedSim.seo.simulatedValue}, ${t(lang, "scoreGeoName")} ${updatedSim.geo.simulatedValue}`
+        `${t(lang, "scoreSeoName")} ${shown(updatedSim.seo.simulatedValue)}, ${t(lang, "scoreGeoName")} ${shown(updatedSim.geo.simulatedValue)}`
       );
     }
 
@@ -354,15 +357,15 @@ export function renderReportView(container, reportId, ctx) {
             el(
               "span",
               { className: "sim-delta-pill" },
-              `SEO: ${currentSim.seo.originalValue} -> `,
-              el("strong", null, String(currentSim.seo.simulatedValue)),
+              `SEO: ${shown(currentSim.seo.originalValue)} -> `,
+              el("strong", null, shown(currentSim.seo.simulatedValue)),
               seoGain > 0 ? el("span", { className: "delta-pos" }, ` (+${seoGain})`) : null
             ),
             el(
               "span",
               { className: "sim-delta-pill" },
-              `GEO: ${currentSim.geo.originalValue} -> `,
-              el("strong", null, String(currentSim.geo.simulatedValue)),
+              `GEO: ${shown(currentSim.geo.originalValue)} -> `,
+              el("strong", null, shown(currentSim.geo.simulatedValue)),
               geoGain > 0 ? el("span", { className: "delta-pos" }, ` (+${geoGain})`) : null
             )
           ),
@@ -506,7 +509,8 @@ export function renderReportView(container, reportId, ctx) {
               simulatedValue: scoreSim.simulatedValue,
               band: scoreSim.originalBand,
               simulatedBand: scoreSim.simulatedBand,
-              label: kind === "seo" ? t(lang, "scoreSeoName") : t(lang, "scoreGeoName")
+              label: kind === "seo" ? t(lang, "scoreSeoName") : t(lang, "scoreGeoName"),
+              notMeasuredLabel: t(lang, "pillarNotMeasured")
             })
           ),
           el(

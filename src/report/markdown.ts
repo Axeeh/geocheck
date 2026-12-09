@@ -1,7 +1,7 @@
 import { CATEGORIES } from "../score.js";
 import { computeDualScore } from "../dual-score.js";
 import { llmsMeasured, pathOf } from "../checks.js";
-import { CATEGORY_LABEL } from "./labels.js";
+import { CATEGORY_LABEL, outOf100 } from "./labels.js";
 import type { AuditResult } from "../types.js";
 import { formatComparison } from "./comparison.js";
 
@@ -15,7 +15,7 @@ export function formatMarkdown({ site, pages, issues, score, comparison }: Audit
   if (site.coverage?.truncated || site.coverage?.sitemapTruncated) L.push("Coverage limited by --max-pages or --max-check. This report is a sample, not the whole site.", "");
 
   const { scores } = computeDualScore({ pages, issues, site });
-  L.push(`SEO ${scores.seo.value}/100  ·  GEO ${scores.geo.value}/100`, "");
+  L.push(`SEO ${outOf100(scores.seo.value)}  ·  GEO ${outOf100(scores.geo.value)}`, "");
   L.push("## Score", "", "| Category | Score |", "|---|---|");
   for (const c of CATEGORIES) L.push(`| ${CATEGORY_LABEL[c]} | ${score.categories[c] ?? "not measured"} |`);
   L.push(`| **Overall** | **${score.overall}** |`, "");

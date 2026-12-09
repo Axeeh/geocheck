@@ -75,9 +75,11 @@ answer stops the audit (exit code `2`) instead of producing a page of
 invented problems. When bot protection (DataDome, Cloudflare, Akamai and
 others) answers in place of the pages, those pages are reported as *not
 measured* (`bot-protection`), not as broken, and the categories they would
-have measured get no score instead of a perfect one. If the wall answers
-everything (home page, every sampled page and robots.txt), nothing was
-measured and the audit stops with exit code `2`, like an unreachable site.
+have measured get no score instead of a perfect one. Whatever could still be
+read (robots.txt rules, sitemap URLs, llms.txt) stays in a partial report. If
+the wall answers the home page and no page, robots.txt rule or sitemap URL
+could be read, neither score has anything to stand on and the audit stops
+with exit code `2`, like an unreachable site.
 
 ### Which pages are sampled
 
@@ -148,7 +150,10 @@ technical 25%, local 10%; GEO has access 35%, identity 25%, content 25%,
 attribution 12%, optional signals 3%. Pillars that nothing measured (no page
 could be read) or that do not apply (Local on a site that is not a local
 business) carry `measured: false` and are left out, with the other weights
-rescaled. Page-scoped findings use the same `0.5 + 1.5 x share` scale. A
+rescaled. When no pillar of a score was measured (for example a wall hid
+every page and robots.txt, so GEO has only llms.txt, and optional signals
+alone are not a GEO score), its value is `null` and it is shown as "not
+measured", never 0. Page-scoped findings use the same `0.5 + 1.5 x share` scale. A
 finding can cost points in one score, in both, or in neither. `runAudit` returns both values in `result.scores`;
 `computeDualScore(result)` returns the full pillar breakdown and per-finding
 impact. No CLI threshold reads these scores yet.

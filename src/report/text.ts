@@ -1,7 +1,7 @@
 import { llmsMeasured } from "../checks.js";
 import { CATEGORIES } from "../score.js";
 import { computeDualScore } from "../dual-score.js";
-import { CATEGORY_LABEL } from "./labels.js";
+import { CATEGORY_LABEL, outOf100 } from "./labels.js";
 import type { AuditResult, Severity } from "../types.js";
 import { formatComparison } from "./comparison.js";
 
@@ -28,7 +28,7 @@ export function formatText(result: AuditResult, { color = false, limit = 15 }: T
   if (site.coverage?.truncated || site.coverage?.sitemapTruncated) L.push("Coverage limited by --max-pages or --max-check; this is a sample, not the whole site.");
   if (site.botWall) L.push(c("yellow", `Bot protection (${site.botWall}) answered instead of ${pages.some((p) => p.ok) ? "some pages" : "the pages"}: scores cover only what could be read.`));
   L.push("");
-  L.push(`SEO ${scores.seo.value}/100  ·  GEO ${scores.geo.value}/100`);
+  L.push(`SEO ${outOf100(scores.seo.value)}  ·  GEO ${outOf100(scores.geo.value)}`);
   L.push(`${c("bold", "Score")}  ${c(tone(score.overall), c("bold", `${score.overall}/100`))}`);
   for (const cat of CATEGORIES) {
     const n = score.categories[cat];

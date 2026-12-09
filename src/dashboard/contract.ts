@@ -55,11 +55,13 @@ export interface Score {
   /**
    * 0-100. Always equal to round(sum over measured pillars of pillar.score * pillar.weight
    * / sum of their weights), where pillar.score is computed from the formula above. The UI relies on this
-   * to recompute the score live when findings are toggled as "fixed".
+   * to recompute the score live when findings are toggled as "fixed". null when no
+   * pillar of this score was measured (for example bot protection hid every page and
+   * robots.txt): the score is then not measured, never 0.
    */
-  value: number;
-  /** "excellent" >= 90, "good" >= 75, "fair" >= 50, "poor" < 50. */
-  band: "excellent" | "good" | "fair" | "poor";
+  value: number | null;
+  /** "excellent" >= 90, "good" >= 75, "fair" >= 50, "poor" < 50, "unmeasured" when `value` is null. */
+  band: "excellent" | "good" | "fair" | "poor" | "unmeasured";
   pillars: Pillar[];
   /** One sentence summing up the score, e.g. what holds it back most. */
   summary: Text;
@@ -195,8 +197,9 @@ export interface HistoryEntry {
   target: string;
   targetKind: "url" | "folder";
   createdAt: string;
-  seo: number;
-  geo: number;
+  /** null when that score was not measured. */
+  seo: number | null;
+  geo: number | null;
   findings: number;
 }
 

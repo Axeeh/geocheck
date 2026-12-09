@@ -21,12 +21,16 @@ scores did not match what the sites actually serve.
   canonical target leaves that measurement unknown instead of reporting it
   missing, duplicated or broken. Wall answers are never a dashboard pass or
   a confirmed fix in comparisons, pillars only walls could have measured are
-  left out of the scores, reports flag the reduced coverage, and an audit
-  where the wall answered everything stops with `BlockedError` (exit 2).
+  left out of the scores and reports flag the reduced coverage. Anything
+  still readable (robots.txt, sitemap, llms.txt) gives a partial report; an
+  audit where the wall answered the home page and no page, robots.txt rule
+  or sitemap URL could be read stops with `BlockedError` (exit 2).
 - Categories and pillars with nothing measured are no longer scored 100: the
   legacy `score.categories` value is `null` and SEO/GEO pillars carry
-  `measured: false`, with weights rescaled over measured pillars. The text,
-  Markdown, HTML reports and the dashboard show "not measured".
+  `measured: false`, with weights rescaled over measured pillars. A SEO or
+  GEO score with no measured pillar is `null` (band `unmeasured`, history
+  entries too), never 0. The text, Markdown, HTML reports and the dashboard
+  show "not measured".
 - Sampling stays under the requested path, reads the matching nested
   sitemaps first, spreads pages (and `--max-check` status checks) across
   sections and templates instead of taking the first sitemap entries, skips

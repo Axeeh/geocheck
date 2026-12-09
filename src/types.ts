@@ -163,7 +163,7 @@ export interface AuditResult {
   issues: Issue[];
   score: ScoreCard;
   /** Separate dashboard scores. Older JSON baselines omit them. */
-  scores?: { seo: number; geo: number };
+  scores?: { seo: number | null; geo: number | null };
   comparison?: AuditComparison;
 }
 

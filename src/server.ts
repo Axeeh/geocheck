@@ -241,7 +241,7 @@ export async function startDashboardServer(options: DashboardServerOptions = {})
       run.report = report;
       run.status = "done";
       emit(run, "done", { id: run.id });
-      log(`done ${run.id} ${req.target}: SEO ${report.scores.seo.value}, GEO ${report.scores.geo.value}`);
+      log(`done ${run.id} ${req.target}: SEO ${report.scores.seo.value ?? "not measured"}, GEO ${report.scores.geo.value ?? "not measured"}`);
     } catch (e) {
       const err = e as Error;
       run.error = e instanceof UnreachableError

@@ -2,15 +2,22 @@
 // Follows the exact formula specified in src/dashboard/contract.ts:
 //   pillar.score = max(0, round(100 - sum of penalty of open findings in that pillar))
 //   score.value  = round(sum over measured pillars of pillar.score * pillar.weight
-//                  / sum of their weights); a pillar with measured === false is left out
+//                  / sum of their weights); a pillar with measured === false is left out,
+//                  and with no measured pillar the value is null ("unmeasured", never 0)
 
 const FIX_STORAGE_PREFIX = "geocheck.sim.";
 
 export function bandFor(value) {
+  if (value === null || value === undefined) return "unmeasured";
   if (value >= 90) return "excellent";
   if (value >= 75) return "good";
   if (value >= 50) return "fair";
   return "poor";
+}
+
+/** A score for a compact label: a dash when it was not measured, never 0. */
+export function scoreLabel(value) {
+  return typeof value === "number" ? String(value) : "\u2013";
 }
 
 export function simulateScoreKind(report, kind, fixedSet) {
@@ -46,7 +53,7 @@ export function simulateScoreKind(report, kind, fixedSet) {
   const counted = pillars.filter((p) => p.measured !== false);
   const totalWeight = counted.reduce((sum, p) => sum + p.weight, 0);
   const weighted = counted.reduce((sum, p) => sum + p.simulatedScore * p.weight, 0);
-  const simulatedValue = totalWeight ? Math.round(weighted / totalWeight) : 0;
+  const simulatedValue = totalWeight ? Math.round(weighted / totalWeight) : null;
   const simulatedBand = bandFor(simulatedValue);
 
   return {
@@ -55,7 +62,7 @@ export function simulateScoreKind(report, kind, fixedSet) {
     originalBand: baseScore.band,
     simulatedValue,
     simulatedBand,
-    delta: simulatedValue - baseScore.value,
+    delta: simulatedValue === null || baseScore.value === null ? 0 : simulatedValue - baseScore.value,
     summary: baseScore.summary,
     pillars
   };
@@ -104,9 +111,14 @@ export function computeHistoryDelta(report, history) {
   return {
     prevId: prev.id,
     prevDate: prev.createdAt,
-    seoDelta: report.scores.seo.value - prev.seo,
-    geoDelta: report.scores.geo.value - prev.geo
+    seoDelta: diffOrNull(report.scores.seo.value, prev.seo),
+    geoDelta: diffOrNull(report.scores.geo.value, prev.geo)
   };
+}
+
+/** A score change, null when either side was not measured. */
+function diffOrNull(now, before) {
+  return typeof now === "number" && typeof before === "number" ? now - before : null;
 }
 
 export function groupHistoryTrends(history) {

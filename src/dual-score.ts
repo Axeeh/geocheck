@@ -150,15 +150,18 @@ export function unmeasuredPillars(okPages: number, site?: ScoredSite): Record<Sc
   if (!okPages && !homeRead && !robotsKnown && !site?.sitemap?.count) out.seo.push("crawl");
   if (!okPages && !homeRead && !robotsKnown) out.geo.push("access");
   if (site?.llmsTxt && !llmsMeasured(site.llmsTxt)) out.geo.push("signals");
+  // Optional signals alone are not a GEO score: with every other pillar unmeasured, none is.
+  const geoLeft = PILLARS.geo.filter((d) => !out.geo.includes(d.id));
+  if (geoLeft.length === 1 && geoLeft[0].id === "signals") out.geo.push("signals");
   return out;
 }
 
 const pillarScore = (penalty: number): number => Math.max(0, Math.round(100 - penalty));
-/** Weighted mean of the measured pillars, their weights rescaled to add up to 1. */
-const valueOf = (pillars: { score: number; weight: number; measured?: boolean }[]): number => {
+/** Weighted mean of the measured pillars, their weights rescaled to add up to 1; null when none was measured. */
+const valueOf = (pillars: { score: number; weight: number; measured?: boolean }[]): number | null => {
   const measured = pillars.filter((p) => p.measured !== false);
   const weight = measured.reduce((sum, p) => sum + p.weight, 0);
-  return weight ? Math.round(measured.reduce((sum, p) => sum + p.score * p.weight, 0) / weight) : 0;
+  return weight ? Math.round(measured.reduce((sum, p) => sum + p.score * p.weight, 0) / weight) : null;
 };
 
 function scoreIssues(issues: Issue[], pageCount: number, unmeasured: Record<ScoreKind, string[]>, onePage = false) {
@@ -191,7 +194,7 @@ function scoreIssues(issues: Issue[], pageCount: number, unmeasured: Record<Scor
       return { ...definition, score: pillarScore(total), ...(measured ? {} : { measured: false }), findings: affected.map((f) => f.key), passed: [] };
     });
     const value = valueOf(pillars);
-    const band = value >= 90 ? "excellent" : value >= 75 ? "good" : value >= 50 ? "fair" : "poor";
+    const band: Score["band"] = value === null ? "unmeasured" : value >= 90 ? "excellent" : value >= 75 ? "good" : value >= 50 ? "fair" : "poor";
     const counted = pillars.filter((p) => p.measured !== false);
     const weakest = counted.length ? counted.reduce((worst, p) => (100 - p.score) * p.weight > (100 - worst.score) * worst.weight ? p : worst) : null;
     const summary: Text = !weakest
@@ -212,7 +215,8 @@ export function computeDualScore({ issues, pages, site }: Pick<AuditResult, "iss
   for (const page of ok) {
     const path = pathOf(page.url);
     const { scores } = scoreIssues(issues.filter((i) => i.scope === "page" && i.where === path), 1, unmeasuredPillars(1, site), true);
-    perPage.set(path, { seo: scores.seo.value, geo: scores.geo.value });
+    // A page that was read always measures its page pillars, so both values exist.
+    perPage.set(path, { seo: scores.seo.value ?? 0, geo: scores.geo.value ?? 0 });
   }
   return { ...result, perPage };
 }

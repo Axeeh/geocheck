@@ -18,8 +18,8 @@ describe("dual scores", () => {
       finding("no-answer-blocks"), finding("no-question-headings"), finding("ai-training-blocked:GPTBot"),
       finding("user-fetch-restricted:ChatGPT-User"), finding("page-noindex", "/private"),
     ] });
-    expect(result.scores.seo.value).toBe(empty.scores.seo.value);
-    expect(result.scores.geo.value).toBeLessThan(empty.scores.geo.value);
+    expect(result.scores.seo.value!).toBe(empty.scores.seo.value!);
+    expect(result.scores.geo.value!).toBeLessThan(empty.scores.geo.value!);
     expect(result.findings.filter((f) => Object.keys(f.impact).length).map((f) => f.key).sort())
       .toEqual(["no-answer-blocks", "no-question-headings"]);
   });

@@ -8,6 +8,8 @@ import { compareAudits } from "../src/compare.js";
 import { toDashboardReport } from "../src/dashboard/report.js";
 import { inScope, preferScope, sampleOrder, scopeOf, templateKey } from "../src/sample.js";
 import { fakeFetch, page, type Route } from "./helpers.js";
+// @ts-expect-error The dashboard's plain ES module has no type declarations.
+import { computeHistoryDelta, simulateScoreKind } from "../web/score.js";
 
 const origin = "https://example.com";
 const ids = (r: { issues: { id: string }[] }) => r.issues.map((i) => i.id);
@@ -100,6 +102,46 @@ describe("bot protection in comparisons and the dashboard", () => {
     await expect(runAudit({ url: `${origin}/`, fetch: all })).rejects.toBeInstanceOf(BlockedError);
     // Still an UnreachableError, so the CLI exits 2 and the dashboard shows "unreachable".
     await expect(runAudit({ url: `${origin}/`, fetch: all })).rejects.toBeInstanceOf(UnreachableError);
+  });
+
+  it("keeps a partial report when a wall hides the pages but the sitemap could be read", async () => {
+    const r = await runAudit({ url: `${origin}/`, maxPages: 1, fetch: fakeFetch({
+      [`${origin}/`]: challenge, "https://www.example.com/": challenge,
+      [`${origin}/robots.txt`]: { status: 503, body: "busy" },
+      [`${origin}/llms.txt`]: "# Example\n\n> A synthetic site.\n\n- [About](https://example.com/about)",
+      [`${origin}/sitemap.xml`]: `<urlset><url><loc>${origin}/</loc></url><url><loc>${origin}/about</loc></url></urlset>`,
+      [`${origin}/about`]: challenge,
+    }) });
+    // What was read stays in the report.
+    expect(r.site.sitemap.count).toBe(2);
+    expect(r.site.llmsTxt.present).toBe(true);
+    // SEO rests on the sitemap; GEO has no access, entity, content or trust evidence, and
+    // llms.txt alone is not a GEO score: not measured, never 0.
+    expect(typeof r.scores?.seo).toBe("number");
+    expect(r.scores?.geo).toBeNull();
+    const report = toDashboardReport(r, meta);
+    expect(report.scores.geo.value).toBeNull();
+    expect(report.scores.geo.band).toBe("unmeasured");
+    expect(report.scores.geo.pillars.every((p) => p.measured === false)).toBe(true);
+    expect(report.scores.seo.pillars.find((p) => p.id === "crawl")?.measured).toBeUndefined();
+    // The dashboard recomputes the same: no number, and no delta against an older run.
+    const sim = simulateScoreKind(report, "geo", new Set());
+    expect(sim.simulatedValue).toBeNull();
+    expect(sim.simulatedBand).toBe("unmeasured");
+    const older = { id: "old", target: origin, createdAt: "2025-01-01T00:00:00.000Z", seo: 50, geo: 40, findings: 1 };
+    expect(computeHistoryDelta(report, [older]).geoDelta).toBeNull();
+    expect(r.score.categories.crawl).not.toBeNull();
+    expect(r.score.categories.ai).toBeNull();
+    expect(formatText(r)).toMatch(/GEO not measured/);
+    expect(formatMarkdown(r)).toMatch(/GEO not measured/);
+  });
+
+  it("still stops when a wall leaves only llms.txt readable", async () => {
+    await expect(runAudit({ url: `${origin}/`, fetch: fakeFetch({
+      [`${origin}/`]: challenge, "https://www.example.com/": challenge,
+      [`${origin}/robots.txt`]: challenge, [`${origin}/sitemap.xml`]: challenge,
+      [`${origin}/llms.txt`]: "# Example\n\n> A synthetic site.",
+    }) })).rejects.toBeInstanceOf(BlockedError);
   });
 
   it("treats a 200 challenge as not measured on the home page, alternate host, llms.txt and sitemap", async () => {
