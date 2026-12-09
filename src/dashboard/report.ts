@@ -41,12 +41,16 @@ function checkOutcomes({ site, pages }: AuditResult, failed: Set<string>): Check
   const noCanonicalTargets = targets.length ? undefined : "No same-origin canonical targets were checked.";
   const canonicalUnavailable = targets.some((target) => target.status === 0) ? "A canonical target did not respond." : undefined;
   const sitemapUnavailable = sitemapReadUnavailable(site.sitemap.read);
-  const noSitemapChecks = site.sitemapStatus.length ? undefined : "No sitemap URL responses were checked.";
+  const noSitemapChecks = !site.sitemapStatus.length ? "No sitemap URL responses were checked."
+    : site.sitemapStatus.some((s) => s.blocked) ? "Bot protection answered some sitemap URL checks." : undefined;
+  const httpBlocked = site.redirects?.http.some((h) => h.blocked) ? "Bot protection answered the HTTP address." : undefined;
+  const homeBlocked = site.botWall && site.home.status !== 200 ? "Bot protection answered instead of the home page." : undefined;
   const noBusiness = business.length ? undefined : "No business or organization markup was detected.";
   const psi = site.pageSpeed?.performance;
   const notes: Record<string, string | undefined> = {
-    "http-not-https": local ?? (site.redirects?.http.length ? undefined : "No HTTP redirects were checked."),
-    "redirect-chain": local ?? (site.redirects?.http.length ? undefined : "No HTTP redirects were checked."),
+    "home-status": homeBlocked,
+    "http-not-https": local ?? httpBlocked ?? (site.redirects?.http.length ? undefined : "No HTTP redirects were checked."),
+    "redirect-chain": local ?? httpBlocked ?? (site.redirects?.http.length ? undefined : "No HTTP redirects were checked."),
     "duplicate-host": local ?? (site.redirects?.alt.at(-1)?.status ? undefined : "The alternate host did not respond."),
     "robots-missing": noRobots,
     "robots-no-sitemap": site.robots.status === 200 ? undefined : "A readable robots.txt is needed to check its Sitemap line.",
@@ -54,6 +58,8 @@ function checkOutcomes({ site, pages }: AuditResult, failed: Set<string>): Check
     "sitemap-missing": sitemapUnavailable && !site.sitemap.count ? "The sitemap could not be verified." : undefined,
     "sitemap-foreign-urls": local ?? (site.sitemap.count ? undefined : "No sitemap URLs could be read."),
     "sitemap-url-redirect": noSitemapChecks ?? (site.sitemapStatus.some((s) => !s.status) ? "A sitemap URL did not respond." : undefined),
+    // Local rules do not apply to a site that declares no local business.
+    "no-click-to-call": site.nap.localBusiness === false ? "The site does not declare a local business." : undefined,
     "sitemap-url-error": noSitemapChecks,
     "noindex-in-sitemap": ok.some((page) => page.inSitemap ?? !site.sitemap.crawled) ? undefined : "No pages in the sitemap were read.",
     "page-noindex": ok.some((page) => !(page.inSitemap ?? !site.sitemap.crawled)) ? undefined : "No pages outside the sitemap were read.",

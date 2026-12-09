@@ -66,15 +66,29 @@ export function mainHtml(html: string): string {
   return main;
 }
 
-const LOCALE_SEGMENT = "[a-z]{2}(?:-(?:[a-z]{2}|\\d{3}|hans|hant|latn|cyrl|arab)(?:-[a-z]{2})?)?";
-const LOCALE_ROOT_RE = new RegExp(`^\\/${LOCALE_SEGMENT}(?:\\/${LOCALE_SEGMENT})?$`, "i");
+/** A language tag with a region or script: "en-US", "pt_BR", "zh-Hans", "es-419". */
+const REGION_LOCALE = /^[a-z]{2,3}[-_](?:[a-z]{2}|\d{3}|(?:hans|hant|latn|cyrl|arab|deva|jpan|kore|grek|hebr|thai)(?:[-_][a-z]{2})?)$/i;
 
-/** True for the site root ("/", "/index.html") or a locale-only root ("/en-US/", "/it/it/"). */
-export function isHomePath(url: string): boolean {
+/**
+ * True for the site root ("/", "/index.html") or a locale-only root: "/en-US/",
+ * "/it/it/", or a single language code ("/it/") when it is the page's own language.
+ * A bare two-letter section such as "/ai/" or "/tv/" is not a home page.
+ */
+export function isHomePath(url: string, lang?: string | null): boolean {
   try {
     const pathname = new URL(url).pathname.replace(/\/+$/, "") || "/";
     if (pathname === "/" || /^\/index\.html?$/i.test(pathname)) return true;
-    return LOCALE_ROOT_RE.test(pathname);
+    const segments = pathname.split("/").filter(Boolean).map((s) => s.toLowerCase());
+    const primary = (lang ?? "").toLowerCase().split(/[-_]/)[0];
+    if (segments.length === 1) {
+      const [s] = segments;
+      return REGION_LOCALE.test(s) || (/^[a-z]{2,3}$/.test(s) && s === primary);
+    }
+    if (segments.length === 2) {
+      // Country plus language ("/it/it/", "/ch/fr/"): both short codes, one of them the page language.
+      return segments.every((s) => /^[a-z]{2}$/.test(s)) && (!primary || segments.includes(primary));
+    }
+    return false;
   } catch {
     return false;
   }
@@ -259,7 +273,7 @@ export function parsePage(url: string, html: string, { origin, phonePrefix }: { 
   const totalSubHeadings = (body.match(/<h[2-4]\b/gi) ?? []).length;
   const manyTeaserCards = linkedCardHeadings >= 5 && totalSubHeadings > 0 && linkedCardHeadings / totalSubHeadings >= 0.5;
   const listing = hasCollectionLd || (hasItemListLd && !hasArticleLd) || manyArticleCards || (manyTeaserCards && !hasArticleLd);
-  const article = !isHomePath(url) && !listing && (
+  const article = !isHomePath(url, lang) && !listing && (
     hasArticleLd || meta("og:type")?.toLowerCase() === "article" || articleOpenCount === 1 || hasDominantArticle
   );
 

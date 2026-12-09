@@ -36,7 +36,10 @@ export function compareAudits(before: AuditResult, after: AuditResult): AuditCom
     if (i.id === "no-dates" && !parsedAfter.some((p) => isContentPage(p) && p.contentSignals)) return false;
     if (i.id === "same-as-missing" && !parsedAfter.some((p) => p.jsonld.some((j) => isBusinessType(j.type) && j.sameAs !== undefined))) return false;
     if (i.id === "no-structured-content" && !parsedAfter.some((p) => pathOf(p.url) === i.where && isContentPage(p) && p.contentSignals)) return false;
-    if (i.id.startsWith("sitemap-") && (after.site.sitemapStatus.some((s) => s.status === 0) || after.site.coverage?.sitemapTruncated || sitemapReadUnavailable(after.site.sitemap.read))) return false;
+    // Bot protection answering instead of the site measures nothing: never a confirmed fix.
+    if (i.id === "home-status" && after.site.botWall && after.site.home.status !== 200) return false;
+    if ((i.id === "http-not-https" || i.id === "redirect-chain") && after.site.redirects?.http.some((h) => h.blocked)) return false;
+    if (i.id.startsWith("sitemap-") && (after.site.sitemapStatus.some((s) => s.status === 0 || s.blocked) || after.site.coverage?.sitemapTruncated || sitemapReadUnavailable(after.site.sitemap.read))) return false;
     return i.scope === "page" ? afterPaths.has(i.where ?? "") : comparable;
   };
   // Several findings can share a rule and location (e.g. Googlebot and Bingbot).

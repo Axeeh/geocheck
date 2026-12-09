@@ -4,6 +4,8 @@ import { ADVICE } from "../src/advice.js";
 import { readBaseline } from "../src/compare.js";
 import { runAudit, toDashboardReport } from "../src/index.js";
 import { fakeFetch, page } from "./helpers.js";
+// @ts-expect-error The dashboard's plain ES module has no type declarations.
+import { simulateScoreKind } from "../web/score.js";
 
 const target = "https://example.com/";
 const meta = { id: "example-bakery", target, targetKind: "url", createdAt: "2026-12-04T10:00:00.000Z", durationMs: 312 } as const;
@@ -11,7 +13,8 @@ const fixtureUrl = new URL("../web/fixtures/real-report.json", import.meta.url);
 const redirect = { status: 301, headers: { location: target } };
 const paragraph = "We shape our sourdough by hand and leave it to rise overnight before baking it early in the morning. ".repeat(9);
 
-async function exampleReport() {
+async function exampleReport({ localBusiness = true }: { localBusiness?: boolean } = {}) {
+  const contactType = localBusiness ? "Bakery" : "Organization";
   const audit = await runAudit({ url: target, fetch: fakeFetch({
     "http://example.com/": redirect,
     "https://www.example.com/": redirect,
@@ -21,7 +24,7 @@ async function exampleReport() {
     [target + "menu"]: '<html lang="en"><head><title>Menu | Example Bakery</title><link rel="canonical" href="https://example.com/menu"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main><h1>Menu</h1><p>Our menu changes with the seasons.</p>' + "<script></script>".repeat(6) + "</main></body></html>",
     [target + "contact"]: page({
       canonical: target + "contact", title: "Contact | Example Bakery", description: null,
-      head: '<script type="application/ld+json">{"@context":"https://schema.org","@type":"Bakery","@id":"https://example.com/#bakery","telephone":"+390123456780"}</script>',
+      head: `<script type="application/ld+json">{"@context":"https://schema.org","@type":"${contactType}","@id":"https://example.com/#bakery","telephone":"+390123456780"}</script>`,
     }),
   }) });
   return toDashboardReport(audit, meta);
@@ -62,21 +65,34 @@ describe("dashboard report", () => {
   });
 
   it("recomputes each pillar and overall exactly from the serialized finding impacts", async () => {
-    const { scores, findings } = JSON.parse(JSON.stringify(await exampleReport())) as Awaited<ReturnType<typeof exampleReport>>;
-    for (const kind of ["seo", "geo"] as const) {
-      const { pillars, value } = scores[kind];
-      expect(pillars.reduce((sum, p) => sum + p.weight, 0)).toBeCloseTo(1);
-      const weighted = pillars.reduce((sum, pillar) => {
-        const penalty = findings.reduce((total, f) => {
-          const impact = f.impact[kind];
-          return total + (impact?.pillar === pillar.id ? impact.penalty : 0);
-        }, 0);
-        const score = Math.max(0, Math.round(100 - penalty));
-        expect(score).toBe(pillar.score);
-        return sum + score * pillar.weight;
-      }, 0);
-      expect(Math.round(weighted)).toBe(value);
+    // Example bakery (every pillar measured) and the same site without its local-business
+    // markup, where Local is left out and the other SEO weights are rescaled.
+    for (const report of [await exampleReport(), await exampleReport({ localBusiness: false })]) {
+      const { scores, findings } = JSON.parse(JSON.stringify(report)) as typeof report;
+      for (const kind of ["seo", "geo"] as const) {
+        const { pillars, value } = scores[kind];
+        expect(pillars.reduce((sum, p) => sum + p.weight, 0)).toBeCloseTo(1);
+        let weighted = 0;
+        let weight = 0;
+        for (const pillar of pillars) {
+          const penalty = findings.reduce((total, f) => {
+            const impact = f.impact[kind];
+            return total + (impact?.pillar === pillar.id ? impact.penalty : 0);
+          }, 0);
+          const score = Math.max(0, Math.round(100 - penalty));
+          expect(score).toBe(pillar.score);
+          if (pillar.measured === false) continue;
+          weighted += score * pillar.weight;
+          weight += pillar.weight;
+        }
+        expect(Math.round(weighted / weight)).toBe(value);
+        // The dashboard's live recompute gives the same value with nothing ticked as fixed.
+        expect(simulateScoreKind({ scores, findings }, kind, new Set()).simulatedValue).toBe(value);
+      }
     }
+    const nonLocal = await exampleReport({ localBusiness: false });
+    expect(nonLocal.scores.seo.pillars.find((p) => p.id === "local")?.measured).toBe(false);
+    expect(nonLocal.scores.seo.pillars.filter((p) => p.measured === false)).toHaveLength(1);
   });
 
   it("distinguishes unavailable checks from passes on a local site", async () => {

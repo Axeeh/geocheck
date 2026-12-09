@@ -115,7 +115,6 @@ describe("isHomePath", () => {
     for (const u of [
       "https://example.com/",
       "https://example.com/index.html",
-      "https://example.com/en/",
       "https://example.com/en-US/",
       "https://example.com/it/it/",
       "https://example.com/zh-Hans/",
@@ -123,11 +122,18 @@ describe("isHomePath", () => {
     ]) {
       expect(isHomePath(u)).toBe(true);
     }
+    // A single short segment is a home page only in the page's own language.
+    expect(isHomePath("https://example.com/en/", "en-GB")).toBe(true);
+    expect(isHomePath("https://example.com/ja/", "ja")).toBe(true);
+    expect(isHomePath("https://example.com/ai/", "en")).toBe(false);
+    expect(isHomePath("https://example.com/tv")).toBe(false);
+    expect(isHomePath("https://example.com/ch/fr/", "fr")).toBe(true);
     for (const u of [
       "https://example.com/about",
       "https://example.com/en-US/blog/",
       "https://example.com/en-US/404",
       "https://example.com/ai-news",
+      "https://example.com/ai",
       "https://example.com/my-post",
       "https://example.com/posts/sourdough",
       "https://example.com/%E8%A8%98%E4%BA%8B/1",

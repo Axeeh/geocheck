@@ -241,7 +241,7 @@ const isProductPage = (page: OkPage): boolean =>
 export const isContentPage = (page: OkPage): boolean => {
   if (hasNoindex(page.robots) || hasNoindex(page.xRobots)) return false;
   if (page.contentSignals?.listing) return false;
-  if (isHomePath(page.url) || isHomePath(page.finalUrl)) return false;
+  if (isHomePath(page.url, page.lang) || isHomePath(page.finalUrl, page.lang)) return false;
   if (page.contentSignals?.article) return true;
   return page.words >= 150 && !isProductPage(page);
 };

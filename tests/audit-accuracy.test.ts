@@ -3,6 +3,8 @@ import { runAudit } from "../src/audit.js";
 import { detectBotWall } from "../src/botwall.js";
 import { computeDualScore } from "../src/dual-score.js";
 import { formatText } from "../src/report/text.js";
+import { compareAudits } from "../src/compare.js";
+import { toDashboardReport } from "../src/dashboard/report.js";
 import { inScope, preferScope, sampleOrder, scopeOf, templateKey } from "../src/sample.js";
 import { fakeFetch, page, type Route } from "./helpers.js";
 
@@ -26,6 +28,11 @@ describe("bot protection", () => {
     // A plain 403 or a normal page that mentions a vendor is not a wall.
     expect(detectBotWall({ status: 403, body: "<html><body>Forbidden</body></html>" })).toBeNull();
     expect(detectBotWall({ status: 200, body: "<p>We moved our CDN away from captcha-delivery.com</p>" })).toBeNull();
+    // A real outage through a WAF or CDN keeps its vendor headers: that is still the site's own error.
+    expect(detectBotWall({ status: 503, headers: new Headers({ "x-iinfo": "12-345-0 0NNN" }), body: "<h1>Maintenance</h1>" })).toBeNull();
+    expect(detectBotWall({ status: 503, headers: new Headers({ "x-datadome": "protected" }), body: "<h1>Back soon</h1>" })).toBeNull();
+    expect(detectBotWall({ status: 503, body: '<div id="cf-error-details">Error 503 Service Temporarily Unavailable</div>' })).toBeNull();
+    expect(detectBotWall({ status: 403, body: "<html><body>Incapsula incident ID: 123</body></html>" })).toBe("Imperva");
   });
 
   it("reports pages behind a bot wall as not measured instead of broken, and never scores them 100", async () => {
@@ -53,6 +60,27 @@ describe("bot protection", () => {
     expect(scores.seo.pillars.filter((p) => p.measured === false).map((p) => p.id)).toEqual(["onpage", "technical", "local"]);
     expect(scores.geo.pillars.filter((p) => p.measured === false).map((p) => p.id)).toEqual(["entity", "content", "trust"]);
     expect(formatText(r)).toMatch(/On-page\s+not measured/);
+  });
+});
+
+describe("bot protection in comparisons and the dashboard", () => {
+  it("never confirms a fix or a pass from wall answers", async () => {
+    const routes = (sitemapUrl: Route) => fakeFetch({
+      [`${origin}/`]: page({ canonical: `${origin}/` }),
+      [`${origin}/robots.txt`]: "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml",
+      [`${origin}/sitemap.xml`]: `<urlset><url><loc>${origin}/</loc></url><url><loc>${origin}/gone</loc></url></urlset>`,
+      [`${origin}/gone`]: sitemapUrl,
+    });
+    const before = await runAudit({ url: `${origin}/`, maxPages: 1, fetch: routes({ status: 404, body: "Not found" }) });
+    const after = await runAudit({ url: `${origin}/`, maxPages: 1, fetch: routes(wall) });
+    expect(before.issues.map((i) => i.id)).toContain("sitemap-url-error");
+    expect(after.site.sitemapStatus.find((s) => s.url.endsWith("/gone"))?.blocked).toBe("DataDome");
+    const diff = compareAudits(before, after);
+    expect(diff.resolved.map((i) => i.id)).not.toContain("sitemap-url-error");
+    expect(diff.unverified.map((i) => i.id)).toContain("sitemap-url-error");
+    const outcome = toDashboardReport(after, { id: "x", target: origin, createdAt: "2026-01-01T00:00:00.000Z" } as never)
+      .checks.find((p) => p.rule === "sitemap-url-error");
+    expect(outcome?.status).toBe("not-measured");
   });
 });
 
