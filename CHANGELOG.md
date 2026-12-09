@@ -6,6 +6,33 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+### Added
+
+- `geocheck visibility --dir <path>`: every answer is saved atomically as it
+  arrives (`manifest.json` plus one record per slot, under an exclusive
+  `.lock`), so an interrupted run resumes where it stopped. `--max-calls <n>`
+  caps billable calls, retries and continuations included, and
+  `--retry-errors` re-runs failed or uncertain slots.
+- Typed prompt panels: `{ id, text, kind: "discovery" | "control" | "brand" }`
+  with an optional `panelVersion` and a canonical SHA-256 `panelHash`.
+  Discovery prompts that name the brand, an alias or a domain are rejected.
+  Plain `string[]` panels still work.
+- Brand matching for every script: `language` (BCP-47) for `Intl.Segmenter`
+  word boundaries, accent folding only on Latin scripts, grapheme matching
+  for spaceless scripts, and internationalized domain names normalized with
+  `domainToASCII`. `domains` lists extra brand and competitor domains, and
+  `location.timezone` must be a named IANA zone.
+
+### Changed
+
+- Visibility calls are no longer retried by default (`retries = 0`), so an
+  answer whose billing is uncertain is never paid twice without asking.
+- `--baseline` visibility comparisons only compare engine and prompt pairs
+  measured in both runs with the same sample weights, and keep API and CLI
+  engines apart.
+
 ### Fixed
 
 Accuracy fixes from audits of real public sites, where several findings and

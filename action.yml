@@ -24,7 +24,7 @@ inputs:
   version:
     description: "@axeeh/geocheck version from npm"
     required: false
-    default: "0.2.1"
+    default: "0.3.0"
 
 outputs:
   report:

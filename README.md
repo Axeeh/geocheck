@@ -387,7 +387,7 @@ The action runs `@axeeh/geocheck` through `npx` and writes the Markdown
 report to the job summary. Inputs: `url` (required), `fail-on` (`high`,
 `medium`, `low` or `never`, default `high`), `min-score` (overall score,
 0-100), `max-pages` (default `30`), `version` (npm version of
-`@axeeh/geocheck`, default `0.2.1`). Output: `report`, the path of the
+`@axeeh/geocheck`, default `0.3.0`). Output: `report`, the path of the
 Markdown report.
 
 ### As a library
@@ -438,12 +438,13 @@ Core audit, dashboard, visibility, log and agent types are exported too.
 
 ## Roadmap
 
-- [ ] Resumable visibility runs, written to disk atomically as answers arrive
-- [ ] Typed prompt panels with control questions, and bootstrap intervals
-      clustered by question
+- [x] Resumable visibility runs, written to disk atomically as answers arrive
+- [x] Typed prompt panels with control questions
+- [x] Brand matching for every script, and internationalized domain names
+- [ ] Separate API and CLI channels in visibility summaries and reports
+- [ ] Bootstrap intervals clustered by question
 - [ ] Manual answer labels to validate the matching (`label` and `eval`
       commands)
-- [ ] Brand matching for every script, and internationalized domain names
 - [ ] Visibility history in the dashboard
 - [ ] `hreflang` and multi-language checks
 - [ ] Verify AI crawler IPs against the operators' published ranges
