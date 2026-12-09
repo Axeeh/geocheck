@@ -1,6 +1,6 @@
 import { askClaudeCode, askCodex, type SpawnCli } from "./cli-engines.js";
 import { EngineError } from "./errors.js";
-import type { EngineAnswer, EngineId, Source, VisibilityLocation } from "./types.js";
+import type { EngineAnswer, EngineId, LocationMode, Source, VisibilityLocation } from "./types.js";
 
 export { EngineError };
 
@@ -54,30 +54,12 @@ export interface AskOptions {
   timeoutMs?: number;
   /** CLI engines only: replaceable for tests. */
   spawnCli?: SpawnCli;
-}
-
-async function post(url: string, headers: Record<string, string>, body: unknown, { fetchImpl = globalThis.fetch, timeoutMs = 120_000 }: Pick<AskOptions, "fetchImpl" | "timeoutMs">): Promise<Record<string, unknown>> {
-  let res: Response;
-  try {
-    res = await fetchImpl(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
-  } catch (e) {
-    const err = e as { cause?: { code?: string }; name?: string; message?: string };
-    throw new EngineError(`no answer (${err.cause?.code ?? err.name ?? err.message})`, true);
-  }
-  const text = await res.text();
-  if (!res.ok) {
-    let detail = text.slice(0, 200);
-    try {
-      const j = JSON.parse(text) as { error?: { message?: string } | string; message?: string };
-      detail = (typeof j.error === "string" ? j.error : j.error?.message) ?? j.message ?? detail;
-    } catch { /* keep the raw text */ }
-    throw new EngineError(`HTTP ${res.status}: ${detail}`, res.status === 429 || res.status === 408 || res.status >= 500);
-  }
-  try {
-    return JSON.parse(text) as Record<string, unknown>;
-  } catch {
-    throw new EngineError("the API answered with something that is not JSON", false);
-  }
+  /**
+   * Optional invocation-wide dispatch gate for multi-turn HTTP continuations
+   * (such as Anthropic pause_turn). Returns false when --max-calls is exhausted
+   * or the run is stopping.
+   */
+  reserveContinuation?: () => boolean | Promise<boolean>;
 }
 
 type Json = Record<string, unknown>;
@@ -91,6 +73,107 @@ function dedupe(sources: Source[]): Source[] {
 
 function compact<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== "")) as T;
+}
+
+function cleanLocation(location?: VisibilityLocation): VisibilityLocation | undefined {
+  if (!location) return undefined;
+  const cleaned = compact({
+    country: location.country?.trim(),
+    region: location.region?.trim(),
+    city: location.city?.trim(),
+    timezone: location.timezone?.trim(),
+  });
+  return Object.keys(cleaned).length ? cleaned : undefined;
+}
+
+/**
+ * Derive how location is applied for an engine from the exact same fields used to build
+ * the API request, plus any human-readable caveat for the report.
+ */
+export function resolveLocationMode(
+  engine: EngineId,
+  location?: VisibilityLocation,
+): { mode: LocationMode; note?: string } {
+  const loc = cleanLocation(location);
+  const hasAny = Boolean(loc);
+  const hasGeo = Boolean(loc && (loc.country || loc.region || loc.city));
+
+  if (engine === "openai") {
+    return hasAny
+      ? { mode: "api" }
+      : { mode: "api_default_us", note: "No location configured: OpenAI web search may default to the US when no location is supplied." };
+  }
+  if (engine === "anthropic") {
+    return { mode: hasAny ? "api" : "prompt_only" };
+  }
+  if (engine === "perplexity") {
+    if (hasGeo) {
+      return loc?.timezone
+        ? { mode: "api", note: "Perplexity web search ignores location.timezone; country, region and city were sent." }
+        : { mode: "api" };
+    }
+    if (loc?.timezone) {
+      return { mode: "prompt_only", note: "Perplexity web search only accepts country, region or city; timezone-only location was not sent." };
+    }
+    return { mode: "prompt_only" };
+  }
+  return {
+    mode: "prompt_only",
+    ...(hasAny && ENGINES[engine].locationNote ? { note: ENGINES[engine].locationNote } : {}),
+  };
+}
+
+function safeIsoDate(ms: number): string | undefined {
+  if (!Number.isFinite(ms)) return undefined;
+  const date = new Date(ms);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : undefined;
+}
+
+function parseRetryAfter(header: string | null): string | undefined {
+  if (!header) return undefined;
+  const trimmed = header.trim();
+  if (!trimmed) return undefined;
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    if (Number.isFinite(seconds) && seconds >= 0) return safeIsoDate(Date.now() + Math.round(seconds * 1000));
+    return undefined;
+  }
+  return safeIsoDate(Date.parse(trimmed));
+}
+
+async function post(
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+  { fetchImpl = globalThis.fetch, timeoutMs = 120_000 }: Pick<AskOptions, "fetchImpl" | "timeoutMs">,
+  partialBilling = false,
+): Promise<Record<string, unknown>> {
+  let res: Response;
+  try {
+    res = await fetchImpl(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
+  } catch (e) {
+    const err = e as { cause?: { code?: string }; name?: string; message?: string };
+    throw new EngineError(`no answer (${err.cause?.code ?? err.name ?? err.message})`, true, { partialBilling });
+  }
+  const text = await res.text();
+  if (!res.ok) {
+    let detail = text.slice(0, 200);
+    try {
+      const j = JSON.parse(text) as { error?: { message?: string } | string; message?: string };
+      detail = (typeof j.error === "string" ? j.error : j.error?.message) ?? j.message ?? detail;
+    } catch { /* keep the raw text */ }
+    const retryAt = res.status === 429 ? parseRetryAfter(res.headers.get("retry-after")) : undefined;
+    throw new EngineError(
+      `HTTP ${res.status}: ${detail}`,
+      res.status === 429 || res.status === 408 || res.status >= 500,
+      { code: res.status === 429 ? "rate_limit" : "error", partialBilling, ...(retryAt ? { retryAt } : {}) },
+    );
+  }
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    throw new EngineError("the API answered with something that is not JSON", false, { partialBilling });
+  }
 }
 
 /** OpenAI Responses API and Perplexity Agent API share this output shape. */
@@ -119,31 +202,40 @@ export function parseResponsesOutput(json: Json): { text: string; citations: Sou
 
 async function askOpenAI(o: AskOptions): Promise<EngineAnswer> {
   const tool: Json = { type: "web_search" };
-  if (o.location && (o.location.country || o.location.city)) tool.user_location = compact({ type: "approximate", ...o.location });
+  const loc = cleanLocation(o.location);
+  if (loc) tool.user_location = compact({ type: "approximate", ...loc });
   const json = await post("https://api.openai.com/v1/responses", { authorization: `Bearer ${o.apiKey}` }, {
     model: o.model,
     tools: [tool],
     include: ["web_search_call.action.sources"],
     input: o.prompt,
   }, o);
-  if (json.status && json.status !== "completed") throw new EngineError(`response ${String(json.status)}`, false);
-  return { ...parseResponsesOutput(json), model: str(json.model) ?? o.model };
+  if (json.status && json.status !== "completed") throw new EngineError(`response ${String(json.status)}`, false, { partialBilling: true });
+  const actualModel = str(json.model);
+  return { ...parseResponsesOutput(json), model: actualModel ?? o.model, ...(actualModel ? { actualModel } : {}), httpCalls: 1 };
 }
 
 async function askPerplexity(o: AskOptions): Promise<EngineAnswer> {
   const tool: Json = { type: "web_search" };
-  if (o.location && (o.location.country || o.location.city)) tool.user_location = compact({ country: o.location.country, region: o.location.region, city: o.location.city });
+  const loc = cleanLocation(o.location);
+  if (loc && (loc.country || loc.region || loc.city)) {
+    tool.user_location = compact({ country: loc.country, region: loc.region, city: loc.city });
+  }
   // An id with a slash is a model ("openai/..."); otherwise it is an effort preset such as "fast".
   const target = o.model.includes("/") ? { model: o.model } : { effort: o.model };
   const json = await post("https://api.perplexity.ai/v1/agent", { authorization: `Bearer ${o.apiKey}` }, { ...target, input: o.prompt, tools: [tool] }, o);
   if (json.error) throw new EngineError(String((json.error as Json).message ?? "error"), false);
-  if (json.status && json.status !== "completed") throw new EngineError(`response ${String(json.status)}`, false);
-  return { ...parseResponsesOutput(json), model: str(json.model) ?? o.model };
+  if (json.status && json.status !== "completed") throw new EngineError(`response ${String(json.status)}`, false, { partialBilling: true });
+  const actualModel = str(json.model);
+  return { ...parseResponsesOutput(json), model: actualModel ?? o.model, ...(actualModel ? { actualModel } : {}), httpCalls: 1 };
 }
 
 export function parseGemini(json: Json): { text: string; citations: Source[]; sources: Source[] } {
   const candidate = arr(json.candidates)[0];
   if (!candidate) throw new EngineError(`no answer${(json.promptFeedback as Json | undefined)?.blockReason ? ` (blocked: ${String((json.promptFeedback as Json).blockReason)})` : ""}`, false);
+  if (candidate.finishReason === "MAX_TOKENS") {
+    throw new EngineError("Gemini response truncated at MAX_TOKENS", false, { partialBilling: true });
+  }
   const text = arr((candidate.content as Json | undefined)?.parts).map((p) => str(p.text) ?? "").join("").trim();
   const meta = (candidate.groundingMetadata ?? {}) as Json;
   const chunks = arr(meta.groundingChunks).map((c) => (c.web ?? {}) as Json).map((w) => compact({ url: str(w.uri) ?? "", title: str(w.title) }));
@@ -157,7 +249,8 @@ async function askGemini(o: AskOptions): Promise<EngineAnswer> {
     contents: [{ parts: [{ text: o.prompt }] }],
     tools: [{ google_search: {} }],
   }, o);
-  return { ...parseGemini(json), model: str(json.modelVersion) ?? o.model };
+  const actualModel = str(json.modelVersion);
+  return { ...parseGemini(json), model: actualModel ?? o.model, ...(actualModel ? { actualModel } : {}), httpCalls: 1 };
 }
 
 export function parseAnthropic(content: Json[]): { text: string; citations: Source[]; sources: Source[] } {
@@ -176,29 +269,53 @@ export function parseAnthropic(content: Json[]): { text: string; citations: Sour
   return { text: texts.join("").trim(), citations: dedupe(citations), sources: dedupe(sources) };
 }
 
+const ANTHROPIC_MAX_TURNS = 4;
+
 async function askAnthropic(o: AskOptions): Promise<EngineAnswer> {
   const tool: Json = { type: "web_search_20260209", name: "web_search", max_uses: 5 };
-  if (o.location && (o.location.country || o.location.city)) tool.user_location = compact({ type: "approximate", ...o.location });
+  const loc = cleanLocation(o.location);
+  if (loc) tool.user_location = compact({ type: "approximate", ...loc });
   const messages: Json[] = [{ role: "user", content: o.prompt }];
-  const content: Json[] = [];
-  let model = o.model;
-  // Server-side search can pause a long turn: resend it as is to let it continue.
-  for (let attempt = 0; attempt < 4; attempt++) {
+  const allBlocks: Json[] = [];
+  let actualModel: string | undefined;
+  let httpCalls = 0;
+
+  // Server-side search can pause a long turn: append each paused response unchanged in order.
+  for (let attempt = 0; attempt < ANTHROPIC_MAX_TURNS; attempt++) {
+    if (attempt > 0 && o.reserveContinuation && !(await o.reserveContinuation())) {
+      throw new EngineError("stopped before Anthropic pause_turn continuation", false, {
+        code: "budget",
+        partialBilling: true,
+      });
+    }
+    const partialBilling = attempt > 0;
+    httpCalls++;
     const json = await post("https://api.anthropic.com/v1/messages", { "x-api-key": o.apiKey, "anthropic-version": "2026-10-21" }, {
       model: o.model,
       max_tokens: 16000,
       tools: [tool],
       messages,
-    }, o);
-    model = str(json.model) ?? model;
+    }, o, partialBilling);
+    actualModel = str(json.model) ?? actualModel;
     const blocks = arr(json.content);
-    content.push(...blocks);
-    if (json.stop_reason === "refusal") throw new EngineError("the model declined to answer", false);
-    if (json.stop_reason !== "pause_turn") break;
-    if (messages.length > 1) messages.pop();
-    messages.push({ role: "assistant", content });
+    allBlocks.push(...blocks);
+    if (json.stop_reason === "refusal") {
+      throw new EngineError("the model declined to answer", false, { partialBilling: true });
+    }
+    if (json.stop_reason === "max_tokens") {
+      throw new EngineError("Anthropic response truncated at max_tokens", false, { partialBilling: true });
+    }
+    if (json.stop_reason !== "pause_turn") {
+      return { ...parseAnthropic(allBlocks), model: actualModel ?? o.model, ...(actualModel ? { actualModel } : {}), httpCalls };
+    }
+    if (attempt + 1 >= ANTHROPIC_MAX_TURNS) {
+      throw new EngineError(`Anthropic response remained paused after ${ANTHROPIC_MAX_TURNS} turns`, false, {
+        partialBilling: true,
+      });
+    }
+    messages.push({ role: "assistant", content: blocks });
   }
-  return { ...parseAnthropic(content), model };
+  throw new EngineError(`Anthropic response remained paused after ${ANTHROPIC_MAX_TURNS} turns`, false, { partialBilling: true });
 }
 
 const ASK: Record<EngineId, (o: AskOptions) => Promise<EngineAnswer>> = {

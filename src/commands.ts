@@ -1,13 +1,15 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { AI_REFERRERS, ga4SourceRegex } from "./ai-agents.js";
 import { analyzeLogFiles, formatLogsMarkdown, formatLogsText } from "./logs.js";
 import { compareVisibility } from "./visibility/analyze.js";
-import { API_ENGINE_IDS, CLI_ENGINE_IDS, ENGINE_IDS, EXAMPLE_CONFIG, readVisibilityConfig } from "./visibility/config.js";
+import { API_ENGINE_IDS, CLI_ENGINE_IDS, computePanelHash, ENGINE_IDS, EXAMPLE_CONFIG, readVisibilityConfig } from "./visibility/config.js";
 import { findCommand } from "./visibility/cli-engines.js";
-import { ENGINES, engineKey } from "./visibility/engines.js";
+import { ENGINES, engineKey, resolveLocationMode } from "./visibility/engines.js";
 import { formatVisibilityMarkdown, formatVisibilityText } from "./visibility/report.js";
 import { NothingMeasuredError, plannedCalls, runVisibility } from "./visibility/run.js";
+import { VisibilityStoreError } from "./visibility/store.js";
 import type { EngineId, VisibilityConfig, VisibilityReport } from "./visibility/types.js";
 
 const EXIT = { ok: 0, nothing: 2, usage: 3 } as const;
@@ -49,6 +51,12 @@ Options
   --concurrency <n>         Parallel calls (default: 3 for APIs, 1 for CLIs)
   --timeout <ms>            Per-call timeout (default: 120000 for APIs,
                             300000 for the CLIs)
+  --dir <path>              Save and resume answers atomically in a directory
+                            (manifest.json, .lock, per-answer files; retries = 0)
+  --max-calls <n>           Stop after at most <n> provider calls in this run
+                            (counts retries and multi-turn HTTP continuations)
+  --retry-errors            With --dir, re-run slots stored as error or pending
+                            (rate-limited slots resume automatically)
   --format <text|md|json>   Output format (default: text)
   -o, --output <file>       Write the report to a file
   --baseline <file>         Compare with a previous --format json visibility report
@@ -79,6 +87,68 @@ function notReady(e: EngineId): string {
   return spec.kind === "cli" ? `the ${spec.command} CLI is not installed or not on PATH` : `no API key, set ${spec.envKeys.join(" or ")}`;
 }
 
+function stripWinExtendedPrefix(p: string): string {
+  if (/^\\\\\?\\UNC\\/i.test(p)) return `\\\\${p.slice(8)}`;
+  return p.replace(/^\\\\\?\\/, "");
+}
+
+function normalizeWinSegment(segment: string): string {
+  // Strip NTFS Alternate Data Stream suffixes (e.g. manifest.json::$DATA) and trailing dots/spaces.
+  const colon = segment.indexOf(":");
+  const base = colon >= 0 ? segment.slice(0, colon) : segment;
+  return base.replace(/[. ]+$/, "");
+}
+
+/**
+ * Resolve symlinks, Windows junctions, NTFS alternate data streams and \\?\ prefixes
+ * across existing ancestor directories so path aliasing cannot bypass store protection.
+ */
+function canonicalPath(target: string): string {
+  const cleaned = process.platform === "win32" ? stripWinExtendedPrefix(target) : target;
+  let current = resolve(cleaned);
+  const tail: string[] = [];
+  while (true) {
+    const parent = dirname(current);
+    const leaf = basename(current);
+    const normalizedLeaf = process.platform === "win32" && parent !== current ? normalizeWinSegment(leaf) : leaf;
+    const probe = parent === current ? current : join(parent, normalizedLeaf);
+    if (existsSync(probe)) {
+      current = probe;
+      break;
+    }
+    if (parent === current) break;
+    tail.unshift(normalizedLeaf);
+    current = parent;
+  }
+  let resolvedBase = current;
+  if (existsSync(current)) {
+    try {
+      resolvedBase = realpathSync.native(current);
+    } catch {
+      resolvedBase = current;
+    }
+  }
+  const combined = tail.length ? join(resolvedBase, ...tail) : resolvedBase;
+  return process.platform === "win32" ? stripWinExtendedPrefix(combined).toLowerCase() : combined;
+}
+
+function isSameOrInside(parent: string, child: string): boolean {
+  const rel = relative(parent, child);
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+function isStoreInternalPath(storeDir: string, targetPath: string): boolean {
+  const target = canonicalPath(targetPath);
+  const root = canonicalPath(storeDir);
+  if (target === root) return true;
+  if (target === canonicalPath(join(storeDir, "manifest.json"))) return true;
+  if (target === canonicalPath(join(storeDir, ".lock"))) return true;
+  const recordsCanonical = canonicalPath(join(storeDir, "records"));
+  if (isSameOrInside(recordsCanonical, target)) return true;
+  const rel = relative(root, target);
+  return rel === "manifest.json" || rel === ".lock" || rel === "records" || rel.startsWith(`records${sep}`);
+}
+
 export async function visibilityCommand(argv: string[], version: string): Promise<number> {
   let v, positionals: string[];
   try {
@@ -92,6 +162,9 @@ export async function visibilityCommand(argv: string[], version: string): Promis
         runs: { type: "string" },
         concurrency: { type: "string" },
         timeout: { type: "string" },
+        dir: { type: "string" },
+        "max-calls": { type: "string" },
+        "retry-errors": { type: "boolean", default: false },
         format: { type: "string", default: "text" },
         output: { type: "string", short: "o" },
         baseline: { type: "string" },
@@ -106,7 +179,8 @@ export async function visibilityCommand(argv: string[], version: string): Promis
   if (v.help) { process.stdout.write(VISIBILITY_HELP); return EXIT.ok; }
   if (v.init) { process.stdout.write(JSON.stringify(EXAMPLE_CONFIG, null, 2) + "\n"); return EXIT.ok; }
 
-  let config: VisibilityConfig, runs: number, concurrency: number, timeoutMs: number | undefined;
+  let config: VisibilityConfig, runs: number, concurrency: number;
+  let timeoutMs: number | undefined, maxCalls: number | undefined, dir: string | undefined;
   let baseline: VisibilityReport | undefined;
   const models: Partial<Record<EngineId, string>> = {};
   let engines: EngineId[];
@@ -119,6 +193,15 @@ export async function visibilityCommand(argv: string[], version: string): Promis
     if (!["text", "md", "json"].includes(v.format!)) throw new Error(`--format must be text, md or json, got "${v.format}"`);
     runs = positiveInt("runs", v.runs, 1);
     timeoutMs = v.timeout === undefined ? undefined : positiveInt("timeout", v.timeout, 0);
+    maxCalls = v["max-calls"] === undefined ? undefined : positiveInt("max-calls", v["max-calls"], 0);
+    if (v.dir !== undefined) {
+      if (!v.dir.trim()) throw new Error("--dir must be a non-empty directory path.");
+      dir = v.dir.trim();
+    }
+    if (v["retry-errors"] && !dir) throw new Error("--retry-errors requires --dir <path>.");
+    if (dir && v.output && isStoreInternalPath(dir, v.output)) {
+      throw new Error(`--output cannot overwrite visibility store internals (${v.output}). Choose a path outside manifest.json, .lock and records/.`);
+    }
     for (const pair of v.model ?? []) {
       const [engine, id] = pair.split("=");
       if (!ENGINE_IDS.includes(engine as EngineId) || !id) throw new Error(`--model must look like openai=<model id>, got "${pair}"`);
@@ -150,10 +233,19 @@ export async function visibilityCommand(argv: string[], version: string): Promis
 
   const modelFor = (e: EngineId) => models[e] ?? config.models?.[e] ?? ENGINES[e].defaultModel;
   if (v["dry-run"]) {
+    const panelHash = computePanelHash(config);
+    const domainList = [config.domain, ...(config.domains ?? [])].join(", ");
+    const panelLine = `Panel hash: ${panelHash.slice(0, 12)}${config.panelVersion ? ` (version ${config.panelVersion})` : ""}${config.language ? `, language ${config.language}` : ""}`;
     const lines = [
-      `Plan for ${config.brand} (${config.domain})`,
-      ...engines.map((e) => `  ${ENGINES[e].label.padEnd(40)} model ${modelFor(e)}${ready(e) ? "" : `  (${notReady(e)})`}`),
+      `Plan for ${config.brand} (${domainList})`,
+      panelLine,
+      ...engines.map((e) => {
+        const loc = resolveLocationMode(e, config.location);
+        return `  ${ENGINES[e].label.padEnd(40)} model ${modelFor(e)}  [location: ${loc.mode}]${ready(e) ? "" : `  (${notReady(e)})`}`;
+      }),
       `${config.prompts.length} questions x ${engines.length} engines x ${runs} runs = ${plannedCalls(config, engines.length, runs)} calls.`,
+      ...(dir ? [`Store directory: ${dir}${v["retry-errors"] ? " (retrying error/pending slots)" : ""}`] : []),
+      ...(maxCalls !== undefined ? [`Call cap: at most ${maxCalls} provider call(s) in this invocation.`] : []),
       ...(engines.some((e) => ENGINES[e].kind === "api") ? ["API calls are billed by their provider, web search included."] : []),
       ...(engines.some((e) => ENGINES[e].kind === "cli") ? ["CLI calls use your subscription's usage limits: no per-call billing, but a long run can use up a 5-hour window."] : []),
     ];
@@ -170,12 +262,16 @@ export async function visibilityCommand(argv: string[], version: string): Promis
       runs,
       concurrency,
       timeoutMs,
+      dir,
+      maxCalls,
+      retryErrors: Boolean(v["retry-errors"]),
       version,
       onProgress: interactive ? (done, total, r) => process.stderr.write(`\x1b[2K\r  ${done}/${total} ${r.engine}: ${r.prompt.slice(0, 60)}`) : undefined,
     });
   } catch (e) {
     if (interactive) process.stderr.write("\x1b[2K\r");
     if (e instanceof NothingMeasuredError) { process.stderr.write(`${e.message}\n`); return EXIT.nothing; }
+    if (e instanceof VisibilityStoreError) { return usage(e.message, "visibility"); }
     throw e;
   }
   if (interactive) process.stderr.write("\x1b[2K\r");
