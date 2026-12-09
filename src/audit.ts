@@ -6,7 +6,7 @@ import { evaluateRobots, parseRobots, unknownBots } from "./robots.js";
 import { readSitemaps } from "./sitemap.js";
 import {
   checkHome, checkPage, checkPageSpeed, checkRedirects, checkRobots, checkSitemap, checkSiteWide, sortIssues, summarize,
-  checkPageRobots, checkCanonicalTarget, hasNoindex,
+  checkPageRobots, checkCanonicalTarget, hasNoindex, llmsMeasured,
 } from "./checks.js";
 import { computeScore } from "./score.js";
 import { computeDualScore } from "./dual-score.js";
@@ -22,6 +22,19 @@ export class UnreachableError extends Error {
   constructor(readonly url: string, readonly reason: string) {
     super(`${url} did not answer (${reason}). Nothing was checked. Before concluding the site is down, check DNS and try from another network.`);
     this.name = "UnreachableError";
+  }
+}
+
+/**
+ * Thrown when bot protection answered in place of the home page, no page could be read
+ * and robots.txt rules are unknown: nothing about the site was measured, so no score
+ * would mean anything. Exit code 2, like an unreachable site.
+ */
+export class BlockedError extends UnreachableError {
+  constructor(url: string, readonly vendor: string) {
+    super(url, `bot protection (${vendor}) answered every request`);
+    this.message = `${url}: bot protection (${vendor}) answered instead of the site, and no page or robots.txt rule could be read. Nothing was measured, so there is no score. Search and AI crawlers may still be let through: check Search Console and your server logs, or run geocheck from a network the site allows.`;
+    this.name = "BlockedError";
   }
 }
 
@@ -221,6 +234,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   }
 
   const ok = pages.filter((p): p is Extract<PageResult, { ok: true }> => p.ok);
+  // Behind a wall with no page and no robots.txt rule read, nothing was measured.
+  if (homeWall && !ok.length && !robotsReadable && !robotsAbsent) throw new BlockedError(start.href, homeWall);
   const canonicalTargets = new Map<string, CanonicalTarget>();
   for (const p of ok) {
     issues.push(...checkPage(p, { origin, isLocal, crawled }));
@@ -285,6 +300,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const { scores } = computeDualScore({ issues: sorted, pages, site });
   // With no page read, on-page and local findings were never measured: no score, not 100.
   const unmeasured: Category[] = ok.length ? [] : ["onpage", "local"];
+  // AI readiness without pages rests on robots.txt rules and llms.txt: neither read, nothing measured.
+  if (!ok.length && !robotsReadable && !robotsAbsent && !llmsMeasured(llmsTxt)) unmeasured.push("ai");
   if (site.nap.localBusiness === false && !unmeasured.includes("local")) unmeasured.push("local");
   return {
     site, pages, issues: sorted,

@@ -1,4 +1,4 @@
-import { pathOf, sortIssues } from "./checks.js";
+import { llmsMeasured, pathOf, sortIssues } from "./checks.js";
 import { CLASSIC_SEARCH } from "./robots.js";
 import type { Finding, Pillar, Score, ScoreKind, Text } from "./dashboard/contract.js";
 import { pageScale } from "./score.js";
@@ -134,14 +134,22 @@ interface ScoredFinding {
 /** Pillars measured only on page content: with no page read they are not measured, never 100. */
 const PAGE_PILLARS: Record<ScoreKind, string[]> = { seo: ["onpage", "technical", "local"], geo: ["entity", "content", "trust"] };
 
+type ScoredSite = Partial<Pick<SiteData, "nap" | "home" | "robots" | "sitemap" | "llmsTxt">>;
+
 /**
- * Pillars left out of a score: nothing measured them (no page could be read) or they do
- * not apply (Local on a site that does not declare a local business). An older report
- * without the local-business field keeps Local.
+ * Pillars left out of a score: nothing measured them (no page could be read, bot
+ * protection answered instead of the home page, robots.txt or llms.txt) or they do not
+ * apply (Local on a site that does not declare a local business). Fields missing from
+ * an older report keep the pillar measured.
  */
-export function unmeasuredPillars(okPages: number, site?: Partial<Pick<SiteData, "nap">>): Record<ScoreKind, string[]> {
+export function unmeasuredPillars(okPages: number, site?: ScoredSite): Record<ScoreKind, string[]> {
   const out: Record<ScoreKind, string[]> = { seo: okPages ? [] : [...PAGE_PILLARS.seo], geo: okPages ? [] : [...PAGE_PILLARS.geo] };
   if (site?.nap?.localBusiness === false && !out.seo.includes("local")) out.seo.push("local");
+  const homeRead = !site?.home?.blocked;
+  const robotsKnown = !site?.robots || (!site.robots.blocked && [200, 404, 410].includes(site.robots.status));
+  if (!okPages && !homeRead && !robotsKnown && !site?.sitemap?.count) out.seo.push("crawl");
+  if (!okPages && !homeRead && !robotsKnown) out.geo.push("access");
+  if (site?.llmsTxt && !llmsMeasured(site.llmsTxt)) out.geo.push("signals");
   return out;
 }
 
@@ -185,8 +193,10 @@ function scoreIssues(issues: Issue[], pageCount: number, unmeasured: Record<Scor
     const value = valueOf(pillars);
     const band = value >= 90 ? "excellent" : value >= 75 ? "good" : value >= 50 ? "fair" : "poor";
     const counted = pillars.filter((p) => p.measured !== false);
-    const weakest = counted.reduce((worst, p) => (100 - p.score) * p.weight > (100 - worst.score) * worst.weight ? p : worst);
-    const summary: Text = weakest.score === 100
+    const weakest = counted.length ? counted.reduce((worst, p) => (100 - p.score) * p.weight > (100 - worst.score) * worst.weight ? p : worst) : null;
+    const summary: Text = !weakest
+      ? { en: "Nothing in this score could be measured.", it: "Niente di questo punteggio è stato misurato." }
+      : weakest.score === 100
       ? { en: "Measured findings did not lower this score.", it: "Nessuno dei problemi rilevati ha abbassato questo punteggio." }
       : { en: `${weakest.label.en} accounts for the largest loss of points.`, it: `La voce «${weakest.label.it}» pesa di più sul punteggio.` };
     return { kind, value, band, pillars, summary };
@@ -195,7 +205,7 @@ function scoreIssues(issues: Issue[], pageCount: number, unmeasured: Record<Scor
 }
 
 /** Separate SEO and GEO scores, grouped issue impacts, and page-only scores by path. */
-export function computeDualScore({ issues, pages, site }: Pick<AuditResult, "issues" | "pages"> & { site?: Partial<Pick<SiteData, "nap">> }) {
+export function computeDualScore({ issues, pages, site }: Pick<AuditResult, "issues" | "pages"> & { site?: ScoredSite }) {
   const ok = pages.filter((page) => page.ok);
   const result = scoreIssues(issues, ok.length, unmeasuredPillars(ok.length, site));
   const perPage = new Map<string, Record<ScoreKind, number>>();

@@ -1,6 +1,6 @@
 import { CATEGORIES } from "../score.js";
 import { computeDualScore } from "../dual-score.js";
-import { pathOf } from "../checks.js";
+import { llmsMeasured, pathOf } from "../checks.js";
 import { CATEGORY_LABEL } from "./labels.js";
 import type { AuditResult } from "../types.js";
 import { formatComparison } from "./comparison.js";
@@ -10,6 +10,7 @@ const cell = (s: string) => s.replace(/\|/g, "\\|");
 export function formatMarkdown({ site, pages, issues, score, comparison }: AuditResult): string {
   const L: string[] = [];
   L.push(`# geocheck report: ${site.start}`, "");
+  if (site.botWall) L.push(`> Bot protection (${site.botWall}) answered instead of ${pages.some((p) => p.ok) ? "some pages" : "the pages"}: scores cover only what could be read.`, "");
   L.push(`Date: ${site.date} · pages audited: ${pages.length}${site.sitemap.crawled ? ` (crawled from links, ${site.sitemap.count ? "no sitemap URL in this section" : "no sitemap"})` : " (sitemap and internal links)"} · URLs in sitemap: ${site.sitemap.count}`, "");
   if (site.coverage?.truncated || site.coverage?.sitemapTruncated) L.push("Coverage limited by --max-pages or --max-check. This report is a sample, not the whole site.", "");
 
@@ -29,7 +30,7 @@ export function formatMarkdown({ site, pages, issues, score, comparison }: Audit
   }
   L.push(`- robots.txt: ${site.robots.note ?? site.robots.status}${site.robots.sitemaps.length ? `, sitemap: ${site.robots.sitemaps.join(", ")}` : ""}`);
   L.push(`- Sitemaps read: ${site.sitemap.read.map((s) => `${s.url} (${s.status || s.error})`).join(", ") || "none"}`);
-  L.push(`- llms.txt: ${site.llmsTxt.present ? "present" : "absent"}`);
+  L.push(`- llms.txt: ${!llmsMeasured(site.llmsTxt) ? "not measured" : site.llmsTxt.present ? "present" : "absent"}`);
   if (site.pageSpeed) {
     const p = site.pageSpeed;
     L.push(`- PageSpeed mobile: ${p.error ?? `performance ${p.performance}, SEO ${p.seo}, accessibility ${p.accessibility}, LCP ${p.lcp}, CLS ${p.cls}`}`);

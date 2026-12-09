@@ -1467,13 +1467,15 @@ export function renderReportView(container, reportId, ctx) {
       // 2. robots.txt + llms.txt side-by-side
       const robots = site.robots || {};
       const llms = site.llmsTxt || {};
+      // Same rule as llmsMeasured in src/checks.ts: a wall or an error is not "absent".
+      const llmsKnown = !llms.blocked && (llms.present || [200, 404, 410].includes(llms.status));
       const llmsLabel =
-        llms.status === 0
+        !llmsKnown
           ? t(lang, "evidenceLlmsUnknown")
           : llms.present
             ? t(lang, "evidenceLlmsPresent")
             : t(lang, "evidenceLlmsAbsent");
-      const llmsClass = llms.status === 0 ? "is-unknown" : llms.present ? "is-allowed" : "is-muted";
+      const llmsClass = !llmsKnown ? "is-unknown" : llms.present ? "is-allowed" : "is-muted";
 
       panelEvidence.appendChild(
         el(

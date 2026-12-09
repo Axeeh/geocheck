@@ -75,7 +75,9 @@ answer stops the audit (exit code `2`) instead of producing a page of
 invented problems. When bot protection (DataDome, Cloudflare, Akamai and
 others) answers in place of the pages, those pages are reported as *not
 measured* (`bot-protection`), not as broken, and the categories they would
-have measured get no score instead of a perfect one.
+have measured get no score instead of a perfect one. If the wall answers
+everything (home page, every sampled page and robots.txt), nothing was
+measured and the audit stops with exit code `2`, like an unreachable site.
 
 ### Which pages are sampled
 

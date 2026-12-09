@@ -139,6 +139,10 @@ function reportNotes({ site, pages }: AuditResult): Text[] {
     en: "Some URLs could not be read as HTML and do not have page scores.",
     it: "Alcuni indirizzi non hanno restituito HTML leggibile, quindi non hanno punteggi per pagina.",
   });
+  if (site.botWall) notes.push({
+    en: `Bot protection (${site.botWall}) answered instead of some or all pages. Scores cover only what could be read; checks behind it are marked not measured.`,
+    it: `Una protezione anti-bot (${site.botWall}) ha risposto al posto di alcune o tutte le pagine. I punteggi riguardano solo ciò che è stato letto; i controlli bloccati sono segnati come non misurati.`,
+  });
   if (site.isLocal) notes.push({
     en: "The audit used a local address. Checks that need the public address were skipped.",
     it: "Il controllo ha usato un indirizzo locale. I controlli che richiedono l'indirizzo pubblico sono stati saltati.",

@@ -20,7 +20,9 @@ scores did not match what the sites actually serve.
   place of robots.txt, llms.txt, a sitemap, the alternate host or a
   canonical target leaves that measurement unknown instead of reporting it
   missing, duplicated or broken. Wall answers are never a dashboard pass or
-  a confirmed fix in comparisons.
+  a confirmed fix in comparisons, pillars only walls could have measured are
+  left out of the scores, reports flag the reduced coverage, and an audit
+  where the wall answered everything stops with `BlockedError` (exit 2).
 - Categories and pillars with nothing measured are no longer scored 100: the
   legacy `score.categories` value is `null` and SEO/GEO pillars carry
   `measured: false`, with weights rescaled over measured pillars. The text,

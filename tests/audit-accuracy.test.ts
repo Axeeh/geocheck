@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { runAudit } from "../src/audit.js";
+import { BlockedError, runAudit, UnreachableError } from "../src/audit.js";
 import { detectBotWall } from "../src/botwall.js";
 import { computeDualScore } from "../src/dual-score.js";
 import { formatText } from "../src/report/text.js";
+import { formatMarkdown } from "../src/report/markdown.js";
 import { compareAudits } from "../src/compare.js";
 import { toDashboardReport } from "../src/dashboard/report.js";
 import { inScope, preferScope, sampleOrder, scopeOf, templateKey } from "../src/sample.js";
@@ -83,18 +84,30 @@ describe("bot protection in comparisons and the dashboard", () => {
     expect(outcome?.status).toBe("not-measured");
   });
 
-  it("treats a challenge served with status 200 as not measured everywhere it can answer", async () => {
-    // Cloudflare can answer a challenge with 200 and cf-mitigated: challenge.
-    const challenge: Route = {
-      status: 200,
-      headers: { "cf-mitigated": "challenge" },
-      body: "<!doctype html><html><head><title>Just a moment...</title></head><body><script src=\"/cdn-cgi/challenge-platform/h/b/orchestrate/jsch/v1\"></script></body></html>",
-    };
+  // Cloudflare can answer a challenge with 200 and cf-mitigated: challenge.
+  const challenge: Route = {
+    status: 200,
+    headers: { "cf-mitigated": "challenge" },
+    body: "<!doctype html><html><head><title>Just a moment...</title></head><body><script src=\"/cdn-cgi/challenge-platform/h/b/orchestrate/jsch/v1\"></script></body></html>",
+  };
+  const meta = { id: "x", target: origin, createdAt: "2026-01-01T00:00:00.000Z" } as never;
+
+  it("stops with BlockedError, not a score, when a wall answers everything", async () => {
+    const all = fakeFetch({
+      [`${origin}/`]: challenge, "https://www.example.com/": challenge,
+      [`${origin}/robots.txt`]: challenge, [`${origin}/llms.txt`]: challenge, [`${origin}/sitemap.xml`]: challenge,
+    });
+    await expect(runAudit({ url: `${origin}/`, fetch: all })).rejects.toBeInstanceOf(BlockedError);
+    // Still an UnreachableError, so the CLI exits 2 and the dashboard shows "unreachable".
+    await expect(runAudit({ url: `${origin}/`, fetch: all })).rejects.toBeInstanceOf(UnreachableError);
+  });
+
+  it("treats a 200 challenge as not measured on the home page, alternate host, llms.txt and sitemap", async () => {
     const r = await runAudit({ url: `${origin}/`, fetch: fakeFetch({
       [`${origin}/`]: challenge,
       "http://example.com/": { status: 301, headers: { location: `${origin}/` } },
       "https://www.example.com/": challenge,
-      [`${origin}/robots.txt`]: challenge,
+      [`${origin}/robots.txt`]: "User-agent: *\nAllow: /",
       [`${origin}/llms.txt`]: challenge,
       [`${origin}/sitemap.xml`]: challenge,
     }) });
@@ -102,18 +115,31 @@ describe("bot protection in comparisons and the dashboard", () => {
     expect(found).toContain("bot-protection");
     expect(r.site.home.blocked).toBe("Cloudflare");
     expect(r.pages.every((p) => !p.ok)).toBe(true);
-    // Not a second copy of the site, not a missing robots.txt, llms.txt or sitemap.
+    // Not a second copy of the site, not a missing llms.txt or sitemap.
     expect(found).not.toContain("duplicate-host");
-    expect(found).not.toContain("robots-missing");
     expect(found).not.toContain("llms-txt-missing");
     expect(found).not.toContain("sitemap-missing");
+    const report = toDashboardReport(r, meta);
+    for (const rule of ["home-status", "duplicate-host", "llms-txt-missing"]) {
+      expect(report.checks.find((c) => c.rule === rule)?.status, rule).toBe("not-measured");
+    }
+    // The optional-signals pillar measured nothing, so it is left out, not scored 100.
+    expect(report.scores.geo.pillars.find((p) => p.id === "signals")?.measured).toBe(false);
+    expect(formatText(r)).toMatch(/llms\.txt not measured/);
+    expect(formatMarkdown(r)).toMatch(/llms\.txt: not measured/);
+  });
+
+  it("treats a challenge on robots.txt as unknown rules, never a missing file", async () => {
+    const r = await runAudit({ url: `${origin}/`, fetch: fakeFetch({
+      [`${origin}/`]: page({ canonical: `${origin}/` }),
+      [`${origin}/robots.txt`]: challenge,
+    }) });
+    const found = ids(r);
+    expect(found).not.toContain("robots-missing");
     expect(r.site.robots.blocked).toBe("Cloudflare");
     expect(r.site.bots.every((b) => b.status === "unknown")).toBe(true);
     expect(r.issues.find((i) => i.id === "robots-unavailable")?.severity).toBe("info");
-    const checks = toDashboardReport(r, { id: "x", target: origin, createdAt: "2026-01-01T00:00:00.000Z" } as never).checks;
-    for (const rule of ["home-status", "duplicate-host", "robots-missing", "llms-txt-missing"]) {
-      expect(checks.find((c) => c.rule === rule)?.status, rule).toBe("not-measured");
-    }
+    expect(toDashboardReport(r, meta).checks.find((c) => c.rule === "robots-missing")?.status).toBe("not-measured");
   });
 });
 

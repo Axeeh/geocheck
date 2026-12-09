@@ -1,3 +1,4 @@
+import { llmsMeasured } from "../checks.js";
 import { CATEGORIES } from "../score.js";
 import { computeDualScore } from "../dual-score.js";
 import { CATEGORY_LABEL } from "./labels.js";
@@ -25,6 +26,7 @@ export function formatText(result: AuditResult, { color = false, limit = 15 }: T
   if (site.redirectedFrom) L.push(c("dim", `(${site.redirectedFrom} redirects here, so this is the host audited)`));
   L.push(c("dim", `${pages.length} pages audited (${site.sitemap.crawled ? `crawled from links, ${site.sitemap.count ? "no sitemap URL in this section" : "no sitemap"}` : "sitemap and internal links"}), ${site.sitemap.count} URLs in sitemap`));
   if (site.coverage?.truncated || site.coverage?.sitemapTruncated) L.push("Coverage limited by --max-pages or --max-check; this is a sample, not the whole site.");
+  if (site.botWall) L.push(c("yellow", `Bot protection (${site.botWall}) answered instead of ${pages.some((p) => p.ok) ? "some pages" : "the pages"}: scores cover only what could be read.`));
   L.push("");
   L.push(`SEO ${scores.seo.value}/100  ·  GEO ${scores.geo.value}/100`);
   L.push(`${c("bold", "Score")}  ${c(tone(score.overall), c("bold", `${score.overall}/100`))}`);
@@ -40,7 +42,7 @@ export function formatText(result: AuditResult, { color = false, limit = 15 }: T
   L.push(unknown
     ? `Crawlers: ${c("yellow", "robots.txt could not be read, rules unknown")}`
     : `Crawlers: ${site.bots.filter((b) => b.status === "allowed").length} allowed, ${site.bots.filter((b) => b.status === "partial").length} partial${blocked.length ? `, ${c("red", `${blocked.length} blocked`)} (${blocked.map((b) => `${b.name} [${b.kind}]`).join(", ")})` : ""}`);
-  L.push(`AI signals: ${site.geo.questionHeadings} question headings, ${site.geo.answerBlocks} answer blocks, llms.txt ${site.llmsTxt.present ? "present" : "absent"}`);
+  L.push(`AI signals: ${site.geo.questionHeadings} question headings, ${site.geo.answerBlocks} answer blocks, llms.txt ${!llmsMeasured(site.llmsTxt) ? "not measured" : site.llmsTxt.present ? "present" : "absent"}`);
   if (site.pageSpeed) {
     L.push(site.pageSpeed.error ? `PageSpeed: ${c("dim", site.pageSpeed.error)}` : `PageSpeed mobile: ${site.pageSpeed.performance}/100, LCP ${site.pageSpeed.lcp}`);
   }
