@@ -1,4 +1,4 @@
-export { runAudit, UnreachableError, DEFAULT_USER_AGENT } from "./audit.js";
+export { runAudit, UnreachableError, BlockedError, DEFAULT_USER_AGENT } from "./audit.js";
 export { computeScore, SEVERITY_WEIGHT, CATEGORY_WEIGHT } from "./score.js";
 export { computeDualScore } from "./dual-score.js";
 export { toDashboardReport } from "./dashboard/report.js";

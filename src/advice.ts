@@ -12,6 +12,12 @@ export const ADVICE: Readonly<Record<string, Advice>> = {
     ["Home page unavailable", "Home page non disponibile"], ["Home page returns 200", "La home si apre correttamente"],
     ["Search engines and visitors need a working home page.", "Ai visitatori e ai motori di ricerca serve una home che si apra."],
     ["Check the home route in your hosting settings and restore a successful HTTP 200 response.", "Controlla nelle impostazioni dell'hosting dove punta la home e ripristina una risposta HTTP 200."], { effort: "medium" }),
+  "bot-protection": advice(
+    ["Bot protection answered instead of the site", "La protezione anti-bot ha risposto al posto del sito"],
+    ["Pages answered without a bot challenge", "Le pagine rispondono senza blocchi anti-bot"],
+    ["The audit could not read the pages, and the same protection may also stop search or AI crawlers you want to let in.", "L'analisi non ha potuto leggere le pagine, e la stessa protezione potrebbe bloccare anche i crawler dei motori di ricerca o delle AI che vuoi far entrare."],
+    ["In your bot protection settings, check which verified search and AI crawlers are allowed, then confirm in Search Console and in the server logs that they receive the real pages.", "Nelle impostazioni della protezione anti-bot controlla quali crawler verificati di motori di ricerca e AI sono ammessi, poi verifica in Search Console e nei log del server che ricevano le pagine vere."],
+    { effort: "medium" }),
   "http-not-https": advice(
     ["HTTP does not lead to HTTPS", "La versione HTTP non porta a HTTPS"], ["HTTP leads to HTTPS", "La versione HTTP porta a HTTPS"],
     ["Visitors can reach an insecure version or a broken entry point.", "Chi visita il sito può finire su una versione non sicura o su un indirizzo che non funziona."],

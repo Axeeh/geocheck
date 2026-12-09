@@ -1,7 +1,8 @@
-import { pathOf, sortIssues } from "./checks.js";
+import { llmsMeasured, pathOf, sortIssues } from "./checks.js";
 import { CLASSIC_SEARCH } from "./robots.js";
 import type { Finding, Pillar, Score, ScoreKind, Text } from "./dashboard/contract.js";
-import type { AuditResult, Issue } from "./types.js";
+import { pageScale } from "./score.js";
+import type { AuditResult, Issue, SiteData } from "./types.js";
 
 type SeoPillar = "crawl" | "onpage" | "technical" | "local";
 type GeoPillar = "access" | "entity" | "content" | "trust" | "signals";
@@ -14,6 +15,8 @@ const both = (s: SeoPillar, sWeight: number, g: GeoPillar, gWeight: number): Rul
 
 export const RULE_IMPACT: Readonly<Record<string, RuleImpact>> = {
   "home-status": both("crawl", 65, "access", 65),
+  // Not measured: the wall answered, not the site.
+  "bot-protection": {},
   "http-not-https": seo("technical", 18),
   "redirect-chain": seo("technical", 5),
   "duplicate-host": seo("crawl", 12),
@@ -128,15 +131,44 @@ interface ScoredFinding {
   impact: Finding["impact"];
 }
 
-const pillarScore = (penalty: number): number => Math.max(0, Math.round(100 - penalty));
-const valueOf = (pillars: { score: number; weight: number }[]): number =>
-  Math.round(pillars.reduce((sum, p) => sum + p.score * p.weight, 0));
+/** Pillars measured only on page content: with no page read they are not measured, never 100. */
+const PAGE_PILLARS: Record<ScoreKind, string[]> = { seo: ["onpage", "technical", "local"], geo: ["entity", "content", "trust"] };
 
-function scoreIssues(issues: Issue[], pageCount: number) {
+type ScoredSite = Partial<Pick<SiteData, "nap" | "home" | "robots" | "sitemap" | "llmsTxt">>;
+
+/**
+ * Pillars left out of a score: nothing measured them (no page could be read, bot
+ * protection answered instead of the home page, robots.txt or llms.txt) or they do not
+ * apply (Local on a site that does not declare a local business). Fields missing from
+ * an older report keep the pillar measured.
+ */
+export function unmeasuredPillars(okPages: number, site?: ScoredSite): Record<ScoreKind, string[]> {
+  const out: Record<ScoreKind, string[]> = { seo: okPages ? [] : [...PAGE_PILLARS.seo], geo: okPages ? [] : [...PAGE_PILLARS.geo] };
+  if (site?.nap?.localBusiness === false && !out.seo.includes("local")) out.seo.push("local");
+  const homeRead = !site?.home?.blocked;
+  const robotsKnown = !site?.robots || (!site.robots.blocked && [200, 404, 410].includes(site.robots.status));
+  if (!okPages && !homeRead && !robotsKnown && !site?.sitemap?.count) out.seo.push("crawl");
+  if (!okPages && !homeRead && !robotsKnown) out.geo.push("access");
+  if (site?.llmsTxt && !llmsMeasured(site.llmsTxt)) out.geo.push("signals");
+  // Optional signals alone are not a GEO score: with every other pillar unmeasured, none is.
+  const geoLeft = PILLARS.geo.filter((d) => !out.geo.includes(d.id));
+  if (geoLeft.length === 1 && geoLeft[0].id === "signals") out.geo.push("signals");
+  return out;
+}
+
+const pillarScore = (penalty: number): number => Math.max(0, Math.round(100 - penalty));
+/** Weighted mean of the measured pillars, their weights rescaled to add up to 1; null when none was measured. */
+const valueOf = (pillars: { score: number; weight: number; measured?: boolean }[]): number | null => {
+  const measured = pillars.filter((p) => p.measured !== false);
+  const weight = measured.reduce((sum, p) => sum + p.weight, 0);
+  return weight ? Math.round(measured.reduce((sum, p) => sum + p.score * p.weight, 0) / weight) : null;
+};
+
+function scoreIssues(issues: Issue[], pageCount: number, unmeasured: Record<ScoreKind, string[]>, onePage = false) {
   const findings: ScoredFinding[] = [];
   for (const [key, list] of groupIssues(issues)) {
-    const scale = list[0].scope === "site" ? 1 :
-      0.5 + 0.5 * Math.min(1, new Set(list.map((i) => i.where)).size / Math.max(1, pageCount));
+    // A page's own score charges each rule its plain weight; the site score scales it by spread.
+    const scale = list[0].scope === "site" || onePage ? 1 : pageScale(new Set(list.map((i) => i.where)).size, pageCount);
     const impact: Finding["impact"] = {};
     for (const kind of SCORE_KINDS) {
       const rule = ruleImpact(key)[kind];
@@ -147,21 +179,27 @@ function scoreIssues(issues: Issue[], pageCount: number) {
     findings.push({ key, issues: list, impact });
   }
   const getScore = (kind: ScoreKind): Score => {
+    const measuredWeight = PILLARS[kind].filter((d) => !unmeasured[kind].includes(d.id)).reduce((sum, d) => sum + d.weight, 0);
     const pillars: Pillar[] = PILLARS[kind].map((definition) => {
       const affected = findings.filter((f) => f.impact[kind]?.pillar === definition.id);
       const total = affected.reduce((sum, f) => sum + f.impact[kind]!.penalty, 0);
+      const measured = !unmeasured[kind].includes(definition.id);
+      // A pillar left out of the score cannot give points back.
+      const share = measured && measuredWeight ? definition.weight / measuredWeight : 0;
       for (const f of affected) {
         const impact = f.impact[kind]!;
         const recovered = Math.min(100, total) - Math.min(100, total - impact.penalty);
-        const weightPercent = Math.round(definition.weight * 100);
-        impact.gain = Math.round(recovered * weightPercent / 10) / 10;
+        impact.gain = Math.round(recovered * Math.round(share * 1000) / 100) / 10;
       }
-      return { ...definition, score: pillarScore(total), findings: affected.map((f) => f.key), passed: [] };
+      return { ...definition, score: pillarScore(total), ...(measured ? {} : { measured: false }), findings: affected.map((f) => f.key), passed: [] };
     });
     const value = valueOf(pillars);
-    const band = value >= 90 ? "excellent" : value >= 75 ? "good" : value >= 50 ? "fair" : "poor";
-    const weakest = pillars.reduce((worst, p) => (100 - p.score) * p.weight > (100 - worst.score) * worst.weight ? p : worst);
-    const summary: Text = weakest.score === 100
+    const band: Score["band"] = value === null ? "unmeasured" : value >= 90 ? "excellent" : value >= 75 ? "good" : value >= 50 ? "fair" : "poor";
+    const counted = pillars.filter((p) => p.measured !== false);
+    const weakest = counted.length ? counted.reduce((worst, p) => (100 - p.score) * p.weight > (100 - worst.score) * worst.weight ? p : worst) : null;
+    const summary: Text = !weakest
+      ? { en: "Nothing in this score could be measured.", it: "Niente di questo punteggio è stato misurato." }
+      : weakest.score === 100
       ? { en: "Measured findings did not lower this score.", it: "Nessuno dei problemi rilevati ha abbassato questo punteggio." }
       : { en: `${weakest.label.en} accounts for the largest loss of points.`, it: `La voce «${weakest.label.it}» pesa di più sul punteggio.` };
     return { kind, value, band, pillars, summary };
@@ -170,14 +208,15 @@ function scoreIssues(issues: Issue[], pageCount: number) {
 }
 
 /** Separate SEO and GEO scores, grouped issue impacts, and page-only scores by path. */
-export function computeDualScore({ issues, pages }: Pick<AuditResult, "issues" | "pages">) {
+export function computeDualScore({ issues, pages, site }: Pick<AuditResult, "issues" | "pages"> & { site?: ScoredSite }) {
   const ok = pages.filter((page) => page.ok);
-  const result = scoreIssues(issues, ok.length);
+  const result = scoreIssues(issues, ok.length, unmeasuredPillars(ok.length, site));
   const perPage = new Map<string, Record<ScoreKind, number>>();
   for (const page of ok) {
     const path = pathOf(page.url);
-    const { scores } = scoreIssues(issues.filter((i) => i.scope === "page" && i.where === path), 1);
-    perPage.set(path, { seo: scores.seo.value, geo: scores.geo.value });
+    const { scores } = scoreIssues(issues.filter((i) => i.scope === "page" && i.where === path), 1, unmeasuredPillars(1, site), true);
+    // A page that was read always measures its page pillars, so both values exist.
+    perPage.set(path, { seo: scores.seo.value ?? 0, geo: scores.geo.value ?? 0 });
   }
   return { ...result, perPage };
 }

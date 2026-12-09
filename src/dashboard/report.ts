@@ -22,7 +22,7 @@ function checkOutcomes({ site, pages }: AuditResult, failed: Set<string>): Check
   const content = ok.filter(isContentPage);
   const business = ok.flatMap((page) => page.jsonld.filter((item) => isBusinessType(item.type)));
   const bots = new Map(site.bots.map((bot) => [bot.name, bot.status]));
-  const robotRulesKnown = [200, 404, 410].includes(site.robots.status);
+  const robotRulesKnown = !site.robots.blocked && [200, 404, 410].includes(site.robots.status);
   const targets = site.canonicalTargets ?? [];
   const canonicalUrls = new Set(targets.map((target) => target.url));
   const alternateTargets = ok.some((page) => {
@@ -41,19 +41,26 @@ function checkOutcomes({ site, pages }: AuditResult, failed: Set<string>): Check
   const noCanonicalTargets = targets.length ? undefined : "No same-origin canonical targets were checked.";
   const canonicalUnavailable = targets.some((target) => target.status === 0) ? "A canonical target did not respond." : undefined;
   const sitemapUnavailable = sitemapReadUnavailable(site.sitemap.read);
-  const noSitemapChecks = site.sitemapStatus.length ? undefined : "No sitemap URL responses were checked.";
+  const noSitemapChecks = !site.sitemapStatus.length ? "No sitemap URL responses were checked."
+    : site.sitemapStatus.some((s) => s.blocked) ? "Bot protection answered some sitemap URL checks." : undefined;
+  const httpBlocked = site.redirects?.http.some((h) => h.blocked) ? "Bot protection answered the HTTP address." : undefined;
+  const homeBlocked = site.home.blocked ? "Bot protection answered instead of the home page." : undefined;
   const noBusiness = business.length ? undefined : "No business or organization markup was detected.";
   const psi = site.pageSpeed?.performance;
   const notes: Record<string, string | undefined> = {
-    "http-not-https": local ?? (site.redirects?.http.length ? undefined : "No HTTP redirects were checked."),
-    "redirect-chain": local ?? (site.redirects?.http.length ? undefined : "No HTTP redirects were checked."),
-    "duplicate-host": local ?? (site.redirects?.alt.at(-1)?.status ? undefined : "The alternate host did not respond."),
+    "home-status": homeBlocked,
+    "http-not-https": local ?? httpBlocked ?? (site.redirects?.http.length ? undefined : "No HTTP redirects were checked."),
+    "redirect-chain": local ?? httpBlocked ?? (site.redirects?.http.length ? undefined : "No HTTP redirects were checked."),
+    "duplicate-host": local ?? (site.redirects?.alt.some((h) => h.blocked) ? "Bot protection answered on the alternate host."
+      : site.redirects?.alt.at(-1)?.status ? undefined : "The alternate host did not respond."),
     "robots-missing": noRobots,
-    "robots-no-sitemap": site.robots.status === 200 ? undefined : "A readable robots.txt is needed to check its Sitemap line.",
+    "robots-no-sitemap": site.robots.status === 200 && !site.robots.blocked ? undefined : "A readable robots.txt is needed to check its Sitemap line.",
     "search-bot-blocked": noRobots ?? ([...CLASSIC_SEARCH].every((bot) => bots.has(bot) && bots.get(bot) !== "unknown") ? undefined : "Crawler verdicts unavailable."),
     "sitemap-missing": sitemapUnavailable && !site.sitemap.count ? "The sitemap could not be verified." : undefined,
     "sitemap-foreign-urls": local ?? (site.sitemap.count ? undefined : "No sitemap URLs could be read."),
     "sitemap-url-redirect": noSitemapChecks ?? (site.sitemapStatus.some((s) => !s.status) ? "A sitemap URL did not respond." : undefined),
+    // Local rules do not apply to a site that declares no local business.
+    "no-click-to-call": site.nap.localBusiness === false ? "The site does not declare a local business." : undefined,
     "sitemap-url-error": noSitemapChecks,
     "noindex-in-sitemap": ok.some((page) => page.inSitemap ?? !site.sitemap.crawled) ? undefined : "No pages in the sitemap were read.",
     "page-noindex": ok.some((page) => !(page.inSitemap ?? !site.sitemap.crawled)) ? undefined : "No pages outside the sitemap were read.",
@@ -132,6 +139,10 @@ function reportNotes({ site, pages }: AuditResult): Text[] {
     en: "Some URLs could not be read as HTML and do not have page scores.",
     it: "Alcuni indirizzi non hanno restituito HTML leggibile, quindi non hanno punteggi per pagina.",
   });
+  if (site.botWall) notes.push({
+    en: `Bot protection (${site.botWall}) answered instead of some or all pages. Scores cover only what could be read; checks behind it are marked not measured.`,
+    it: `Una protezione anti-bot (${site.botWall}) ha risposto al posto di alcune o tutte le pagine. I punteggi riguardano solo ciò che è stato letto; i controlli bloccati sono segnati come non misurati.`,
+  });
   if (site.isLocal) notes.push({
     en: "The audit used a local address. Checks that need the public address were skipped.",
     it: "Il controllo ha usato un indirizzo locale. I controlli che richiedono l'indirizzo pubblico sono stati saltati.",
@@ -139,7 +150,7 @@ function reportNotes({ site, pages }: AuditResult): Text[] {
   if (!site.isLocal && site.pageSpeed?.performance === undefined) notes.push(site.pageSpeed
     ? { en: "PageSpeed did not return a mobile performance score.", it: "PageSpeed non ha restituito un punteggio di velocità su telefono." }
     : { en: "PageSpeed was skipped. Enable it to measure mobile performance.", it: "Il controllo PageSpeed è stato saltato. Attivalo per misurare la velocità su telefono." });
-  if (![200, 404, 410].includes(site.robots.status)) notes.push({
+  if (site.robots.blocked || ![200, 404, 410].includes(site.robots.status)) notes.push({
     en: "The audit could not determine crawler access rules from robots.txt.",
     it: "Il controllo non ha potuto rilevare le regole di accesso dal file robots.txt.",
   });

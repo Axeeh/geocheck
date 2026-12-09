@@ -4,11 +4,12 @@ import { computeScore } from "../src/score.js";
 import { fakeFetch, page } from "./helpers.js";
 
 const url = "https://example.com/";
+const articleUrl = "https://example.com/posts/sourdough";
 const longText = "<p>A loaf of sourdough bread rests in a basket until baking time.</p>".repeat(16);
 const json = (value: object) => `<script type="application/ld+json">${JSON.stringify(value)}</script>`;
 const article = (fields: object = {}) => json({ "@type": "BlogPosting", ...fields });
-const audit = (options: Parameters<typeof page>[0] = {}, headers?: Record<string, string>) => runAudit({
-  url, fetch: fakeFetch({ [url]: { body: page(options), headers } }),
+const audit = (options: Parameters<typeof page>[0] = {}, headers?: Record<string, string>, target = url) => runAudit({
+  url: target, fetch: fakeFetch({ [target]: { body: page({ canonical: target, ...options }), headers } }),
 });
 const ids = async (...args: Parameters<typeof audit>) => (await audit(...args)).issues.map((i) => i.id);
 
@@ -33,7 +34,7 @@ describe("visibility checks", () => {
     const first = result.pages[0];
     if (!first.ok) throw new Error("Expected parsed page");
     expect(first.contentSignals?.noSnippetWords).toBe(193);
-    expect(result.score).toEqual(computeScore(result.issues.filter((i) => !["nosnippet", "no-dates"].includes(i.id)), 1));
+    expect(result.score).toEqual(computeScore(result.issues.filter((i) => !["nosnippet", "no-dates"].includes(i.id)), 1, { unmeasured: ["local"] }));
   });
 
   it("checks external profile links only when organization or business markup exists", async () => {
@@ -43,24 +44,24 @@ describe("visibility checks", () => {
   });
 
   it("looks for dates on content pages, with either HTML or structured dates counting", async () => {
-    expect(await ids({ body: longText })).toContain("no-dates");
-    expect(await ids({ body: longText + '<time datetime="2026-01-15">January 15</time>' })).not.toContain("no-dates");
-    expect(await ids({ head: article({ dateModified: "2026-01-15T10:00:00Z" }) })).not.toContain("no-dates");
-    expect(await ids({ head: article({ dateModified: "soon" }) })).toContain("no-dates");
-    expect(await ids()).not.toContain("no-dates");
+    expect(await ids({ body: longText }, undefined, articleUrl)).toContain("no-dates");
+    expect(await ids({ body: longText + '<time datetime="2026-01-15">January 15</time>' }, undefined, articleUrl)).not.toContain("no-dates");
+    expect(await ids({ head: article({ dateModified: "2026-01-15T10:00:00Z" }) }, undefined, articleUrl)).not.toContain("no-dates");
+    expect(await ids({ head: article({ dateModified: "soon" }) }, undefined, articleUrl)).toContain("no-dates");
+    expect(await ids({}, undefined, articleUrl)).not.toContain("no-dates");
   });
 
   it("checks authors only on article-like pages and accepts visible or structured attribution", async () => {
-    expect(await ids({ head: article() })).toContain("no-author");
-    expect(await ids({ head: article({ author: [{ "@type": "Person", name: "Example Writer" }] }) })).not.toContain("no-author");
-    expect(await ids({ head: article({ author: {} }), body: '<a rel="author" href="/about">Example Writer</a>' })).not.toContain("no-author");
-    expect(await ids({ body: longText })).not.toContain("no-author");
+    expect(await ids({ head: article() }, undefined, articleUrl)).toContain("no-author");
+    expect(await ids({ head: article({ author: [{ "@type": "Person", name: "Example Writer" }] }) }, undefined, articleUrl)).not.toContain("no-author");
+    expect(await ids({ head: article({ author: {} }), body: '<a rel="author" href="/about">Example Writer</a>' }, undefined, articleUrl)).not.toContain("no-author");
+    expect(await ids({ body: longText }, undefined, articleUrl)).not.toContain("no-author");
   });
 
   it("looks for lists or tables on substantive pages, outside standalone navigation", async () => {
-    expect(await ids({ body: longText + "<!-- <ul><li>Ignored</li></ul> -->" })).toContain("no-structured-content");
-    expect(await ids({ body: longText + "<table><tr><td>Flour</td></tr></table>" })).not.toContain("no-structured-content");
-    expect(await ids()).not.toContain("no-structured-content");
+    expect(await ids({ body: longText + "<!-- <ul><li>Ignored</li></ul> -->" }, undefined, articleUrl)).toContain("no-structured-content");
+    expect(await ids({ body: longText + "<table><tr><td>Flour</td></tr></table>" }, undefined, articleUrl)).not.toContain("no-structured-content");
+    expect(await ids({}, undefined, articleUrl)).not.toContain("no-structured-content");
   });
 
   it("checks explicitly declared quotation sources without requiring citations", async () => {

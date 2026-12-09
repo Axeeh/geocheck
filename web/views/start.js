@@ -3,7 +3,7 @@
 import { startAudit, getHistory, deleteHistory } from "../api.js";
 import { t, formatDate } from "../i18n.js";
 import { el, clear, iconSvg, renderSparklineSvg } from "../dom.js";
-import { bandFor, groupHistoryTrends, normalizeTarget } from "../score.js";
+import { bandFor, groupHistoryTrends, normalizeTarget, scoreLabel } from "../score.js";
 
 export function renderStartView(container, ctx) {
   const { lang, navigate, state, announce } = ctx;
@@ -356,13 +356,13 @@ export function renderStartView(container, ctx) {
                 "span",
                 { className: `score-chip band-${seoBand}` },
                 el("span", { className: "score-chip-label" }, "SEO"),
-                el("strong", { className: "score-chip-num" }, String(item.seo))
+                el("strong", { className: "score-chip-num", title: item.seo === null ? t(lang, "pillarNotMeasured") : null }, scoreLabel(item.seo))
               ),
               el(
                 "span",
                 { className: `score-chip band-${geoBand}` },
                 el("span", { className: "score-chip-label" }, "GEO"),
-                el("strong", { className: "score-chip-num" }, String(item.geo))
+                el("strong", { className: "score-chip-num", title: item.geo === null ? t(lang, "pillarNotMeasured") : null }, scoreLabel(item.geo))
               )
             ),
             hasTrend

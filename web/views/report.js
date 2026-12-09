@@ -288,6 +288,9 @@ export function renderReportView(container, reportId, ctx) {
       });
     }
 
+    // A score nothing measured reads "Not measured", never 0.
+    const shown = (value) => (typeof value === "number" ? String(value) : t(lang, "pillarNotMeasured"));
+
     // Re-render helpers for live simulation without losing focus/scroll
     function toggleFixedKey(key) {
       if (fixedSet.has(key)) fixedSet.delete(key);
@@ -299,7 +302,7 @@ export function renderReportView(container, reportId, ctx) {
       renderImprovePanel(updatedSim);
       renderPagesPanel(updatedSim);
       announce(
-        `${t(lang, "scoreSeoName")} ${updatedSim.seo.simulatedValue}, ${t(lang, "scoreGeoName")} ${updatedSim.geo.simulatedValue}`
+        `${t(lang, "scoreSeoName")} ${shown(updatedSim.seo.simulatedValue)}, ${t(lang, "scoreGeoName")} ${shown(updatedSim.geo.simulatedValue)}`
       );
     }
 
@@ -323,7 +326,7 @@ export function renderReportView(container, reportId, ctx) {
       renderImprovePanel(updatedSim);
       renderPagesPanel(updatedSim);
       announce(
-        `${t(lang, "scoreSeoName")} ${updatedSim.seo.simulatedValue}, ${t(lang, "scoreGeoName")} ${updatedSim.geo.simulatedValue}`
+        `${t(lang, "scoreSeoName")} ${shown(updatedSim.seo.simulatedValue)}, ${t(lang, "scoreGeoName")} ${shown(updatedSim.geo.simulatedValue)}`
       );
     }
 
@@ -354,15 +357,15 @@ export function renderReportView(container, reportId, ctx) {
             el(
               "span",
               { className: "sim-delta-pill" },
-              `SEO: ${currentSim.seo.originalValue} -> `,
-              el("strong", null, String(currentSim.seo.simulatedValue)),
+              `SEO: ${shown(currentSim.seo.originalValue)} -> `,
+              el("strong", null, shown(currentSim.seo.simulatedValue)),
               seoGain > 0 ? el("span", { className: "delta-pos" }, ` (+${seoGain})`) : null
             ),
             el(
               "span",
               { className: "sim-delta-pill" },
-              `GEO: ${currentSim.geo.originalValue} -> `,
-              el("strong", null, String(currentSim.geo.simulatedValue)),
+              `GEO: ${shown(currentSim.geo.originalValue)} -> `,
+              el("strong", null, shown(currentSim.geo.simulatedValue)),
               geoGain > 0 ? el("span", { className: "delta-pos" }, ` (+${geoGain})`) : null
             )
           ),
@@ -412,6 +415,8 @@ export function renderReportView(container, reportId, ctx) {
           const pSim = pillar.simulatedScore;
           const pChanged = pSim !== pillar.score;
           const pBand = bandFor(pSim);
+          // Nothing measured this pillar or it does not apply: show that, never a 100.
+          const notMeasured = pillar.measured === false;
 
           return el(
             "button",
@@ -450,7 +455,9 @@ export function renderReportView(container, reportId, ctx) {
               el(
                 "span",
                 { className: "pillar-score-group" },
-                pChanged
+                notMeasured
+                  ? el("span", { className: "pillar-open-count is-clear" }, t(lang, "pillarNotMeasured"))
+                  : pChanged
                   ? el(
                       "span",
                       { className: "pillar-score-sim" },
@@ -458,7 +465,7 @@ export function renderReportView(container, reportId, ctx) {
                       el("strong", null, String(pSim))
                     )
                   : el("strong", { className: "pillar-score-num" }, `${pillar.score}`),
-                el(
+                notMeasured ? null : el(
                   "span",
                   { className: pillar.openCount > 0 ? "pillar-open-count" : "pillar-open-count is-clear" },
                   pillar.openCount === 1
@@ -472,13 +479,13 @@ export function renderReportView(container, reportId, ctx) {
             el(
               "div",
               { className: "pillar-bar-track", "aria-hidden": "true" },
-              pChanged
+              !notMeasured && pChanged
                 ? el("div", {
                     className: `pillar-bar-fill-sim band-${pBand}`,
                     style: `width:${pSim}%`
                   })
                 : null,
-              el("div", {
+              notMeasured ? null : el("div", {
                 className: pChanged ? "pillar-bar-fill-orig" : `pillar-bar-fill band-${pBand}`,
                 style: `width:${pillar.score}%`
               })
@@ -502,7 +509,8 @@ export function renderReportView(container, reportId, ctx) {
               simulatedValue: scoreSim.simulatedValue,
               band: scoreSim.originalBand,
               simulatedBand: scoreSim.simulatedBand,
-              label: kind === "seo" ? t(lang, "scoreSeoName") : t(lang, "scoreGeoName")
+              label: kind === "seo" ? t(lang, "scoreSeoName") : t(lang, "scoreGeoName"),
+              notMeasuredLabel: t(lang, "pillarNotMeasured")
             })
           ),
           el(
@@ -1463,13 +1471,15 @@ export function renderReportView(container, reportId, ctx) {
       // 2. robots.txt + llms.txt side-by-side
       const robots = site.robots || {};
       const llms = site.llmsTxt || {};
+      // Same rule as llmsMeasured in src/checks.ts: a wall or an error is not "absent".
+      const llmsKnown = !llms.blocked && (llms.present || [200, 404, 410].includes(llms.status));
       const llmsLabel =
-        llms.status === 0
+        !llmsKnown
           ? t(lang, "evidenceLlmsUnknown")
           : llms.present
             ? t(lang, "evidenceLlmsPresent")
             : t(lang, "evidenceLlmsAbsent");
-      const llmsClass = llms.status === 0 ? "is-unknown" : llms.present ? "is-allowed" : "is-muted";
+      const llmsClass = !llmsKnown ? "is-unknown" : llms.present ? "is-allowed" : "is-muted";
 
       panelEvidence.appendChild(
         el(

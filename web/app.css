@@ -802,6 +802,13 @@ select {
   border-color: transparent;
 }
 
+/* Not measured: neutral, never a red or green verdict. */
+.score-chip.band-unmeasured {
+  background: var(--info-bg);
+  color: var(--info);
+  border-color: transparent;
+}
+
 .history-trend {
   display: inline-flex;
   align-items: center;
@@ -1359,6 +1366,11 @@ select {
 .band-pill.band-poor {
   background: var(--band-poor-bg);
   color: var(--band-poor);
+}
+
+.band-pill.band-unmeasured {
+  background: var(--info-bg);
+  color: var(--info);
 }
 
 .score-sim-readout {

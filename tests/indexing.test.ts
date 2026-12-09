@@ -56,7 +56,8 @@ describe("Indexing measurements", () => {
   it("follows internal links even with a sitemap and applies per-URL rules", async () => {
     const r = await audit({
       [`${origin}/`]: page({ canonical: origin, body: '<a href="/hidden">Hidden</a><a href="/private">Private</a>' }),
-      [`${origin}/sitemap.xml`]: `<urlset><url><loc>${origin}/</loc></url></urlset>`,
+      // A disallowed URL is audited when the sitemap lists it; a disallowed link alone is not followed.
+      [`${origin}/sitemap.xml`]: `<urlset><url><loc>${origin}/</loc></url><url><loc>${origin}/private</loc></url></urlset>`,
       [`${origin}/robots.txt`]: "User-agent: Googlebot\nDisallow: /private",
       [`${origin}/hidden`]: page({ canonical: `${origin}/hidden`, head: '<meta name="robots" content="noindex">' }),
       [`${origin}/private`]: page({ canonical: `${origin}/private` }),

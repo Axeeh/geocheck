@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decode, normPhone, parsePage } from "../src/html.js";
+import { decode, isHomePath, mainHtml, normPhone, parsePage } from "../src/html.js";
 
 const origin = "https://example.com";
 const answer = "A sourdough loaf takes about twenty hours from the first mix to the moment it leaves the oven, and most of that time it simply rests. " +
@@ -74,5 +74,71 @@ describe("normPhone", () => {
 describe("decode", () => {
   it("decodes numeric and named entities", () => {
     expect(decode("&#233;t&eacute; &#x2019; &unknown;")).toBe("été ’ &unknown;");
+  });
+});
+
+describe("mainHtml", () => {
+  it("falls back to chrome-stripped body when <main> is a near-empty shell", () => {
+    const doc = `<!doctype html><html lang="en"><head><title>Product Page</title></head><body>
+      <header><nav><a href="/">Home</a><a href="/shop">Shop</a></nav></header>
+      <main><span class="placeholder"></span></main>
+      <section class="product">
+        <h1>Artisan Olive Oil</h1>
+        <h2>How is this olive oil pressed?</h2>
+        <p>${answer}</p>
+        <p>${"Cold pressed in small batches from olives harvested in autumn across hillside groves. ".repeat(4)}</p>
+        <blockquote cite="https://example.com/harvest">Single-estate harvest.</blockquote>
+      </section>
+      <footer><p>Footer copyright notice</p></footer>
+    </body></html>`;
+    const p = parsePage(`${origin}/products/olive-oil`, doc, { origin });
+    expect(p.words).toBeGreaterThanOrEqual(80);
+    expect(p.answerBlocks).toBe(1);
+    expect(p.contentSignals?.citationLinks).toBe(1);
+    expect(mainHtml(doc)).not.toContain("Footer copyright notice");
+  });
+
+  it("keeps <main> when the page is an actual JS-rendered SPA shell", () => {
+    const spa = `<!doctype html><html lang="en"><head><title>App Shell</title></head><body>
+      <header><nav>Menu Home Shop Cart</nav></header>
+      <main><div id="root"></div></main>
+      <div class="banner">Loading application please wait</div>
+      <footer>Copyright 2026</footer>
+    </body></html>`;
+    const p = parsePage(`${origin}/app`, spa, { origin });
+    expect(p.words).toBe(0);
+  });
+});
+
+describe("isHomePath", () => {
+  it("recognizes root and locale-only roots without matching content slugs", () => {
+    for (const u of [
+      "https://example.com/",
+      "https://example.com/index.html",
+      "https://example.com/en-US/",
+      "https://example.com/it/it/",
+      "https://example.com/zh-Hans/",
+      "https://example.com/es-419/",
+    ]) {
+      expect(isHomePath(u)).toBe(true);
+    }
+    // A single short segment is a home page only in the page's own language.
+    expect(isHomePath("https://example.com/en/", "en-GB")).toBe(true);
+    expect(isHomePath("https://example.com/ja/", "ja")).toBe(true);
+    expect(isHomePath("https://example.com/ai/", "en")).toBe(false);
+    expect(isHomePath("https://example.com/tv")).toBe(false);
+    expect(isHomePath("https://example.com/ch/fr/", "fr")).toBe(true);
+    for (const u of [
+      "https://example.com/about",
+      "https://example.com/en-US/blog/",
+      "https://example.com/en-US/404",
+      "https://example.com/ai-news",
+      "https://example.com/ai",
+      "https://example.com/my-post",
+      "https://example.com/posts/sourdough",
+      "https://example.com/%E8%A8%98%E4%BA%8B/1",
+    ]) {
+      expect(isHomePath(u)).toBe(false);
+    }
   });
 });

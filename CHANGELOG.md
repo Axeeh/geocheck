@@ -6,6 +6,56 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+Accuracy fixes from audits of real public sites, where several findings and
+scores did not match what the sites actually serve.
+
+- Bot protection (DataDome, Cloudflare, Akamai, AWS WAF, HUMAN, Imperva,
+  Sucuri, Kasada, Vercel, rate limits) answering instead of the pages is now
+  reported once as `bot-protection` (info, no score cost). It no longer
+  produces `home-status`, `http-not-https` or `sitemap-url-error`, pages
+  behind it are marked `blocked`, and the crawl stops after three identical
+  challenges. Challenges answered with 200 are caught too, and a wall in
+  place of robots.txt, llms.txt, a sitemap, the alternate host or a
+  canonical target leaves that measurement unknown instead of reporting it
+  missing, duplicated or broken. Wall answers are never a dashboard pass or
+  a confirmed fix in comparisons, pillars only walls could have measured are
+  left out of the scores and reports flag the reduced coverage. Anything
+  still readable (robots.txt, sitemap, llms.txt) gives a partial report; an
+  audit where the wall answered the home page and no page, robots.txt rule
+  or sitemap URL could be read stops with `BlockedError` (exit 2).
+- Categories and pillars with nothing measured are no longer scored 100: the
+  legacy `score.categories` value is `null` and SEO/GEO pillars carry
+  `measured: false`, with weights rescaled over measured pillars. A SEO or
+  GEO score with no measured pillar is `null` (band `unmeasured`, history
+  entries too), never 0. The text, Markdown, HTML reports and the dashboard
+  show "not measured".
+- Sampling stays under the requested path, reads the matching nested
+  sitemaps first, spreads pages (and `--max-check` status checks) across
+  sections and templates instead of taking the first sitemap entries, skips
+  query-string variants with the same canonical (`coverage.consolidated`) and
+  does not follow links disallowed for Googlebot.
+- Content measured outside an empty `<main>` shell, so server-rendered pages
+  are no longer reported as `js-rendered-content`; that rule and
+  `thin-content` skip `noindex` pages.
+- Home pages, locale roots and listing pages (tag, archive, `CollectionPage`,
+  `ItemList`, teaser feeds) are no longer "article-like": `no-author` and
+  `no-dates` only judge real content pages and do not fire when the sample
+  has none.
+- Local rules (`no-click-to-call`) only apply to sites that declare a local
+  business in JSON-LD (`site.nap.localBusiness`); elsewhere Local is not
+  measured.
+- robots.txt rules that open with a wildcard (`Disallow: */cart/`) now match,
+  as they do for Google.
+
+### Changed
+
+- A page-scoped rule now costs `0.5 + 1.5 x share` of its weight (up to twice
+  its weight when every audited page has it), in both the legacy score and the
+  SEO/GEO scores, so a problem on every page weighs more than one on a single
+  page. Scores of existing baselines shift accordingly.
+
 ## [0.2.1] - 2026-12-08
 
 ### Changed

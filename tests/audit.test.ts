@@ -41,7 +41,7 @@ describe("runAudit", () => {
 
     // Sorted by severity: the blocked AI crawler comes first.
     expect(r.issues[0].severity).toBe("high");
-    expect(r.score.categories.ai).toBeLessThan(r.score.categories.crawl);
+    expect(r.score.categories.ai!).toBeLessThan(r.score.categories.crawl!);
   });
 
   it("flags missing https redirect and a duplicate www host", async () => {

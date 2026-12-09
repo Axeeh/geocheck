@@ -1,5 +1,7 @@
 import { decode } from "./html.js";
 import type { Fetcher } from "./fetch.js";
+import { detectBotWall } from "./botwall.js";
+import { preferScope } from "./sample.js";
 import type { Hop } from "./types.js";
 
 export function extractLocs(xml: string): { isIndex: boolean; locs: string[] } {
@@ -7,8 +9,8 @@ export function extractLocs(xml: string): { isIndex: boolean; locs: string[] } {
   return { isIndex: /<sitemapindex/i.test(xml), locs };
 }
 
-/** Reads sitemaps and nested sitemap indexes (at most 25 files). */
-export async function readSitemaps(http: Fetcher, candidates: string[]): Promise<{ read: Hop[]; urls: string[] }> {
+/** Reads sitemaps and nested sitemap indexes (at most 25 files), those for `scope` first. */
+export async function readSitemaps(http: Fetcher, candidates: string[], scope = "/"): Promise<{ read: Hop[]; urls: string[] }> {
   const urls = new Set<string>();
   const read: Hop[] = [];
   const queue = [...candidates];
@@ -18,10 +20,13 @@ export async function readSitemaps(http: Fetcher, candidates: string[]): Promise
     if (seen.has(sm)) continue;
     seen.add(sm);
     const r = await http.get(sm);
-    read.push(r.error ? { url: sm, status: r.status, error: r.error } : { url: sm, status: r.status });
-    if (r.status !== 200) continue;
+    // A bot challenge in place of a sitemap file is not an empty or missing sitemap.
+    const blocked = r.error ? null : detectBotWall(r);
+    read.push(r.error ? { url: sm, status: r.status, error: r.error } : blocked ? { url: sm, status: r.status, blocked } : { url: sm, status: r.status });
+    if (blocked || r.status !== 200) continue;
     const { isIndex, locs } = extractLocs(r.body);
-    if (isIndex) queue.push(...locs);
+    // Files that look like the requested section are read first; the rest keep their order.
+    if (isIndex) queue.push(...preferScope(locs, scope));
     else locs.forEach((l) => urls.add(l));
   }
   return { read, urls: [...urls] };

@@ -77,7 +77,7 @@ export function clear(node) {
  * When simulating fixes (simulatedValue !== value), draws the original arc softly
  * and highlights the simulated arc cleanly.
  */
-export function renderGaugeSvg({ value, simulatedValue, band, simulatedBand, label }) {
+export function renderGaugeSvg({ value, simulatedValue, band, simulatedBand, label, notMeasuredLabel = "not measured" }) {
   const size = 148;
   const cx = size / 2;
   const cy = size / 2;
@@ -93,7 +93,11 @@ export function renderGaugeSvg({ value, simulatedValue, band, simulatedBand, lab
   const origDash = (clamp(value) / 100) * circumference;
   const simDash = (clamp(activeValue) / 100) * circumference;
 
-  const aria = isSim
+  // A score nothing measured shows an empty ring and a dash, never 0.
+  const unmeasured = value === null || value === undefined;
+  const aria = unmeasured
+    ? `${label}: ${notMeasuredLabel}`
+    : isSim
     ? `${label}: ${value} to ${simulatedValue} out of 100`
     : `${label}: ${value} out of 100`;
 
@@ -151,18 +155,20 @@ export function renderGaugeSvg({ value, simulatedValue, band, simulatedBand, lab
         y: cy + 5,
         "text-anchor": "middle"
       },
-      String(activeValue)
+      unmeasured ? "\u2013" : String(activeValue)
     ),
-    svgEl(
-      "text",
-      {
-        class: "gauge-max",
-        x: cx,
-        y: cy + 25,
-        "text-anchor": "middle"
-      },
-      "/ 100"
-    )
+    unmeasured
+      ? null
+      : svgEl(
+          "text",
+          {
+            class: "gauge-max",
+            x: cx,
+            y: cy + 25,
+            "text-anchor": "middle"
+          },
+          "/ 100"
+        )
   );
 
   return svg;
@@ -180,11 +186,14 @@ export function renderSparklineSvg(points, label) {
   const usableW = width - padX * 2;
   const usableH = height - padY * 2;
 
+  // Runs where a score was not measured leave a gap in that line, never a 0.
+  const isNum = (v) => typeof v === "number" && Number.isFinite(v);
   const allVals = [];
   for (const pt of points) {
-    allVals.push(Math.max(0, Math.min(100, Number(pt.seo) || 0)));
-    allVals.push(Math.max(0, Math.min(100, Number(pt.geo) || 0)));
+    if (isNum(pt.seo)) allVals.push(Math.max(0, Math.min(100, pt.seo)));
+    if (isNum(pt.geo)) allVals.push(Math.max(0, Math.min(100, pt.geo)));
   }
+  if (!allVals.length) allVals.push(0);
   let minVal = Math.min(...allVals);
   let maxVal = Math.max(...allVals);
   if (maxVal - minVal < 18) {
@@ -195,11 +204,12 @@ export function renderSparklineSvg(points, label) {
   const span = Math.max(1, maxVal - minVal);
 
   const toCoords = (key) =>
-    points.map((pt, idx) => {
+    points.flatMap((pt, idx) => {
+      if (!isNum(pt[key])) return [];
       const x = points.length === 1 ? padX + usableW : padX + (idx / (points.length - 1)) * usableW;
-      const val = Math.max(0, Math.min(100, Number(pt[key]) || 0));
+      const val = Math.max(0, Math.min(100, pt[key]));
       const y = padY + usableH - ((val - minVal) / span) * usableH;
-      return [x, y];
+      return [[x, y]];
     });
 
   const seoCoords = toCoords("seo");
@@ -236,8 +246,8 @@ export function renderSparklineSvg(points, label) {
       "stroke-dasharray": "3 2",
       points: toPath(geoCoords)
     }),
-    svgEl("circle", { class: "spark-seo-dot", cx: lastSeo[0], cy: lastSeo[1], r: 2.3 }),
-    svgEl("circle", { class: "spark-geo-dot", cx: lastGeo[0], cy: lastGeo[1], r: 2.3 })
+    lastSeo ? svgEl("circle", { class: "spark-seo-dot", cx: lastSeo[0], cy: lastSeo[1], r: 2.3 }) : null,
+    lastGeo ? svgEl("circle", { class: "spark-geo-dot", cx: lastGeo[0], cy: lastGeo[1], r: 2.3 }) : null
   );
 }
 

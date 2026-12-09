@@ -72,7 +72,25 @@ you cannot verify. geocheck sticks to what can be measured from the outside
 and says so when it could not measure something: a robots.txt that did not
 load is reported as *unknown*, never as *missing*, and a site that does not
 answer stops the audit (exit code `2`) instead of producing a page of
-invented problems.
+invented problems. When bot protection (DataDome, Cloudflare, Akamai and
+others) answers in place of the pages, those pages are reported as *not
+measured* (`bot-protection`), not as broken, and the categories they would
+have measured get no score instead of a perfect one. Whatever could still be
+read (robots.txt rules, sitemap URLs, llms.txt) stays in a partial report. If
+the wall answers the home page and no page, robots.txt rule or sitemap URL
+could be read, neither score has anything to stand on and the audit stops
+with exit code `2`, like an unreachable site.
+
+### Which pages are sampled
+
+With `--max-pages`, geocheck audits a sample. It stays under the path you
+asked for (`example.com/it/` audits `/it/`, and reads the sitemap files for
+that section first), takes one URL per section and template in turn instead
+of the first entries of the sitemap (so a news site is not judged on its tag
+pages alone), skips query-string variants that declare an already audited
+page as canonical, and follows only internal links that robots.txt lets
+Googlebot crawl. Sitemap URL status checks (`--max-check`) are spread the
+same way.
 
 ## What it checks
 
@@ -81,7 +99,7 @@ invented problems.
 | **Crawl & index** | http to https redirect, www and apex answering as two sites, redirect chains, robots.txt (missing vs. unreadable), Googlebot and Bingbot rules, sitemap (and sitemap indexes), the status of up to `--max-check` sitemap URLs, URLs on another host, `noindex` pages listed in the sitemap, intentional indexing exclusions outside it, per-URL search crawler restrictions |
 | **On-page** | title, meta description, canonical (missing, foreign, invalid, and whether its target errors, redirects or is `noindex`), viewport, `lang`, H1, skipped heading levels (`heading-skip`), image `alt`, Open Graph image, thin pages, broken JSON-LD, heavy HTML, duplicate titles and descriptions, self-serving ratings, optional PageSpeed mobile score |
 | **AI readiness** | robots.txt rules for AI search crawlers, training crawlers (`ai-training-blocked:<bot>`, informational) and user-triggered fetchers, pages whose text appears JavaScript-rendered (heuristic: few words and many scripts in the served HTML), `nosnippet` and `max-snippet:0` preview controls, structured data (JSON-LD) on the home page, the same business or organization split across different `@id`s, missing `sameAs` profile links (`same-as-missing`), headings phrased as questions, 40-60 word answer paragraphs, lists and tables on long pages (`no-structured-content`), content dates (`no-dates`), authors on article-like pages (`no-author`), invalid quotation `cite` URLs (`citation-url-invalid`), `llms.txt` |
-| **Local** | clickable phone or WhatsApp links, phone numbers that differ between the page and the JSON-LD |
+| **Local** | only for sites that declare a local business in JSON-LD: clickable phone or WhatsApp links, phone numbers that differ between the page and the JSON-LD |
 
 Every rule has a stable id, a severity, a scope and a reason in
 [docs/checks.md](docs/checks.md).
@@ -114,9 +132,12 @@ time.
 categories (crawl, on-page, AI readiness, local) start at 100 and lose points
 for every rule that fired: high 20, medium 8, low 3, info 0. A rule that
 fires on the whole site counts once; a rule that fires on pages costs
-between half and all of its weight, depending on the share of pages it
-affects. The overall score weights crawl 30%, on-page 25%, AI readiness 30%,
-local 15%. Five newer rules (`nosnippet`, `same-as-missing`, `no-dates`,
+between half and twice its weight, depending on the share of pages it
+affects (`0.5 + 1.5 x share`: one page out of ten costs 0.65 times the
+weight, every page twice). The overall score weights crawl 30%, on-page 25%,
+AI readiness 30%, local 15%, over the categories that were measured: with no
+page read, on-page and local are `null` ("not measured"), and local is also
+`null` on a site that does not declare a local business. Five newer rules (`nosnippet`, `same-as-missing`, `no-dates`,
 `no-author`, `heading-skip`) affect only the SEO and GEO scores so legacy
 `--min-score` thresholds and 0.1.0 baselines stay comparable. This is the
 score `--min-score`, the GitHub Action's `min-score` and `--baseline` score
@@ -126,8 +147,14 @@ deltas use.
 terminal and the two scores in the dashboard). Each is a weighted mean of
 pillars with its own per-rule weights: SEO has crawl 35%, on-page 30%,
 technical 25%, local 10%; GEO has access 35%, identity 25%, content 25%,
-attribution 12%, optional signals 3%. A finding can cost points in one score,
-in both, or in neither. `runAudit` returns both values in `result.scores`;
+attribution 12%, optional signals 3%. Pillars that nothing measured (no page
+could be read) or that do not apply (Local on a site that is not a local
+business) carry `measured: false` and are left out, with the other weights
+rescaled. When no pillar of a score was measured (for example a wall hid
+every page and robots.txt, so GEO has only llms.txt, and optional signals
+alone are not a GEO score), its value is `null` and it is shown as "not
+measured", never 0. Page-scoped findings use the same `0.5 + 1.5 x share` scale. A
+finding can cost points in one score, in both, or in neither. `runAudit` returns both values in `result.scores`;
 `computeDualScore(result)` returns the full pillar breakdown and per-finding
 impact. No CLI threshold reads these scores yet.
 
