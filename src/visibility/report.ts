@@ -86,7 +86,7 @@ function notes(r: VisibilityReport, byChannel: Partial<Record<EngineKind, Channe
     }
   }
   if (r.panel?.some((p) => p.kind === "control" || p.kind === "brand")) {
-    out.push(`Panel includes typed control or brand prompts alongside discovery prompts; inspect per-question rows alongside ${mixed ? "channel" : "overall"} rates.`);
+    out.push(`Panel includes typed control or brand prompts alongside discovery prompts: ${mixed ? "channel" : "overall"} rates pool them, so read "By kind of question" and the per-question rows.`);
   }
   const kinds = new Set(r.engines.map((e) => ENGINES[e.id]?.kind));
   if (kinds.has("api")) out.push("API answers come from the providers' APIs with web search on. They are close to, not identical with, what the consumer apps show a signed-in person.");
@@ -146,6 +146,32 @@ function bootstrapLines(rows: MetricRow[], markdown: boolean): string[] {
       : `${name.padEnd(16)} ${String(questions).padEnd(9)}  ${mention.padEnd(10)}  ${cited.padEnd(10)}  ${source}`);
   }
   lines.push("", "These ranges need at least two measured questions. With few questions they can be unstable. Equal question rates can give a zero-width range even with sparse data.");
+  return lines;
+}
+
+const KIND_ORDER = ["discovery", "control", "brand"] as const;
+
+/** Rates per kind of question and channel: discovery is the number to read for recommendations. */
+function kindLines(r: VisibilityReport, markdown: boolean): string[] {
+  const byKind = r.summary.byKind;
+  if (!byKind) return [];
+  const title = "By kind of question";
+  const lines = markdown
+    ? ["", `## ${title}`, "", "| Scope | Answers | Mentioned | Cited | In sources |", "|---|---:|---|---|---|"]
+    : ["", title, `${"Scope".padEnd(24)} Answers  ${"Mentioned".padEnd(17)} ${"Cited".padEnd(17)} In sources`];
+  for (const channel of CHANNEL_ORDER) {
+    const perKind = byKind[channel];
+    if (!perKind) continue;
+    for (const kind of KIND_ORDER) {
+      const m = perKind[kind];
+      if (!m) continue;
+      const scope = `${CHANNEL_LABEL[channel]}, ${kind}`;
+      lines.push(markdown
+        ? `| ${scope} | ${m.answers} | ${rate(m.mentionRate)} | ${rate(m.citationRate)} | ${rate(m.sourceRate)} |`
+        : `${scope.padEnd(24)} ${String(m.answers).padEnd(7)}  ${rate(m.mentionRate).padEnd(17)} ${rate(m.citationRate).padEnd(17)} ${rate(m.sourceRate)}`);
+    }
+  }
+  lines.push("", "Brand questions name you, so an answer that repeats your name to say it knows nothing about you still counts as a mention there: they measure recall, not discovery. Read the discovery rows for recommendations, and the answers themselves for what brand questions say about you.");
   return lines;
 }
 
@@ -224,7 +250,7 @@ export function formatVisibilityText(r: VisibilityReport): string {
   L.push(`${"".padEnd(nameWidth)} ${"Mentioned".padEnd(17)} ${"Cited".padEnd(17)} ${"In sources".padEnd(11)} ${"Position".padEnd(9)} Share of voice`);
   const rows = metricRows(r, byChannel, mixed);
   for (const { name, metrics } of rows) L.push(metricRow(name, metrics, nameWidth));
-  L.push("", "Ranges in brackets are 95% Wilson intervals.", ...bootstrapLines(rows, false));
+  L.push("", "Ranges in brackets are 95% Wilson intervals.", ...bootstrapLines(rows, false), ...kindLines(r, false));
 
   if (mixed) {
     for (const ch of CHANNEL_ORDER) {
@@ -301,7 +327,7 @@ export function formatVisibilityMarkdown(r: VisibilityReport): string {
       : `**${name}**`;
     L.push(row(label, metrics));
   }
-  L.push("", "Ranges in brackets are 95% Wilson intervals.", ...bootstrapLines(rows, true));
+  L.push("", "Ranges in brackets are 95% Wilson intervals.", ...bootstrapLines(rows, true), ...kindLines(r, true));
   if (mixed) {
     for (const ch of CHANNEL_ORDER) {
       const competitors = byChannel[ch]?.metrics.answers ? byChannel[ch]?.competitors : undefined;

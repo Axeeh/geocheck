@@ -285,6 +285,11 @@ export interface VisibilityReport {
      * `channelSummaries()` to read it from any report.
      */
     byChannel?: Partial<Record<EngineKind, ChannelSummary>>;
+    /**
+     * Typed panels with more than one prompt kind: metrics per channel and prompt kind.
+     * Brand questions name you, so their mentions measure recall, not discovery.
+     */
+    byKind?: Partial<Record<EngineKind, Partial<Record<PromptKind, VisibilityMetrics>>>>;
     /** True when the run has both API engines and CLI coding agents. */
     mixedChannels?: boolean;
     byPrompt: PromptRow[];

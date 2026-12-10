@@ -132,8 +132,8 @@ For every answer:
 | Measure | Meaning |
 |---|---|
 | **Mentioned** | The brand, an alias or a brand domain appears in the answer text. |
-| **Cited** | The answer links a page on one of your domains (or subdomains) as a source. |
-| **In sources** | A page on one of your domains was among the pages the engine consulted, cited or not. In sources but rarely cited usually means the content is found but not quotable. |
+| **Cited** | The answer links a page on one of your domains (or subdomains) as a source. A link that only repeats a URL or domain written in the question is an echo, not a citation: it does not count (another page of the same site still does). |
+| **In sources** | A page on one of your domains was among the pages the engine consulted, cited or not. In sources but rarely cited usually means the content is found but not quotable. For Codex CLI and Claude Code, whose citations are links read from the answer text, only pages the agent actually fetched or found in a search count here. |
 | **Position** | Among the brands the answer names (you and your competitors), where you appear: 1 is first. |
 | **Share of voice** | Your mentions divided by all brand mentions (you plus competitors). |
 
@@ -160,6 +160,14 @@ summaries may omit `questionBootstrap`.
 A small set of questions gives an unstable interval. If every question has
 the same observed rate, both limits can coincide even when the data are
 sparse. More distinct questions help measure variation across the panel.
+
+With a typed panel that has more than one kind of question, **By kind of
+question** repeats the rates per channel for discovery, control and brand
+questions. A brand question names you, so an answer that repeats your name to
+say it knows nothing about you still counts as a mention: brand rows measure
+recall, not discovery. Read the discovery rows for recommendations and the
+answers themselves for what brand questions say about you. In JSON this is
+`summary.byKind`.
 
 **Most cited sites** shows who the engines quote: directories, review sites,
 local press. Those are often easier to get onto than to outrank.

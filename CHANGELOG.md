@@ -12,6 +12,18 @@ All notable changes to this project are documented here. The format follows
   intervals for mention, citation and source inclusion rates per engine
   and channel. Text and Markdown show the number of measured questions
   alongside the ranges. JSON exposes them in `questionBootstrap`.
+- Typed panels with more than one kind of question get a "By kind of
+  question" table (JSON `summary.byKind`) with rates per channel for
+  discovery, control and brand questions, so brand questions, which name you
+  and measure recall, no longer hide inside the discovery rate.
+
+### Fixed
+
+- A link that only repeats a URL or domain written in the question no longer
+  counts as a citation or a source, for the brand and for competitors.
+- For Codex CLI and Claude Code, "in sources" now counts only pages the agent
+  fetched or found in a search, not links read from its own answer text.
+  Reports written before this change keep their stored analysis.
 
 ## [0.3.0] - 2026-12-09
 

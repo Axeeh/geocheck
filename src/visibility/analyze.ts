@@ -3,9 +3,11 @@ import { questionBootstrap } from "./bootstrap.js";
 import { ENGINES } from "./engines.js";
 import type {
   AnswerAnalysis, AnswerRecord, ChannelSummary, CompetitorSummary, EngineAnswer, EngineId, EngineKind,
-  MetricChange, PromptRow, QuestionBootstrap, Rate, Source, TopDomain, VisibilityComparison, VisibilityConfig, VisibilityMetrics,
-  VisibilityReport,
+  MetricChange, PromptKind, PromptRow, QuestionBootstrap, Rate, Source, TopDomain, VisibilityComparison, VisibilityConfig,
+  VisibilityMetrics, VisibilityReport,
 } from "./types.js";
+
+const PROMPT_KIND_ORDER: PromptKind[] = ["discovery", "control", "brand"];
 
 const DEFAULT_LOCALE = "en";
 const LATIN_RUN = /\p{Script=Latin}\p{M}*/gu;
@@ -336,8 +338,53 @@ function hostBelongsAny(host: string | null, domains: string[]): boolean {
   return domains.some((d) => hostBelongs(host, d));
 }
 
+export interface AnalyzeOptions {
+  /** The question asked. A link that only repeats a URL or domain written in it is an echo, not a citation. */
+  prompt?: string;
+  /**
+   * False when citations are links parsed from the answer text (CLI agents): only pages the
+   * engine actually fetched or searched then count as "in sources". Defaults to true.
+   */
+  citationsConsulted?: boolean;
+}
+
+/** Host plus path without trailing slash, the identity used to spot a link that repeats the question. */
+function linkKey(host: string, path: string): string {
+  return `${host}${path.replace(/\/+$/, "")}`;
+}
+
+/** URLs and bare domains written in the question, as link keys (a bare domain means its home page). */
+function promptLinkKeys(prompt: string): Set<string> {
+  const keys = new Set<string>();
+  for (const m of prompt.matchAll(EXPLICIT_URL_RE)) {
+    try {
+      const url = new URL(m[0].replace(URL_TRAILING_PUNCT, ""));
+      const host = parseBareHost(url.hostname);
+      if (host) keys.add(linkKey(host, url.pathname));
+    } catch {
+      // Not a parseable URL: the bare-host pass below still sees its host.
+    }
+  }
+  for (const { host } of extractHostOccurrences(prompt)) keys.add(linkKey(host, ""));
+  return keys;
+}
+
+function sourceLinkKey(source: Source): string | null {
+  const host = sourceHost(source);
+  if (!host) return null;
+  let path = "";
+  try {
+    path = new URL(source.url).pathname;
+  } catch {
+    return null;
+  }
+  return linkKey(host, path);
+}
+
 /** Pure: did this answer name you, cite you, and where did you rank among the brands it named? */
-export function analyzeAnswer(answer: Pick<EngineAnswer, "text" | "citations" | "sources">, config: VisibilityConfig): AnswerAnalysis {
+export function analyzeAnswer(
+  answer: Pick<EngineAnswer, "text" | "citations" | "sources">, config: VisibilityConfig, options: AnalyzeOptions = {},
+): AnswerAnalysis {
   const index = buildTextIndex(answer.text, config.language);
   const brandDoms = entityDomains(config);
   const brandAt = firstEntityIndex(index, {
@@ -351,8 +398,16 @@ export function analyzeAnswer(answer: Pick<EngineAnswer, "text" | "citations" | 
     domains: entityDomains(c),
     at: firstEntityIndex(index, c),
   }));
-  const citedHosts = answer.citations.map(sourceHost);
-  const sourceHosts = [...answer.sources, ...answer.citations].map(sourceHost);
+  const echoed = options.prompt ? promptLinkKeys(options.prompt) : new Set<string>();
+  const citations = echoed.size
+    ? answer.citations.filter((c) => {
+      const key = sourceLinkKey(c);
+      return !key || !echoed.has(key);
+    })
+    : answer.citations;
+  const citedHosts = citations.map(sourceHost);
+  const consulted = options.citationsConsulted === false ? answer.sources : [...answer.sources, ...citations];
+  const sourceHosts = consulted.map(sourceHost);
   const mentionedCompetitors = competitors.filter((c) => c.at >= 0).sort((a, b) => a.at - b.at);
   const order = [...mentionedCompetitors.map((c) => c.at), ...(brandAt >= 0 ? [brandAt] : [])].sort((a, b) => a - b);
   return {
@@ -440,12 +495,28 @@ export function summarize(results: AnswerRecord[], config: VisibilityConfig, eng
   if (channels.size === 1 && results.every((r) => engines.includes(r.engine))) {
     overall.questionBootstrap = byChannel[channels.keys().next().value!]!.metrics.questionBootstrap;
   }
+
+  // Per kind of question, never pooled across channels: brand questions name you, so they measure recall.
+  const kinds = PROMPT_KIND_ORDER.filter((k) => (config.panel ?? []).some((p) => p.kind === k));
+  let byKind: VisibilityReport["summary"]["byKind"];
+  if (kinds.length > 1) {
+    byKind = {};
+    for (const [channel, ids] of channels) {
+      const perKind: Partial<Record<PromptKind, VisibilityMetrics>> = {};
+      for (const kind of kinds) {
+        const records = results.filter((r) => ids.includes(r.engine) && r.promptKind === kind);
+        perKind[kind] = metricsFor(records, questionBootstrap(records));
+      }
+      byKind[channel] = perKind;
+    }
+  }
   return {
     overall,
     byEngine,
     byPrompt,
     ...summarizeCompetitorsAndDomains(results, config),
     byChannel,
+    ...(byKind ? { byKind } : {}),
     ...(channels.size > 1 ? { mixedChannels: true } : {}),
   };
 }
