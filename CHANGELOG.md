@@ -6,26 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
-
-- Visibility reports include reproducible 95% question-cluster bootstrap
-  intervals for mention, citation and source inclusion rates per engine
-  and channel. Text and Markdown show the number of measured questions
-  alongside the ranges. JSON exposes them in `questionBootstrap`.
-- Typed panels with more than one kind of question get a "By kind of
-  question" table (JSON `summary.byKind`) with rates per channel for
-  discovery, control and brand questions, so brand questions, which name you
-  and measure recall, no longer hide inside the discovery rate.
-
-### Fixed
-
-- A link that only repeats a URL or domain written in the question no longer
-  counts as a citation or a source, for the brand and for competitors.
-- For Codex CLI and Claude Code, "in sources" now counts only pages the agent
-  fetched or found in a search, not links read from its own answer text.
-  Reports written before this change keep their stored analysis.
-
-## [0.3.0] - 2026-12-09
+## [0.3.0] - 2026-12-10
 
 ### Added
 
@@ -48,6 +29,14 @@ All notable changes to this project are documented here. The format follows
   per-channel metrics for pre-0.3.0 reports), channel-scoped comparison
   changes (`scope: "api"` / `"cli"`), and per-channel `comparison.byChannel`
   gained/lost prompts.
+- Visibility reports include reproducible 95% question-cluster bootstrap
+  intervals for mention, citation and source inclusion rates per engine
+  and channel. Text and Markdown show the number of measured questions
+  alongside the ranges. JSON exposes them in `questionBootstrap`.
+- Typed panels with more than one kind of question get a "By kind of
+  question" table (JSON `summary.byKind`) with rates per channel for
+  discovery, control and brand questions, so brand questions, which name you
+  and measure recall, no longer hide inside the discovery rate.
 
 ### Changed
 
@@ -108,6 +97,11 @@ scores did not match what the sites actually serve.
   measured.
 - robots.txt rules that open with a wildcard (`Disallow: */cart/`) now match,
   as they do for Google.
+- A link that only repeats a URL or domain written in the question no longer
+  counts as a citation or a source, for the brand and for competitors.
+- For Codex CLI and Claude Code, "in sources" now counts only pages the agent
+  fetched or found in a search, not links read from its own answer text.
+  Reports written before this change keep their stored analysis.
 
 ## [0.2.1] - 2026-12-08
 
