@@ -217,9 +217,11 @@ billed by its provider. For every answer it records whether the brand is:
   declared competitors.
 
 It also lists the sites the engines cite most and a per-question table.
-Rates carry 95% Wilson intervals, failed calls are counted separately and
-never as "not mentioned", and `--baseline` marks changes within sampling
-noise. Calls are not retried automatically, so an answer whose billing is
+Rates carry 95% Wilson intervals. A second table gives 95% bootstrap
+intervals for mentions, citations and source inclusion by resampling whole
+questions. This keeps repeated answers to the same question together.
+Failed calls are counted separately, and `--baseline` flags changes within
+sampling noise. Calls are not retried automatically, so an answer whose billing is
 uncertain is never paid twice: with `--dir`, rate-limited slots resume on the
 next run and `--retry-errors` re-runs failed ones.
 
@@ -450,7 +452,7 @@ Core audit, dashboard, visibility, log and agent types are exported too.
 - [x] Typed prompt panels with control questions
 - [x] Brand matching for every script, and internationalized domain names
 - [x] Separate API and CLI channels in visibility summaries and reports
-- [ ] Bootstrap intervals clustered by question
+- [x] Bootstrap intervals clustered by question
 - [ ] Manual answer labels to validate the matching (`label` and `eval`
       commands)
 - [ ] Visibility history in the dashboard

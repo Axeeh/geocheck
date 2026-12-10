@@ -177,12 +177,30 @@ export interface Rate {
   n: number;
 }
 
+export interface RateInterval {
+  low: number;
+  high: number;
+}
+
+export interface QuestionBootstrap {
+  /** Distinct questions with at least one measured answer in this scope. */
+  questions: number;
+  /** 95% percentile intervals. At least two measured questions are needed. */
+  intervals: {
+    mentionRate: RateInterval;
+    citationRate: RateInterval;
+    sourceRate: RateInterval;
+  } | null;
+}
+
 export interface VisibilityMetrics {
   answers: number;
   failed: number;
   mentionRate: Rate | null;
   citationRate: Rate | null;
   sourceRate: Rate | null;
+  /** Absent in older summaries and in the pooled overall metrics of mixed runs. */
+  questionBootstrap?: QuestionBootstrap;
   /** Mean position when mentioned (1 = first). */
   avgPosition: number | null;
   /** Your share of all brand mentions (you + competitors), across answers. */

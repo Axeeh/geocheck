@@ -1,8 +1,9 @@
 import { domainToASCII } from "node:url";
+import { questionBootstrap } from "./bootstrap.js";
 import { ENGINES } from "./engines.js";
 import type {
   AnswerAnalysis, AnswerRecord, ChannelSummary, CompetitorSummary, EngineAnswer, EngineId, EngineKind,
-  MetricChange, PromptRow, Rate, Source, TopDomain, VisibilityComparison, VisibilityConfig, VisibilityMetrics,
+  MetricChange, PromptRow, QuestionBootstrap, Rate, Source, TopDomain, VisibilityComparison, VisibilityConfig, VisibilityMetrics,
   VisibilityReport,
 } from "./types.js";
 
@@ -377,7 +378,7 @@ export function wilson(hits: number, n: number): Rate | null {
   return { value: round(p), low: round(Math.max(0, centre - half)), high: round(Math.min(1, centre + half)), hits, n };
 }
 
-export function metricsFor(records: AnswerRecord[]): VisibilityMetrics {
+export function metricsFor(records: AnswerRecord[], bootstrap?: QuestionBootstrap): VisibilityMetrics {
   const ok = records.filter((r) => r.ok && r.analysis);
   const failed = records.filter((r) => !r.ok && r.state !== "rate_limited" && r.state !== "pending").length;
   const count = (f: (a: AnswerAnalysis) => boolean) => ok.filter((r) => f(r.analysis!)).length;
@@ -390,6 +391,7 @@ export function metricsFor(records: AnswerRecord[]): VisibilityMetrics {
     mentionRate: wilson(brand, ok.length),
     citationRate: wilson(count((a) => a.cited), ok.length),
     sourceRate: wilson(count((a) => a.sourced), ok.length),
+    ...(bootstrap && { questionBootstrap: bootstrap }),
     avgPosition: positions.length ? Math.round((positions.reduce((a, b) => a + b, 0) / positions.length) * 100) / 100 : null,
     shareOfVoice: brand + others ? Math.round((brand / (brand + others)) * 1000) / 1000 : null,
   };
@@ -398,7 +400,10 @@ export function metricsFor(records: AnswerRecord[]): VisibilityMetrics {
 /** Build the summary part of a report from its answers. */
 export function summarize(results: AnswerRecord[], config: VisibilityConfig, engines: EngineId[]): VisibilityReport["summary"] {
   const byEngine: VisibilityReport["summary"]["byEngine"] = {};
-  for (const e of engines) byEngine[e] = metricsFor(results.filter((r) => r.engine === e));
+  for (const e of engines) {
+    const records = results.filter((r) => r.engine === e);
+    byEngine[e] = metricsFor(records, questionBootstrap(records));
+  }
 
   const panelByText = new Map((config.panel ?? []).map((p) => [p.text, p]));
   const byPrompt: PromptRow[] = config.prompts.map((prompt) => {
@@ -425,10 +430,18 @@ export function summarize(results: AnswerRecord[], config: VisibilityConfig, eng
   const byChannel: NonNullable<VisibilityReport["summary"]["byChannel"]> = {};
   for (const [channel, ids] of channels) {
     const records = results.filter((r) => ids.includes(r.engine));
-    byChannel[channel] = { channel, engines: ids, metrics: metricsFor(records), ...summarizeCompetitorsAndDomains(records, config) };
+    const bootstrap = ids.length === 1 ? byEngine[ids[0]]!.questionBootstrap : questionBootstrap(records);
+    byChannel[channel] = {
+      channel, engines: ids, metrics: metricsFor(records, bootstrap),
+      ...summarizeCompetitorsAndDomains(records, config),
+    };
+  }
+  const overall = metricsFor(results);
+  if (channels.size === 1 && results.every((r) => engines.includes(r.engine))) {
+    overall.questionBootstrap = byChannel[channels.keys().next().value!]!.metrics.questionBootstrap;
   }
   return {
-    overall: metricsFor(results),
+    overall,
     byEngine,
     byPrompt,
     ...summarizeCompetitorsAndDomains(results, config),
@@ -496,7 +509,8 @@ export function channelSummaries(report: VisibilityReport): Partial<Record<Engin
   for (const [channel, engines] of channels) {
     let metrics: VisibilityMetrics | undefined;
     if (results?.length) {
-      metrics = metricsFor(results.filter((r) => engines.includes(r.engine)));
+      const records = results.filter((r) => engines.includes(r.engine));
+      metrics = metricsFor(records, questionBootstrap(records));
     } else if (channels.size === 1) {
       metrics = report.summary.overall;
     } else if (engines.length === 1) {

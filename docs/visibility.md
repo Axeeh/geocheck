@@ -137,9 +137,29 @@ For every answer:
 | **Position** | Among the brands the answer names (you and your competitors), where you appear: 1 is first. |
 | **Share of voice** | Your mentions divided by all brand mentions (you plus competitors). |
 
-Rates come with a 95% interval in brackets (Wilson score). With 10 answers,
-60% means "somewhere between 31% and 83%": use `--runs 3` and enough
-questions for a baseline worth comparing.
+The main table gives 95% Wilson intervals in brackets. For example, six
+mentions in ten measured answers gives a Wilson interval of 31% to 83%.
+Wilson treats answers as independent. Repeats of a question can behave alike.
+
+The question bootstrap table shows how the mention, citation and source
+inclusion rates vary across the measured questions. Each of 10,000 draws of
+a panel samples as many questions as were measured, with replacement. Each
+selected question contributes all its measured answers, including repeats
+and answers from different engines within the same channel. Each simulated
+rate is the total hits divided by the total answers in that draw. With
+unequal coverage, a question with more answers keeps that weight. A fixed
+seed (42) and stable question order make the results reproducible.
+
+In JSON, `metrics.questionBootstrap.questions` counts distinct measured
+questions. The `intervals` object gives the 2.5th and 97.5th percentiles as
+`low` and `high` fractions for `mentionRate`, `citationRate` and `sourceRate`.
+With fewer than two measured questions, `intervals` is `null` and the table
+shows `n/a`. Mixed runs provide these ranges per engine and channel. Older
+summaries may omit `questionBootstrap`.
+
+A small set of questions gives an unstable interval. If every question has
+the same observed rate, both limits can coincide even when the data are
+sparse. More distinct questions help measure variation across the panel.
 
 **Most cited sites** shows who the engines quote: directories, review sites,
 local press. Those are often easier to get onto than to outrank.
@@ -162,7 +182,8 @@ local press. Those are often easier to get onto than to outrank.
   warning names any channel present in only one run or with different engines.
   A change is marked *within noise* unless a two-proportion test at 95% says
   otherwise, and never counts as real with fewer than 10 answers on either
-  side.
+  side. This test uses answer counts. The question bootstrap describes
+  uncertainty within each run.
 - API answers come from the providers' APIs with web search on and no system
   prompt. They are close to, not identical with, what the consumer apps show
   a signed-in person, whose history and location also change the answer.

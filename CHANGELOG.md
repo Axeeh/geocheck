@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Visibility reports include reproducible 95% question-cluster bootstrap
+  intervals for mention, citation and source inclusion rates per engine
+  and channel. Text and Markdown show the number of measured questions
+  alongside the ranges. JSON exposes them in `questionBootstrap`.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

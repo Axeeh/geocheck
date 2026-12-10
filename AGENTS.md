@@ -35,7 +35,8 @@ design tokens: `DESIGN.md`.
   anti-leak), `types.ts`, `errors.ts` (`EngineError` with `retryable`, `code`,
   `partialBilling`), `engines.ts` (raw-HTTP API adapters, `ENGINES`,
   `resolveLocationMode`), `cli-engines.ts` (`codex`, `claude-code`,
-  `detectCliVersion`), `analyze.ts` (Unicode/IDN matching, Wilson rates,
+  `detectCliVersion`), `bootstrap.ts` (question-cluster percentile intervals),
+  `analyze.ts` (Unicode/IDN matching, Wilson rates,
   `channelSummaries`, comparisons), `store.ts` (atomic resumable `--dir` store, `.lock`,
   `manifest.json`), `run.ts` (orchestrator, `--max-calls`, resume),
   `report.ts`.
