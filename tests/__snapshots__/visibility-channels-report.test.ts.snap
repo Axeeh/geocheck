@@ -8,6 +8,15 @@ exports[`visibility channel reports after review > keeps single-channel text and
 All engines  50% (10%-91%)     50% (10%-91%)     50%         1         33%
 ChatGPT      50% (10%-91%)     50% (10%-91%)     50%         1         33%
 
+Ranges in brackets are 95% Wilson intervals.
+
+95% bootstrap intervals by question
+Scope            Questions  Mentioned   Cited       In sources
+All engines      2          0%-100%     0%-100%     0%-100%
+ChatGPT          2          0%-100%     0%-100%     0%-100%
+
+These ranges need at least two measured questions. With few questions they can be unstable. Equal question rates can give a zero-width range even with sparse data.
+
 Competitors
   Other Bakery             mentioned 100%, cited 50%, share of voice 67%
   Corner Bread             mentioned 0%, cited 0%, share of voice 0%
@@ -45,7 +54,16 @@ Domain \`example.com\`, 2026-12-09. 2 questions, 1 engines, 1 runs: 2 answers.
 | **All engines** | 50% (10%-91%) | 50% (10%-91%) | 50% | 1 | 33% |
 | ChatGPT (OpenAI API, web search) \`gpt-6.2-astra\` | 50% (10%-91%) | 50% (10%-91%) | 50% | 1 | 33% |
 
-Ranges in brackets are 95% intervals.
+Ranges in brackets are 95% Wilson intervals.
+
+## 95% bootstrap intervals by question
+
+| Scope | Questions | Mentioned | Cited | In sources |
+|---|---:|---|---|---|
+| All engines | 2 | 0%-100% | 0%-100% | 0%-100% |
+| ChatGPT | 2 | 0%-100% | 0%-100% | 0%-100% |
+
+These ranges need at least two measured questions. With few questions they can be unstable. Equal question rates can give a zero-width range even with sparse data.
 
 ## Competitors
 

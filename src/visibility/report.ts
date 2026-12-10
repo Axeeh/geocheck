@@ -7,6 +7,7 @@ import type {
   EngineKind,
   MetricChange,
   Rate,
+  RateInterval,
   TopDomain,
   VisibilityMetrics,
   VisibilityReport,
@@ -85,7 +86,7 @@ function notes(r: VisibilityReport, byChannel: Partial<Record<EngineKind, Channe
     }
   }
   if (r.panel?.some((p) => p.kind === "control" || p.kind === "brand")) {
-    out.push(`Panel includes typed control or brand prompts alongside discovery prompts; inspect per-question rows alongside ${mixed ? "channel" : "overall"} rates.`);
+    out.push(`Panel includes typed control or brand prompts alongside discovery prompts: ${mixed ? "channel" : "overall"} rates pool them, so read "By kind of question" and the per-question rows.`);
   }
   const kinds = new Set(r.engines.map((e) => ENGINES[e.id]?.kind));
   if (kinds.has("api")) out.push("API answers come from the providers' APIs with web search on. They are close to, not identical with, what the consumer apps show a signed-in person.");
@@ -95,6 +96,83 @@ function notes(r: VisibilityReport, byChannel: Partial<Record<EngineKind, Channe
 
 function metricRow(name: string, m: VisibilityMetrics, nameWidth = 12): string {
   return `${name.padEnd(nameWidth)} ${rate(m.mentionRate).padEnd(17)} ${rate(m.citationRate).padEnd(17)} ${pct(m.sourceRate?.value).padEnd(11)} ${String(m.avgPosition ?? "n/a").padEnd(9)} ${pct(m.shareOfVoice)}`;
+}
+
+interface MetricRow {
+  name: string;
+  engine?: EngineId;
+  metrics: VisibilityMetrics;
+}
+
+function metricRows(
+  r: VisibilityReport, byChannel: Partial<Record<EngineKind, ChannelSummary>>, mixed: boolean,
+): MetricRow[] {
+  const rows: MetricRow[] = [];
+  const ids = r.engines.map((engine) => engine.id);
+  const addEngines = (engines: EngineId[]) => {
+    for (const id of engines) {
+      const metrics = r.summary.byEngine[id];
+      if (metrics) rows.push({ name: SHORT[id], engine: id, metrics });
+    }
+  };
+  if (mixed) {
+    for (const channel of CHANNEL_ORDER) {
+      const summary = byChannel[channel];
+      if (summary) rows.push({ name: CHANNEL_ALL_LABEL[channel], metrics: summary.metrics });
+      addEngines(summary?.engines ?? ids.filter((id) => ENGINES[id]?.kind === channel));
+    }
+  } else {
+    rows.push({ name: "All engines", metrics: r.summary.overall });
+    addEngines(ids);
+  }
+  return rows;
+}
+
+function bootstrapLines(rows: MetricRow[], markdown: boolean): string[] {
+  const available = rows.filter((row) => row.metrics.questionBootstrap);
+  if (!available.length) return [];
+  const title = "95% bootstrap intervals by question";
+  const lines = markdown
+    ? ["", `## ${title}`, "", "| Scope | Questions | Mentioned | Cited | In sources |", "|---|---:|---|---|---|"]
+    : ["", title, `${"Scope".padEnd(16)} Questions  Mentioned   Cited       In sources`];
+  const range = (interval?: RateInterval) => interval ? `${pct(interval.low)}-${pct(interval.high)}` : "n/a";
+  for (const { name, metrics } of available) {
+    const { questions, intervals } = metrics.questionBootstrap!;
+    const mention = range(intervals?.mentionRate);
+    const cited = range(intervals?.citationRate);
+    const source = range(intervals?.sourceRate);
+    lines.push(markdown
+      ? `| ${name} | ${questions} | ${mention} | ${cited} | ${source} |`
+      : `${name.padEnd(16)} ${String(questions).padEnd(9)}  ${mention.padEnd(10)}  ${cited.padEnd(10)}  ${source}`);
+  }
+  lines.push("", "These ranges need at least two measured questions. With few questions they can be unstable. Equal question rates can give a zero-width range even with sparse data.");
+  return lines;
+}
+
+const KIND_ORDER = ["discovery", "control", "brand"] as const;
+
+/** Rates per kind of question and channel: discovery is the number to read for recommendations. */
+function kindLines(r: VisibilityReport, markdown: boolean): string[] {
+  const byKind = r.summary.byKind;
+  if (!byKind) return [];
+  const title = "By kind of question";
+  const lines = markdown
+    ? ["", `## ${title}`, "", "| Scope | Answers | Mentioned | Cited | In sources |", "|---|---:|---|---|---|"]
+    : ["", title, `${"Scope".padEnd(24)} Answers  ${"Mentioned".padEnd(17)} ${"Cited".padEnd(17)} In sources`];
+  for (const channel of CHANNEL_ORDER) {
+    const perKind = byKind[channel];
+    if (!perKind) continue;
+    for (const kind of KIND_ORDER) {
+      const m = perKind[kind];
+      if (!m) continue;
+      const scope = `${CHANNEL_LABEL[channel]}, ${kind}`;
+      lines.push(markdown
+        ? `| ${scope} | ${m.answers} | ${rate(m.mentionRate)} | ${rate(m.citationRate)} | ${rate(m.sourceRate)} |`
+        : `${scope.padEnd(24)} ${String(m.answers).padEnd(7)}  ${rate(m.mentionRate).padEnd(17)} ${rate(m.citationRate).padEnd(17)} ${rate(m.sourceRate)}`);
+    }
+  }
+  lines.push("", "Brand questions name you, so an answer that repeats your name to say it knows nothing about you still counts as a mention there: they measure recall, not discovery. Read the discovery rows for recommendations, and the answers themselves for what brand questions say about you.");
+  return lines;
 }
 
 /** Question columns follow the summary table: API engines first, then CLI agents, in mixed reports. */
@@ -170,19 +248,9 @@ export function formatVisibilityText(r: VisibilityReport): string {
   L.push("");
   const nameWidth = mixed ? 16 : 12;
   L.push(`${"".padEnd(nameWidth)} ${"Mentioned".padEnd(17)} ${"Cited".padEnd(17)} ${"In sources".padEnd(11)} ${"Position".padEnd(9)} Share of voice`);
-  if (mixed) {
-    for (const ch of CHANNEL_ORDER) {
-      const summary = byChannel[ch];
-      const chEngines = (summary ? summary.engines : engines.filter((id) => ENGINES[id]?.kind === ch))
-        .filter((id) => r.summary.byEngine[id]);
-      if (!summary && !chEngines.length) continue;
-      if (summary) L.push(metricRow(CHANNEL_ALL_LABEL[ch], summary.metrics, nameWidth));
-      for (const id of chEngines) L.push(metricRow(SHORT[id], r.summary.byEngine[id]!, nameWidth));
-    }
-  } else {
-    L.push(metricRow("All engines", r.summary.overall, nameWidth));
-    for (const id of engines) L.push(metricRow(SHORT[id], r.summary.byEngine[id]!, nameWidth));
-  }
+  const rows = metricRows(r, byChannel, mixed);
+  for (const { name, metrics } of rows) L.push(metricRow(name, metrics, nameWidth));
+  L.push("", "Ranges in brackets are 95% Wilson intervals.", ...bootstrapLines(rows, false), ...kindLines(r, false));
 
   if (mixed) {
     for (const ch of CHANNEL_ORDER) {
@@ -251,26 +319,15 @@ export function formatVisibilityMarkdown(r: VisibilityReport): string {
   L.push(`Domain \`${domainsLabel(r)}\`, ${r.createdAt.slice(0, 10)}. ${countLine}${panelMeta}`, "");
   L.push("| | Mentioned | Cited | In sources | Avg position | Share of voice |", "|---|---|---|---|---|---|");
   const row = (name: string, m: VisibilityMetrics) => `| ${name} | ${rate(m.mentionRate)} | ${rate(m.citationRate)} | ${pct(m.sourceRate?.value)} | ${m.avgPosition ?? "n/a"} | ${pct(m.shareOfVoice)} |`;
-  const engineRow = (id: EngineId) => {
-    const info = r.engines.find((e) => e.id === id);
-    const versionSuffix = info?.cliVersion ? ` (${info.cliVersion})` : "";
-    const modelSuffix = info ? ` \`${info.model}\`` : "";
-    return row(`${ENGINES[id].label}${modelSuffix}${versionSuffix}`, r.summary.byEngine[id]!);
-  };
-  if (mixed) {
-    for (const ch of CHANNEL_ORDER) {
-      const summary = byChannel[ch];
-      const chEngines = (summary ? summary.engines : engines.filter((id) => ENGINES[id]?.kind === ch))
-        .filter((id) => r.summary.byEngine[id]);
-      if (!summary && !chEngines.length) continue;
-      if (summary) L.push(row(`**${CHANNEL_ALL_LABEL[ch]}**`, summary.metrics));
-      for (const id of chEngines) L.push(engineRow(id));
-    }
-  } else {
-    L.push(row("**All engines**", r.summary.overall));
-    for (const id of engines) L.push(engineRow(id));
+  const rows = metricRows(r, byChannel, mixed);
+  for (const { name, engine, metrics } of rows) {
+    const info = r.engines.find((e) => e.id === engine);
+    const label = info
+      ? `${ENGINES[info.id].label} \`${info.model}\`${info.cliVersion ? ` (${info.cliVersion})` : ""}`
+      : `**${name}**`;
+    L.push(row(label, metrics));
   }
-  L.push("", "Ranges in brackets are 95% intervals.");
+  L.push("", "Ranges in brackets are 95% Wilson intervals.", ...bootstrapLines(rows, true), ...kindLines(r, true));
   if (mixed) {
     for (const ch of CHANNEL_ORDER) {
       const competitors = byChannel[ch]?.metrics.answers ? byChannel[ch]?.competitors : undefined;

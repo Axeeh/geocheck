@@ -70,7 +70,10 @@ function recordFromCompleted(
     text: answer.text,
     citations: answer.citations,
     sources: answer.sources,
-    analysis: analyzeAnswer(answer, config),
+    analysis: analyzeAnswer(answer, config, {
+      prompt: job.prompt.text,
+      citationsConsulted: ENGINES[job.engine]?.kind !== "cli",
+    }),
   };
 }
 
