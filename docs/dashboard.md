@@ -19,32 +19,29 @@ geocheck serve --history-dir ./runs  # keep reports next to the project
 
 A path is treated as a folder only when it looks like a path and exists.
 
-## Two scores
+## What you see
 
-**SEO** answers: can Google and Bing crawl, index and understand the site?
-**GEO** answers: can AI answer engines (ChatGPT search, Perplexity, Claude,
-Google AI Overviews) fetch the pages, recognise the business and quote the
-content? A finding can cost points in one score or in both.
+- **Two scores.** SEO answers: can Google and Bing crawl, index and
+  understand the site? GEO answers: can AI answer engines (ChatGPT search,
+  Perplexity, Claude, Google AI Overviews) fetch the pages, recognise the
+  business and quote the content? Each is split into pillars, and a pillar
+  that could not be measured says so instead of showing 100.
+- **Findings with fixes.** Every finding says how many points it costs in
+  each score, why it matters and how to fix it, with a snippet to copy. The
+  reasons and fixes are in `src/advice.ts`, in English and Italian.
+- **Score simulation.** Tick findings as fixed and the scores are recomputed
+  in the browser with the same formula the audit uses, so the simulated
+  score is what the next audit would give if nothing else changed.
+- **Quick wins and history.** Filter for quick fixes or by effort, and
+  compare with the previous run of the same site.
+- **Pages and evidence.** A sortable table of audited pages, the checks
+  already passed, crawler rules, sitemap and structured data, plus JSON
+  export and a print layout.
 
-Each score is a weighted mean of pillars. A pillar starts at 100 and loses
-the penalty of every open finding that hits it:
-
-```
-pillar = max(0, round(100 - sum of penalties of open findings in the pillar))
-score  = round(sum over pillars of pillar * weight)
-```
-
-A page-scoped rule costs between half and all of its weight, depending on
-the share of audited pages it affects. The dashboard applies this exact
-formula in the browser when you tick findings as fixed, so the simulated
-score is the score the next audit would give if nothing else changed.
-
-The pillars, their weights and the impact of every rule are defined in
-`src/dual-score.ts`; the reasons and fixes in `src/advice.ts`; the rules
-themselves in [checks.md](checks.md).
-
-Like the legacy overall score, these are ways to compare a site with itself
-over time, not ranking factors.
+The interface is in English and Italian, with light and dark themes. How the
+scores are computed, with every pillar and rule weight:
+[scores.md](scores.md). Like the legacy overall score, they are for
+comparing a site with itself over time, not ranking factors.
 
 ## Privacy and safety
 

@@ -18,7 +18,10 @@
     "dist",
     "web",
     "docs/checks.md",
+    "docs/cli.md",
     "docs/dashboard.md",
+    "docs/library.md",
+    "docs/scores.md",
     "docs/visibility.md"
   ],
   "engines": {

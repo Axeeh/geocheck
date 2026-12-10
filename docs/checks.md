@@ -1,12 +1,19 @@
 # Checks
 
-Every issue geocheck reports has a stable id. Scope `site` means the rule
-fires once for the whole site; `page` means it fires per page and its score
-cost grows with the share of pages affected (see the README).
+Every issue geocheck reports has a stable id, used in JSON reports, baseline
+comparisons and the dashboard. Rules with a `:<bot>` suffix fire once per
+crawler.
 
-Severity describes the finding. In the legacy score, **info** costs zero.
-The dashboard uses separate SEO and GEO rule weights. Informational content
-heuristics can affect GEO. Training and user-fetch restrictions carry no penalty.
+- **Severity** describes the finding: `high`, `medium`, `low` or `info`.
+  `--fail-on` and `--fail-on-new` read it.
+- **Scope** `site` means the rule fires once for the whole site; `page`
+  means it fires per page, and its score cost grows with the share of pages
+  affected.
+- **Cost** is separate from severity. In the legacy overall score, `info`
+  costs nothing. The SEO and GEO scores have their own per-rule weights, so
+  an `info` content heuristic can still cost GEO points, while training and
+  user-fetch restrictions cost nothing anywhere. Every weight is in
+  [scores.md](scores.md).
 
 ## Crawl & index
 
@@ -88,23 +95,17 @@ heuristics can affect GEO. Training and user-fetch restrictions carry no penalty
 ## Interpretation and sources
 
 The audit follows internal links even with a sitemap, within `--max-pages`.
-Sitemap membership is recorded per page. Canonical targets are fetched once per
-unique same-origin HTTP(S) URL; foreign targets are flagged without fetching them.
-An audit is a sample when the page or sitemap-check limit is reached.
-
-The dashboard combines four SEO pillars (crawl 35%, on-page 30%, technical
-25%, local 10%) and five GEO pillars (access 35%, entity 25%, content 25%,
-attribution 12%, optional signals 3%). Each pillar starts at 100. Page-level
-penalties retain half their base weight and scale up to the full weight when
-all measured pages are affected. The audit rounds penalties to the nearest
-quarter-point so the dashboard can recompute the same score when a finding is
-marked fixed. The original CLI threshold uses the legacy score.
+Sitemap membership is recorded per page. Canonical targets are fetched once
+per unique same-origin HTTP(S) URL; foreign targets are flagged without
+fetching them. An audit is a sample when the page or sitemap-check limit is
+reached (see [cli.md](cli.md#which-pages-are-sampled)).
 
 - [Google robots.txt specification](https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec)
 - [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html)
 - [OpenAI crawler purposes](https://developers.openai.com/api/docs/bots)
 - [Anthropic crawler purposes](https://privacy.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler)
 
-Crawler access, content heuristics, and llms.txt presence do not prove citation
-by an answer engine. [Google's AI features guidance](https://developers.google.com/search/docs/appearance/ai-features)
-requires no special AI file or dedicated schema.
+Crawler access, content heuristics and llms.txt presence do not prove
+citation by an answer engine. [Google's AI features guidance](https://developers.google.com/search/docs/appearance/ai-features)
+requires no special AI file or dedicated schema. To measure citations, use
+`geocheck visibility` ([visibility.md](visibility.md)).

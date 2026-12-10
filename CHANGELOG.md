@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Documentation rewritten: the README is now a short overview, with the full
+  CLI reference in `docs/cli.md`, scoring in `docs/scores.md` (including the
+  per-rule SEO and GEO weights) and the TypeScript API in `docs/library.md`.
+  `docs/visibility.md` is reorganized around the workflow.
+
+### Fixed
+
+- Docs said the SEO and GEO scores scale a page-scoped rule up to its full
+  weight. Like the overall score, they scale it from half to twice its
+  weight, depending on the share of pages affected.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

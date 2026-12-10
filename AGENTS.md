@@ -7,9 +7,13 @@ setup steps). Public repo `github.com/Axeeh/geocheck`, published on npm as
 `@axeeh/geocheck` (binary: `geocheck`). Code, comments, docs and commit
 messages are in English.
 
-User view: `README.md`. Every rule: `docs/checks.md`. Dashboard:
-`docs/dashboard.md`. Visibility, logs, GA4: `docs/visibility.md`. HTML report
-design tokens: `DESIGN.md`.
+User docs: `README.md` (overview and quick start, links to the rest),
+`docs/cli.md` (every command, option, exit code, GitHub Action),
+`docs/checks.md` (every rule), `docs/scores.md` (overall, SEO and GEO
+formulas, pillar and rule weights), `docs/dashboard.md`, `docs/visibility.md`
+(visibility, logs, GA4), `docs/library.md` (TypeScript API). HTML report
+design tokens: `DESIGN.md`. Keep facts in one place: the README summarizes and
+links, it does not repeat option tables or formulas.
 
 ## Layout
 
@@ -46,6 +50,8 @@ design tokens: `DESIGN.md`.
   `.github/workflows/ci.yml` (push to `main` and PRs: typecheck, test, build
   and `node dist/cli.js --help` on Node 20/22/24),
   `.github/workflows/publish.yml` (see Release).
+- **Docs**: `README.md`, `docs/*.md`, `CONTRIBUTING.md`, `CHANGELOG.md`,
+  `DESIGN.md`. The `docs/` pages ship in the npm package.
 
 ## Commands
 
@@ -69,7 +75,7 @@ working as designed, never "site down".
 - **Never** create or push tags (`v*.*.*` or the floating Action tag `v0`),
   push to `origin`, or run `npm publish` unless the maintainer explicitly asks.
 - A version bump keeps `package.json`, the `version` default in `action.yml`,
-  `README.md` and `CHANGELOG.md` in sync.
+  the Action table in `docs/cli.md` and `CHANGELOG.md` in sync.
 
 ## Rules
 
@@ -116,10 +122,14 @@ working as designed, never "site down".
   `result.score.overall`, while the dashboard displays separate SEO and GEO
   scores (`dual-score.ts`) and recomputes them client-side from
   `Finding.impact` and pillar weights: a scoring change updates `dual-score.ts`,
-  `web/score.js` and the recompute test in `tests/report-dashboard.test.ts`
-  together.
-- Every new or changed rule needs a stable id, a row in `docs/checks.md`,
-  bilingual advice in `src/advice.ts` (enforced by tests) and a test.
+  `web/score.js`, the recompute test in `tests/report-dashboard.test.ts` and
+  `docs/scores.md` together.
+- Every new or changed rule needs a stable id, a row in `docs/checks.md`, a
+  row in the weights table of `docs/scores.md` (from `RULE_IMPACT`), bilingual
+  advice in `src/advice.ts` (enforced by tests) and a test.
+- A new CLI option goes in the help text and in `docs/cli.md`; a new public
+  export goes in `docs/library.md`; a new file under `docs/` goes in the
+  `files` list of `package.json`.
 - Tests, fixtures, docs and README use only synthetic data and reserved domains
   (`example.com`, `.example`).
 - No em dashes in docs or user-facing messages.

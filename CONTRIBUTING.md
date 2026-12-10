@@ -32,8 +32,10 @@ no network and finish in under a second.
 - An issue is a measurement: its message says what was seen and where. If
   something could not be measured (timeout, no answer), say so, never report
   it as missing.
-- A new rule needs a stable id, a row in `docs/checks.md`, bilingual advice in
-  `src/advice.ts` and a test.
+- A new rule needs a stable id, a row in `docs/checks.md`, its weights in
+  `docs/scores.md`, bilingual advice in `src/advice.ts` and a test.
+- A new CLI option or public export is documented in `docs/cli.md` or
+  `docs/library.md`. The README stays a short overview that links there.
 - Keep runtime dependencies at zero.
 - Add a test for every bug fix.
 - No em dashes in docs or messages.
@@ -41,7 +43,8 @@ no network and finish in under a second.
 ## Releasing (maintainers)
 
 1. Bump `version` in `package.json`, update the `version` default in
-   `action.yml`, and update `README.md` and `CHANGELOG.md`.
+   `action.yml` and in the Action table of `docs/cli.md`, and move the
+   `Unreleased` entries of `CHANGELOG.md` under the new version.
 2. Push `main`, then create and push an annotated release tag:
    `git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`.
    `.github/workflows/publish.yml` runs typecheck, tests and build, then
