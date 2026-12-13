@@ -6,8 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
 ### Added
 
+- `geocheck label` and `geocheck eval`: read the answers of a visibility
+  report, say who each one really names, and measure the precision and recall
+  of the matching, with every answer where they differ. `eval --config`
+  matches the saved answers again with other names and aliases, without
+  asking the engines. The labelling and evaluation functions are exported too.
 - AI visibility in the dashboard (`geocheck serve`): write the questions in a
   form or load a `visibility.json`, confirm the number of calls, follow the
   answers live, stop and resume. The report shows rates with their intervals,
@@ -26,6 +33,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Printing the dashboard from the dark theme gave black page margins and
+  unreadable notices. Paper always uses the light theme now.
 - The dashboard's skip link moved to the start page instead of the content.
 - Docs said the SEO and GEO scores scale a page-scoped rule up to its full
   weight. Like the overall score, they scale it from half to twice its

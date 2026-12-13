@@ -5,6 +5,8 @@ geocheck <url> [options]                     # audit a site
 geocheck serve [options]                     # local dashboard
 geocheck visibility <config.json> [options]  # ask AI engines your customers' questions
 geocheck visibility --init                   # print an example config
+geocheck label <report.json> [options]       # say who each saved answer really names
+geocheck eval <report.json> [options]        # how often the matching agrees with your labels
 geocheck logs <file...> [options]            # AI crawlers and assistant visits in server logs
 geocheck ga4                                 # regex and steps for a GA4 channel
 ```
@@ -141,6 +143,27 @@ API keys come only from the environment: `OPENAI_API_KEY`,
 `PERPLEXITY_API_KEY`, `GEMINI_API_KEY` (or `GOOGLE_API_KEY`),
 `ANTHROPIC_API_KEY`. See [visibility.md](visibility.md).
 
+## `geocheck label`
+
+| Option | Default | |
+|---|---|---|
+| `--labels <file>` | `<report>.labels.json` | Labels file to create or continue |
+| `--limit <n>` | | Show at most `n` answers this time |
+| `--engines <list>` | every engine in the report | Only the answers of these engines |
+| `--template` | | Ask nothing: write every unlabelled answer to the labels file, to fill in with an editor |
+
+## `geocheck eval`
+
+| Option | Default | |
+|---|---|---|
+| `--labels <file>` | `<report>.labels.json` | Labels to compare with |
+| `--config <file>` | | Match the saved answers again with this visibility config |
+| `--format <text\|md\|json>` | `text` | Output format |
+| `-o, --output <file>` | | Write the result to a file |
+
+Neither command calls an AI engine. See
+[visibility.md](visibility.md#checking-the-matching-by-hand).
+
 ## `geocheck logs`
 
 | Option | Default | |
@@ -161,7 +184,7 @@ does not connect to Google Analytics.
 |---|---|
 | `0` | Done |
 | `1` | An audit threshold was hit (`--fail-on`, `--min-score`, `--fail-on-new`) |
-| `2` | Nothing was measured: the site did not answer, bot protection hid everything, or no visibility engine answered |
+| `2` | Nothing was measured: the site did not answer, bot protection hid everything, no visibility engine answered, or there was no answer to label or compare |
 | `3` | Wrong usage |
 | `70` | Unexpected internal error |
 
@@ -187,6 +210,6 @@ report to the job summary.
 | `fail-on` | `high` | `high`, `medium`, `low` or `never` |
 | `min-score` | | Fail below this overall score (0-100) |
 | `max-pages` | `30` | Pages to parse |
-| `version` | `0.3.0` | npm version of `@axeeh/geocheck` |
+| `version` | `0.4.0` | npm version of `@axeeh/geocheck` |
 
 Output: `report`, the path of the Markdown report.
