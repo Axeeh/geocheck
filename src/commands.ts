@@ -344,15 +344,18 @@ function loadLabels(path: string, report: VisibilityReport): VisibilityLabels {
 /**
  * The real file behind a path, which may not exist yet. label and eval open every file through this
  * one: a relative symbolic link starts from the real folder it is in, while Windows starts from the
- * path as typed and, through a linked folder, opens another file or none.
+ * path as typed and, through a linked folder, opens another file or none. Folders are resolved by the
+ * system, because "linked/.." is the parent of the real folder on POSIX and of the link on Windows.
  */
 function realFile(path: string): string {
-  let file = resolve(path);
-  for (let hops = 0; hops < 40; hops++) {
-    if (existsSync(dirname(file))) file = join(realpathSync(dirname(file)), basename(file));
+  let file = path;
+  for (let hops = 0; hops <= 40; hops++) {
+    // A missing folder, or a path that can only be a folder: left as it is, for the system to refuse.
+    if (!existsSync(dirname(file)) || /(^|[\\/])\.{0,2}$/.test(file)) return file;
+    file = join(realpathSync.native(dirname(file)), basename(file));
     let next: string;
     try { next = readlinkSync(file); } catch { return file; }
-    file = resolve(dirname(file), next);
+    file = process.platform === "win32" ? resolve(dirname(file), next) : isAbsolute(next) ? next : `${dirname(file)}/${next}`;
   }
   throw new Error(`Too many symbolic links: ${path}`);
 }
@@ -432,7 +435,7 @@ export async function labelCommand(argv: string[]): Promise<number> {
     limit = v.limit === undefined ? undefined : positiveInt("limit", v.limit, 0);
     path = realFile(v.labels ?? labelsPathFor(positionals[0]));
     const folder = dirname(path);
-    if (!existsSync(folder)) throw new Error(`The folder of the labels file does not exist: ${folder}`);
+    if (!existsSync(folder)) throw new Error(`The folder of the labels file does not exist: ${resolve(folder)}`);
     labels = loadLabels(path, report);
   } catch (e) {
     return usage((e as Error).message, "label");

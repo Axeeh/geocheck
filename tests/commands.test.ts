@@ -227,8 +227,14 @@ describe("geocheck label and eval", () => {
       await writeFile(other, "mine");
       expect((await cli("eval", path, "--labels", join(latest, "labels.json"))).code).toBe(0);
       for (const output of [join(latest, "labels.json"), join(december, "labels.json"), join(dir, "measurements", "labels.json")]) {
-        expect((await cli("eval", path, "--labels", join(latest, "labels.json"), "-o", output)).stderr).toContain("would overwrite");
+        const refused = await cli("eval", path, "--labels", join(latest, "labels.json"), "-o", output);
+        expect(refused.code).toBe(3);
+        expect(refused.stderr).toContain("would overwrite");
       }
+      expect(JSON.parse(await readFile(join(dir, "measurements", "labels.json"), "utf8")).kind).toBe("visibility-labels");
+      // "latest/.." is the parent of the real folder on POSIX, and the folder of the link on Windows.
+      expect((await cli("eval", path, "--labels", join(latest, "labels.json"), "-o", `${latest}/../result.txt`)).code).toBe(0);
+      expect(await readdir(process.platform === "win32" ? dir : join(dir, "measurements"))).toContain("result.txt");
       expect(await readFile(other, "utf8")).toBe("mine");
       await rm(other);
       expect(await readdir(dir)).not.toContain("labels.json");
