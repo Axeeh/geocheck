@@ -34,9 +34,15 @@ export function labelQueue(report: VisibilityReport, engines?: EngineId[]): { id
   return [...byId].map(([id, answer]) => ({ id, answer })).sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
-/** Names of the competitors the report looked for. Before 0.3.0 one could have a site and no name: it is left out. */
+/**
+ * Competitor names, each once: two rivals with the same name and different sites cannot be told
+ * apart by a label. Before 0.3.0 one could have a site and no name: it is left out.
+ */
+const uniqueNames = (competitors: { name: string }[] | undefined) => [...new Set((competitors ?? []).map((c) => c.name).filter(Boolean))];
+
+/** Names of the competitors the report looked for. */
 export function reportCompetitors(report: VisibilityReport): string[] {
-  return (report.summary.competitors ?? []).map((c) => c.name).filter(Boolean);
+  return uniqueNames(report.summary.competitors);
 }
 
 export function createLabels(report: VisibilityReport, now = new Date()): VisibilityLabels {
@@ -86,8 +92,11 @@ export function readLabels(raw: unknown): VisibilityLabels {
   return raw as unknown as VisibilityLabels;
 }
 
-function assertSameDomain(report: VisibilityReport, other: { domain: string }, what: string): void {
-  if (other.domain !== report.domain) throw new Error(`The ${what} is for ${other.domain}, the report is for ${report.domain}.`);
+/** Labels say who an answer names, so they only make sense for the brand they were given for. */
+export function assertSameSubject(report: VisibilityReport, labels: Pick<VisibilityLabels, "brand" | "domain">): void {
+  if (labels.domain !== report.domain || labels.brand !== report.brand) {
+    throw new Error(`The labels file is for ${oneLine(labels.brand)} (${oneLine(labels.domain)}), the report is for ${oneLine(report.brand)} (${oneLine(report.domain)}).`);
+  }
 }
 
 /** Keeps line breaks and tabs, drops the control characters an answer could use to drive the terminal. */
@@ -95,12 +104,15 @@ export function printable(text: string): string {
   return text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
 }
 
+/** `printable`, on a single line. */
+export const oneLine = (text: string) => printable(text.replace(/\s+/g, " ")).trim();
+
 export interface LabelIO {
   /** Shows a question and resolves with the typed line, or null when the input is closed. */
   ask(question: string): Promise<string | null>;
   write(text: string): void;
-  /** Called after every label, so stopping at any point loses nothing. */
-  save(labels: VisibilityLabels): void;
+  /** Called with every label as soon as it is given, so stopping at any point loses nothing. */
+  save(label: AnswerLabel): void;
 }
 
 export interface LabelOptions {
@@ -109,36 +121,51 @@ export interface LabelOptions {
   limit?: number;
 }
 
+/** Adds or replaces labels by id. */
+export function mergeLabels(labels: VisibilityLabels, changed: AnswerLabel[], now = new Date()): VisibilityLabels {
+  const byId = new Map(labels.labels.map((l) => [l.id, l]));
+  for (const label of changed) byId.set(label.id, label);
+  return { ...labels, updatedAt: now.toISOString(), labels: [...byId.values()] };
+}
+
 /**
- * Shows the unlabelled answers one at a time and records who they name. The verdict of the
+ * Shows the answers still to label one at a time and records who they name. The verdict of the
  * matching is never shown: a label given after reading it would only confirm it.
+ *
+ * An answer is finished when the brand and every competitor have been asked about. A competitor
+ * question that was skipped is stored as null, one that was never reached has no entry.
  */
 export async function labelAnswers(
   report: VisibilityReport, existing: VisibilityLabels, io: LabelIO, options: LabelOptions = {},
 ): Promise<{ labels: VisibilityLabels; added: number; remaining: number }> {
-  assertSameDomain(report, existing, "labels file");
-  const queue = labelQueue(report, options.engines);
+  assertSameSubject(report, existing);
   const byId = new Map(existing.labels.map((l) => [l.id, l]));
-  const open = queue.filter(({ id }) => (byId.get(id)?.mentioned ?? null) === null);
-  const todo = open.slice(0, options.limit);
   const names = reportCompetitors(report);
-  const brand = printable(report.brand);
-  const done = new Set<string>();
+  const finished = (id: string) => {
+    const label = byId.get(id);
+    return Boolean(label) && label!.mentioned !== null && names.every((n) => Object.hasOwn(label!.competitors, n));
+  };
+  const open = labelQueue(report, options.engines).filter(({ id }) => !finished(id));
+  const todo = open.slice(0, options.limit);
+  const brand = oneLine(report.brand);
+  const seen = new Set<string>();
 
-  const snapshot = (): VisibilityLabels => ({ ...existing, updatedAt: new Date().toISOString(), labels: [...byId.values()] });
-  const record = (id: string, answer: AnswerRecord, given: Pick<AnswerLabel, "mentioned" | "competitors">) => {
-    byId.set(id, { ...labelFor(id, answer), ...byId.get(id), ...given, labeledAt: new Date().toISOString() });
-    done.add(id);
-    io.save(snapshot());
+  const record = (id: string, answer: AnswerRecord, given: Partial<Pick<AnswerLabel, "mentioned" | "competitors">>) => {
+    const label: AnswerLabel = { ...labelFor(id, answer), ...byId.get(id), ...given, labeledAt: new Date().toISOString() };
+    byId.set(id, label);
+    io.save(label);
   };
 
   let at = 0;
   ask: while (at < todo.length) {
     const { id, answer } = todo[at];
-    io.write(`\n${"-".repeat(72)}\nAnswer ${at + 1} of ${todo.length}  ${ENGINES[answer.engine].label}, run ${answer.run}\nQuestion: ${printable(answer.prompt)}\n\n${printable(answer.text).trim()}\n\n`);
+    io.write(`\n${"-".repeat(72)}\nAnswer ${at + 1} of ${todo.length}  ${ENGINES[answer.engine].label}, run ${answer.run}\nQuestion: ${oneLine(answer.prompt)}\n\n${printable(answer.text).trim()}\n\n`);
 
+    // The session stopped between the two questions last time: only the second one is left.
+    const brandKnown = !seen.has(id) && (byId.get(id)?.mentioned ?? null) !== null;
+    seen.add(id);
     let mentioned: boolean | "unsure" | undefined;
-    while (mentioned === undefined) {
+    while (!brandKnown && mentioned === undefined) {
       const typed = (await io.ask(`Does it name ${brand}? [y]es [n]o [u]nsure, [s]kip [b]ack [q]uit: `))?.trim().toLowerCase();
       if (typed === undefined || typed === "q") break ask;
       if (typed === "s") { at++; continue ask; }
@@ -151,25 +178,30 @@ export async function labelAnswers(
       else if (typed === "n") mentioned = false;
       else if (typed === "u") mentioned = "unsure";
     }
-    record(id, answer, { mentioned, competitors: {} });
+    if (mentioned !== undefined) record(id, answer, { mentioned });
 
     if (names.length) {
-      io.write(`\n${names.map((n, i) => `  ${i + 1}. ${printable(n)}`).join("\n")}\n`);
+      io.write(`\n${names.map((n, i) => `  ${i + 1}. ${oneLine(n)}`).join("\n")}\n`);
       while (true) {
         const typed = (await io.ask("Which of these does it name? Numbers separated by commas, 0 for none, [s]kip [b]ack [q]uit: "))?.trim().toLowerCase();
         if (typed === undefined || typed === "q") break ask;
         if (typed === "b") continue ask;
-        if (typed === "s") break;
+        if (typed === "s") {
+          const known = byId.get(id)?.competitors ?? {};
+          record(id, answer, { competitors: { ...Object.fromEntries(names.map((n) => [n, null])), ...known } });
+          break;
+        }
         const picked = typed.split(/[\s,]+/).filter(Boolean).map(Number);
         const none = picked.length === 1 && picked[0] === 0;
         if (!picked.length || (!none && picked.some((n) => !Number.isInteger(n) || n < 1 || n > names.length))) continue;
-        record(id, answer, { mentioned, competitors: Object.fromEntries(names.map((n, i) => [n, picked.includes(i + 1)])) });
+        record(id, answer, { competitors: { ...byId.get(id)?.competitors, ...Object.fromEntries(names.map((n, i) => [n, picked.includes(i + 1)])) } });
         break;
       }
     }
     at++;
   }
-  return { labels: snapshot(), added: done.size, remaining: open.length - done.size };
+  const added = open.filter(({ id }) => finished(id)).length;
+  return { labels: { ...existing, updatedAt: new Date().toISOString(), labels: [...byId.values()] }, added, remaining: open.length - added };
 }
 
 interface Decision { answer: LabelableAnswer; id: string; name: string; entity: "brand" | "competitor"; tool: boolean; label: boolean }
@@ -191,7 +223,7 @@ function score(decisions: Decision[]): MatchScore {
 
 /** The part of the answer around the name when it is written as is, else its beginning. On one line. */
 function excerpt(text: string, name: string): string {
-  const line = printable(text).replace(/\s+/g, " ").trim();
+  const line = oneLine(text);
   const chars = [...line];
   if (chars.length <= EXCERPT) return line;
   const found = line.toLowerCase().indexOf(name.toLowerCase());
@@ -212,10 +244,10 @@ export interface EvaluateOptions {
 /** Pure: compares the matching with the labels. API engines and CLI agents are never pooled. */
 export function evaluateLabels(report: VisibilityReport, labels: VisibilityLabels, options: EvaluateOptions = {}): LabelEvaluation {
   const { config } = options;
-  assertSameDomain(report, labels, "labels file");
-  if (config) assertSameDomain(report, config, "config");
+  assertSameSubject(report, labels);
+  if (config && config.domain !== report.domain) throw new Error(`The config is for ${config.domain}, the report is for ${oneLine(report.domain)}.`);
   const brand = config?.brand ?? report.brand;
-  const names = config ? (config.competitors ?? []).map((c) => c.name).filter(Boolean) : reportCompetitors(report);
+  const names = config ? uniqueNames(config.competitors) : reportCompetitors(report);
   const queue = labelQueue(report);
   const byId = new Map(labels.labels.map((l) => [l.id, l]));
   const verdict = (answer: LabelableAnswer): AnswerAnalysis | undefined => config

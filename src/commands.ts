@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
@@ -8,7 +9,7 @@ import { analyzeLogFiles, formatLogsMarkdown, formatLogsText } from "./logs.js";
 import { compareVisibility } from "./visibility/analyze.js";
 import { API_ENGINE_IDS, CLI_ENGINE_IDS, computePanelHash, ENGINE_IDS, EXAMPLE_CONFIG, readVisibilityConfig } from "./visibility/config.js";
 import { ENGINES, engineKey, resolveLocationMode } from "./visibility/engines.js";
-import { createLabels, evaluateLabels, labelAnswers, labelQueue, labelTemplate, readLabels, type LabelIO } from "./visibility/labels.js";
+import { assertSameSubject, createLabels, evaluateLabels, labelAnswers, labelQueue, labelTemplate, mergeLabels, oneLine, readLabels, type LabelIO } from "./visibility/labels.js";
 import { formatEvaluationMarkdown, formatEvaluationText } from "./visibility/label-report.js";
 import { engineMissing, engineReady } from "./visibility/ready.js";
 import { CHANNEL_LABEL, formatVisibilityMarkdown, formatVisibilityText } from "./visibility/report.js";
@@ -134,6 +135,14 @@ function canonicalPath(target: string): string {
   }
   const combined = tail.length ? join(resolvedBase, ...tail) : resolvedBase;
   return process.platform === "win32" ? stripWinExtendedPrefix(combined).toLowerCase() : combined;
+}
+
+/** Whether two paths lead to one file: the same path under another spelling, a symbolic link or a hard link. */
+function isSameFile(a: string, b: string): boolean {
+  if (canonicalPath(a) === canonicalPath(b)) return true;
+  if (!existsSync(a) || !existsSync(b)) return false;
+  const [x, y] = [statSync(a, { bigint: true }), statSync(b, { bigint: true })];
+  return x.ino !== 0n && x.ino === y.ino && x.dev === y.dev;
 }
 
 function isSameOrInside(parent: string, child: string): boolean {
@@ -297,8 +306,8 @@ Read the answers saved in a visibility report and say who each one really
 names. geocheck eval then measures how often the text matching is right.
 
 The answers come in a fixed shuffled order and the verdict of the matching is
-not shown, so your labels stay independent and a partial set is still a fair
-sample. Every label is saved at once: stop with q or Ctrl+C, run the same
+not shown, so your labels stay independent. A partial set is a fair sample
+too, unless you skip answers because they are hard. Every label is saved at once: stop with q or Ctrl+C, run the same
 command to go on. No AI engine is called.
 
 Options
@@ -316,11 +325,45 @@ function readReportFile(path: string): VisibilityReport {
   return readVisibilityReport(raw && typeof raw === "object" && raw.report ? raw.report : raw);
 }
 
+const LOCK_WAIT_MS = 5_000;
+
 const labelsPathFor = (reportPath: string) => `${reportPath.replace(/\.json$/i, "")}.labels.json`;
 
-function saveLabels(path: string, labels: VisibilityLabels): void {
-  writeFileSync(`${path}.tmp`, JSON.stringify(labels, null, 2) + "\n");
-  renameSync(`${path}.tmp`, path);
+/** The labels on disk now, or an empty set for this report. Throws when they belong to something else. */
+function loadLabels(path: string, report: VisibilityReport): VisibilityLabels {
+  if (!existsSync(path)) return createLabels(report);
+  const labels = readLabels(readJson(path, "Labels file"));
+  assertSameSubject(report, labels);
+  return labels;
+}
+
+/**
+ * Applies a change to the labels on disk and replaces the file in one step, through a new file of
+ * its own. Another session or an editor may have added labels since this one started, so they are
+ * read again under a lock held only for this moment. A symbolic link keeps pointing to its file.
+ */
+function updateLabels(path: string, report: VisibilityReport, change: (labels: VisibilityLabels) => VisibilityLabels): VisibilityLabels {
+  const target = existsSync(path) ? realpathSync(path) : path;
+  const lock = `${target}.lock`;
+  for (let waited = 0; ; waited += 20) {
+    try { writeFileSync(lock, String(process.pid), { flag: "wx" }); break; } catch (e) {
+      // Windows answers EPERM while the other session is removing its lock.
+      if (!["EEXIST", "EPERM"].includes((e as NodeJS.ErrnoException).code ?? "") || waited >= LOCK_WAIT_MS) {
+        throw new Error(`Could not save ${path}: ${existsSync(lock) ? `${lock} exists. If no other geocheck label is running, delete it.` : (e as Error).message}`);
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  }
+  const temporary = `${target}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    const labels = change(loadLabels(path, report));
+    writeFileSync(temporary, JSON.stringify(labels, null, 2) + "\n", { flag: "wx" });
+    renameSync(temporary, target);
+    return labels;
+  } finally {
+    rmSync(temporary, { force: true });
+    rmSync(lock, { force: true });
+  }
 }
 
 /** Lines typed or piped on stdin, one per question. Ctrl+C, Ctrl+D and the end of a pipe close it. */
@@ -367,8 +410,8 @@ export async function labelCommand(argv: string[]): Promise<number> {
     engines = v.engines === undefined ? undefined : parseEngines(v.engines);
     limit = v.limit === undefined ? undefined : positiveInt("limit", v.limit, 0);
     path = v.labels ?? labelsPathFor(positionals[0]);
-    labels = existsSync(path) ? readLabels(readJson(path, "Labels file")) : createLabels(report);
-    if (labels.domain !== report.domain) throw new Error(`The labels file is for ${labels.domain}, the report is for ${report.domain}.`);
+    if (!existsSync(dirname(resolve(path)))) throw new Error(`The folder of the labels file does not exist: ${dirname(resolve(path))}`);
+    labels = loadLabels(path, report);
   } catch (e) {
     return usage((e as Error).message, "label");
   }
@@ -378,16 +421,17 @@ export async function labelCommand(argv: string[]): Promise<number> {
   }
   const next = `geocheck eval ${positionals[0]}${v.labels ? ` --labels ${path}` : ""}`;
   if (v.template) {
-    const filled = labelTemplate(report, labels, engines);
-    saveLabels(path, filled);
-    process.stdout.write(`${filled.labels.length - labels.labels.length} answers added to ${path}\nSet "mentioned" to true, false or "unsure", and each competitor to true or false. Then run: ${next}\n`);
+    let before = 0;
+    const filled = updateLabels(path, report, (current) => { before = current.labels.length; return labelTemplate(report, current, engines); });
+    process.stdout.write(`${filled.labels.length - before} answers added to ${path}\nSet "mentioned" to true, false or "unsure", and each competitor to true or false. Then run: ${next}\n`);
     return EXIT.ok;
   }
   process.stdout.write(`Say who each answer names. Count any way of naming the business, misspelled or by its site too. Do not count the same word used for something else.\nLabels are saved in ${path}\n`);
   const reader = lineReader();
   try {
     const { added, remaining } = await labelAnswers(report, labels, {
-      ask: reader.ask, write: (text) => process.stdout.write(text), save: (current) => saveLabels(path, current),
+      ask: reader.ask, write: (text) => process.stdout.write(text),
+      save: (label) => { updateLabels(path, report, (current) => mergeLabels(current, [label])); },
     }, { engines, limit });
     process.stdout.write(`\n${added} answers labelled, ${remaining} left.${added ? ` See the result with: ${next}` : ""}\n`);
   } finally {
@@ -429,7 +473,7 @@ export async function evalCommand(argv: string[], version: string): Promise<numb
     if (!["text", "md", "json"].includes(v.format!)) throw new Error(`--format must be text, md or json, got "${v.format}"`);
     const path = v.labels ?? labelsPathFor(positionals[0]);
     const inputs = [positionals[0], path, ...(v.config ? [v.config] : [])];
-    if (v.output && inputs.some((p) => canonicalPath(p) === canonicalPath(v.output!))) throw new Error(`--output would overwrite ${v.output}, which this command reads.`);
+    if (v.output && inputs.some((p) => isSameFile(p, v.output!))) throw new Error(`--output would overwrite ${v.output}, which this command reads.`);
     const report = readReportFile(positionals[0]);
     if (!existsSync(path)) throw new Error(`Labels file not found: ${path}. Create it with: geocheck label ${positionals[0]}`);
     const labels = readLabels(readJson(path, "Labels file"));
@@ -440,7 +484,7 @@ export async function evalCommand(argv: string[], version: string): Promise<numb
       return EXIT.nothing;
     }
     const text = v.format === "json" ? JSON.stringify(result, null, 2) : v.format === "md" ? formatEvaluationMarkdown(result) : formatEvaluationText(result);
-    emit(text, v.output, `${result.brand}: ${result.counts.labeled} labelled answers, ${result.disagreements.length} differences with the matching.`);
+    emit(text, v.output, `${oneLine(result.brand)}: ${result.counts.labeled} labelled answers, ${result.disagreements.length} differences with the matching.`);
     return EXIT.ok;
   } catch (e) {
     return usage((e as Error).message, "eval");

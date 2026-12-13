@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -150,7 +150,46 @@ describe("geocheck label and eval", () => {
     const before = await readFile(labels, "utf8");
     expect((await cli("eval", path, "-o", labels)).code).toBe(3);
     expect((await cli("label", path, "--labels", path)).code).toBe(3);
+    // A second name of the labels file is still the labels file.
+    const alias = join(dir, "alias.json");
+    await link(labels, alias);
+    expect((await cli("eval", path, "-o", alias)).code).toBe(3);
     expect(await readFile(labels, "utf8")).toBe(before);
+  }, 30_000);
+  it("never writes over the report and keeps labels added by someone else meanwhile", async () => {
+    const parsed = readVisibilityConfig({ ...config, competitors: [] });
+    const engines = ["codex", "claude-code"] as const;
+    const results = engines.map((engine): AnswerRecord => ({
+      prompt: "best bakery", engine, model: "m", run: 1, ok: true, text: "Corner.", citations: [], sources: [],
+      analysis: analyzeAnswer({ text: "Corner.", citations: [], sources: [] }, parsed),
+    }));
+    const report = JSON.stringify({
+      tool: "geocheck", kind: "visibility", version: "0.4.0", createdAt: "2026-12-01T10:00:00.000Z", brand: "Corner", domain: "corner.example",
+      runs: 1, engines: engines.map((id) => ({ id, model: "m" })), prompts: ["best bakery"], results, summary: summarize(results, parsed, [...engines]),
+    });
+    const path = join(dir, "notes.json.tmp");
+    const labels = join(dir, "notes.json");
+    await writeFile(path, report);
+
+    // Both sessions read the empty file before either of them writes.
+    const open = (engine: string) => {
+      const child = spawn(process.execPath, ["--import", "tsx", fileURLToPath(new URL("../src/cli.ts", import.meta.url)), "label", path, "--labels", labels, "--engines", engine], { env });
+      const ready = new Promise<void>((done) => { let out = ""; child.stdout.on("data", (d) => { out += d; if (out.includes("Does it name")) done(); }); });
+      const closed = new Promise<number | null>((done) => child.on("close", done));
+      return { child, ready, closed };
+    };
+    const [a, b] = engines.map(open);
+    await Promise.all([a.ready, b.ready]);
+    a.child.stdin.end("y\n");
+    expect(await a.closed).toBe(0);
+    b.child.stdin.end("n\n");
+    expect(await b.closed).toBe(0);
+
+    const saved = JSON.parse(await readFile(labels, "utf8")) as { labels: { engine: string; mentioned: boolean }[] };
+    expect(Object.fromEntries(saved.labels.map((l) => [l.engine, l.mentioned]))).toEqual({ codex: true, "claude-code": false });
+    expect(await readFile(path, "utf8")).toBe(report);
+    expect((await cli("label", path, "--labels", join(dir, "missing", "labels.json"))).code).toBe(3);
+    expect((await readdir(dir)).filter((f) => f.startsWith("notes."))).toEqual(["notes.json", "notes.json.tmp"]);
   }, 30_000);
   it("rejects wrong usage", async () => {
     expect((await cli("label")).code).toBe(3);

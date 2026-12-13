@@ -340,9 +340,9 @@ export interface AnswerLabel {
   prompt: string;
   promptId?: string;
   run: number;
-  /** Whether the answer names the brand. null: not labelled yet. "unsure": read, and left out of every rate. */
+  /** Whether the answer names the brand. null: not labelled yet. "unsure": read, and left out of the brand's rates. */
   mentioned: boolean | "unsure" | null;
-  /** Competitor name to whether the answer names it. A missing name or null is not labelled. */
+  /** Competitor name to whether the answer names it. null: asked and skipped. A missing name was never asked. Neither counts. */
   competitors: Record<string, boolean | null>;
   labeledAt?: string;
   /** The answer text, only in files written by `geocheck label --template`. */

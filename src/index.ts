@@ -16,7 +16,7 @@ export { askEngine, ENGINES, resolveLocationMode } from "./visibility/engines.js
 export { detectCliVersion } from "./visibility/cli-engines.js";
 export { openVisibilityStore, recordFilename, VisibilityStoreError } from "./visibility/store.js";
 export { formatVisibilityText, formatVisibilityMarkdown } from "./visibility/report.js";
-export { answerId, createLabels, evaluateLabels, labelAnswers, labelQueue, labelTemplate, readLabels } from "./visibility/labels.js";
+export { answerId, createLabels, evaluateLabels, labelAnswers, labelQueue, labelTemplate, mergeLabels, readLabels } from "./visibility/labels.js";
 export type { EvaluateOptions, LabelIO, LabelOptions } from "./visibility/labels.js";
 export { formatEvaluationText, formatEvaluationMarkdown } from "./visibility/label-report.js";
 export { parseLogLine, analyzeLogEntries, analyzeLogFiles, formatLogsText, formatLogsMarkdown } from "./logs.js";

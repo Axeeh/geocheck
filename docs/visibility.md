@@ -308,9 +308,12 @@ geocheck eval 2026-12.json --config visibility-v2.json   # try other names and a
 
 The report is one saved with `--format json`, or downloaded from the
 dashboard. Labels go to `2026-12.labels.json`, saved after every answer, so
-you can stop and go on later. Answers come in a fixed shuffled order, which
-makes a partial set a fair sample, and the verdict of the matching is never
-shown while you label. To label in an editor instead, `--template` writes
+you can stop and go on later. The verdict of the matching is never shown
+while you label. Answers come in a fixed shuffled order, so the first ones
+are a fair sample of the rest, unless you skip answers because they are
+hard: use `u` (unsure) for those, and the result says how many there were. An
+unsure answer is left out of your rates, and still counts for the
+competitors you marked. To label in an editor instead, `--template` writes
 every answer with empty labels.
 
 | In the result | Meaning |
@@ -329,8 +332,8 @@ domain, so a new alias can be tested before the next paid run. A competitor
 is compared only under the exact name it had when you labelled.
 
 Labels identify an answer by its engine, question, run and text. A labels
-file can hold answers of several reports, and `eval` uses those that belong
-to the report you pass.
+file can hold answers of several reports about the same brand and domain, and
+`eval` uses those that belong to the report you pass.
 
 ### Rules it follows
 

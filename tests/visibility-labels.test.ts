@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { analyzeAnswer, summarize } from "../src/visibility/analyze.js";
 import { readVisibilityConfig } from "../src/visibility/config.js";
 import { formatEvaluationMarkdown, formatEvaluationText } from "../src/visibility/label-report.js";
-import { answerId, createLabels, evaluateLabels, labelAnswers, labelQueue, labelTemplate, readLabels, type LabelIO } from "../src/visibility/labels.js";
+import { answerId, createLabels, evaluateLabels, labelAnswers, labelQueue, labelTemplate, mergeLabels, readLabels, type LabelIO } from "../src/visibility/labels.js";
 import type { AnswerLabel, AnswerRecord, EngineId, VisibilityConfig, VisibilityLabels, VisibilityReport } from "../src/visibility/types.js";
 
 // "Corner" is a brand made of a common word: the matching counts every corner.
@@ -36,7 +36,7 @@ const file = (labels: AnswerLabel[], r = all): VisibilityLabels => ({ ...createL
 
 /** Types the given lines, then closes the input. Keeps what was shown and saved. */
 function typing(...lines: string[]) {
-  const out = { shown: "", saves: [] as VisibilityLabels[] };
+  const out = { shown: "", saves: [] as AnswerLabel[] };
   const io: LabelIO = {
     ask: async (q) => { out.shown += q; return lines.length ? lines.shift()! : null; },
     write: (t) => { out.shown += t; },
@@ -72,26 +72,35 @@ describe("labelling answers", () => {
       { "Other Bakery": true, "Bread Co": true }, { "Other Bakery": false, "Bread Co": true },
     ]);
     expect(labels.labels.map((l) => l.id)).toEqual(labelQueue(all).map((q) => q.id));
-    expect(out.saves.at(-1)!.labels).toEqual(labels.labels);
+    expect(mergeLabels(createLabels(all), out.saves).labels).toEqual(labels.labels);
     expect(readLabels(JSON.parse(JSON.stringify(labels)))).toEqual(labels);
     expect(out.shown).not.toMatch(/mentioned|counted|verdict/i);
   });
   it("keeps what was labelled when the input closes, and goes on from there", async () => {
     const first = typing("y", "0", "n");
     const stopped = await labelAnswers(all, createLabels(all), first.io);
-    expect(stopped).toMatchObject({ added: 2, remaining: 2 });
+    expect(stopped).toMatchObject({ added: 1, remaining: 3 });
     expect(stopped.labels.labels[1]).toMatchObject({ mentioned: false, competitors: {} });
-    const second = typing("y", "s", "q");
+    // The brand was already answered: only the competitors are asked, and a skipped question is not asked again.
+    const second = typing("2", "y", "s", "q");
     const resumed = await labelAnswers(all, stopped.labels, second.io);
-    expect(resumed).toMatchObject({ added: 1, remaining: 1 });
-    expect(resumed.labels.labels.slice(0, 2)).toEqual(stopped.labels.labels);
-    expect(second.out.shown).toContain("Answer 1 of 2");
+    expect(resumed).toMatchObject({ added: 2, remaining: 1 });
+    expect(resumed.labels.labels[0]).toEqual(stopped.labels.labels[0]);
+    expect(resumed.labels.labels[1]).toMatchObject({ mentioned: false, competitors: { "Other Bakery": false, "Bread Co": true } });
+    expect(resumed.labels.labels[2]).toMatchObject({ mentioned: true, competitors: { "Other Bakery": null, "Bread Co": null } });
+    expect(second.out.shown).toContain("Answer 1 of 3");
+    expect((await labelAnswers(all, resumed.labels, typing().io)).remaining).toBe(1);
   });
   it("skips, goes back, corrects and respects the limit", async () => {
     const { io } = typing("b", "s", "b", "y", "b", "n", "0", "y", "0");
     const { labels, added, remaining } = await labelAnswers(all, createLabels(all), io, { limit: 2 });
     expect({ added, remaining }).toEqual({ added: 2, remaining: 2 });
     expect(labels.labels.map((l) => l.mentioned)).toEqual([false, true]);
+  });
+  it("keeps the competitors already given when the brand is answered again", async () => {
+    const { labels } = await labelAnswers(all, createLabels(all), typing("y", "1", "b", "n", "q").io);
+    expect(labels.labels).toHaveLength(1);
+    expect(labels.labels[0]).toMatchObject({ mentioned: false, competitors: { "Other Bakery": true, "Bread Co": false } });
   });
   it("strips terminal control sequences from answers", async () => {
     const r = report([answer("best bakery", "Go\u001b]0;owned\u0007 to\u001b[2J Corner\r\n\tnow\u009b31m")]);
@@ -102,6 +111,8 @@ describe("labelling answers", () => {
   });
   it("refuses the labels of another domain", async () => {
     await expect(labelAnswers(all, { ...createLabels(all), domain: "other.example" }, typing().io)).rejects.toThrow("other.example");
+    await expect(labelAnswers(all, { ...createLabels(all), brand: "Sister Brand" }, typing().io)).rejects.toThrow("Sister Brand");
+    expect(() => evaluateLabels(all, { ...file([label(GOOD, true)]), brand: "Sister Brand" })).toThrow("Sister Brand");
   });
 });
 
@@ -177,6 +188,33 @@ describe("evaluating the matching", () => {
     expect(e.channels[0].brand).toMatchObject({ precision: null, recall: null, agreement: { value: 1 } });
     expect(formatEvaluationText(e)).toContain("n/a");
     expect(evaluateLabels(all, file([])).channels).toEqual([]);
+  });
+  it("counts two competitors with the same name once", () => {
+    const cfg = readVisibilityConfig({ ...config, competitors: [{ name: "Rival", domain: "rival.example" }, { name: "Rival", domain: "rival-two.example" }] });
+    const a = answer("best bakery", "Ask Rival.", "openai", 1, cfg);
+    const r = report([a], cfg);
+    const labels = file([label(a, false, { Rival: false })], r);
+    for (const e of [evaluateLabels(r, labels), evaluateLabels(r, labels, { config: cfg })]) {
+      expect(e.channels[0].competitors.map((c) => [c.name, c.labeled])).toEqual([["Rival", 1]]);
+      expect(e.disagreements).toHaveLength(1);
+    }
+  });
+  it("keeps competitor labels of an answer whose brand is unsure", () => {
+    const e = evaluateLabels(all, file([label(GOOD, "unsure", { "Other Bakery": true }), label(NONE, false)]));
+    expect(e.channels[0].brand.labeled).toBe(1);
+    expect(e.channels[0].competitors.map((c) => c.labeled)).toEqual([1]);
+    expect(formatEvaluationText(e)).toContain("1 more marked unsure and left out of the rates of Corner");
+  });
+  it("prints report fields as plain text, whoever edited them", () => {
+    const bad = "q\u001b[2J\nForged line | <b>x</b> `code`";
+    const a = { ...answer("best bakery", "Corner."), prompt: bad };
+    const r = { ...report([a]), domain: bad, version: bad };
+    const e = evaluateLabels(r, file([label(a, false)], r));
+    for (const out of [formatEvaluationText(e), formatEvaluationMarkdown(e)]) {
+      expect(out).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/);
+      expect(out).not.toMatch(/^Forged/m);
+    }
+    expect(formatEvaluationMarkdown(e)).not.toMatch(/(?<!\\)(<b>|`code)/);
   });
   it("works with names in any script, inherited object keys included", () => {
     const cfg = readVisibilityConfig({ brand: "パン工房", domain: "例え.example", language: "ja-JP", competitors: [{ name: "constructor" }, { name: "Пекарня" }], prompts: ["おすすめのパン屋"] });

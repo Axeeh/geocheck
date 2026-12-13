@@ -1,3 +1,4 @@
+import { oneLine } from "./labels.js";
 import { CHANNEL_LABEL, rate, SHORT } from "./report.js";
 import type { LabelChannelScore, LabelDisagreement, LabelEvaluation, MatchScore } from "./types.js";
 
@@ -18,7 +19,7 @@ const HEADERS = ["Labelled", "Precision", "Recall", "Named (matching)", "Named (
 
 function intro(e: LabelEvaluation): string {
   const { labeled, unsure, answers } = e.counts;
-  return `${labeled} of ${answers} answers labelled${unsure ? `, ${unsure} more marked unsure and left out` : ""}. ` +
+  return `${labeled} of ${answers} answers labelled${unsure ? `, ${unsure} more marked unsure and left out of the rates of ${e.brand}` : ""}. ` +
     (e.matching === "config" ? "The saved answers were matched again with the config." : `Verdicts as saved in the report (geocheck ${e.reportVersion}).`);
 }
 
@@ -40,26 +41,26 @@ function notes(e: LabelEvaluation): string[] {
 }
 
 export function formatEvaluationText(e: LabelEvaluation): string {
-  const L = [`geocheck eval  ${e.brand} (${e.domain})  report of ${e.reportDate.slice(0, 10)}`, intro(e)];
+  const L = [oneLine(`geocheck eval  ${e.brand} (${e.domain}), report of ${e.reportDate.slice(0, 10)}`), oneLine(intro(e))];
   for (const c of e.channels) {
-    const list = rows(e, c);
+    const list = rows(e, c).map((r) => ({ ...r, name: oneLine(r.name) }));
     const width = Math.max(12, ...list.map((r) => r.name.length));
     const line = (name: string, values: string[]) => [name.padEnd(width), values[0].padEnd(8), ...values.slice(1).map((v) => v.padEnd(17))].join("  ").trimEnd();
     L.push("", CHANNEL_LABEL[c.channel], line("", HEADERS), ...list.map((r) => line(r.name, cells(r.score))));
   }
   L.push("", e.disagreements.length ? `Where the matching and the labels differ (${e.disagreements.length})` : "The matching agrees with every label.");
   for (const d of e.disagreements) {
-    L.push(`  ${ERROR_LABEL[d.error]}: ${d.name}  ${SHORT[d.engine]}, run ${d.run}: ${d.prompt}`, `    ${d.excerpt}`);
+    L.push(`  ${ERROR_LABEL[d.error]}: ${oneLine(d.name)}  ${SHORT[d.engine]}, run ${d.run}: ${oneLine(d.prompt)}`, `    ${oneLine(d.excerpt)}`);
   }
-  L.push("", "Notes", ...notes(e).map((n) => `  - ${n}`));
+  L.push("", "Notes", ...notes(e).map((n) => `  - ${oneLine(n)}`));
   return L.join("\n");
 }
 
-/** Answers are other people's text: no table break, no HTML, no link or image to load. */
-const md = (text: string) => text.replace(/\s+/g, " ").replace(/[\\`*_[\]<>|!#]/g, "\\$&");
+/** Reports can be edited and answers are other people's text: no table break, no HTML, no link or image to load. */
+const md = (text: string) => oneLine(text).replace(/[\\`*_[\]<>|!#]/g, "\\$&");
 
 export function formatEvaluationMarkdown(e: LabelEvaluation): string {
-  const L = [`# Matching check: ${md(e.brand)}`, "", `Domain \`${e.domain}\`, report of ${e.reportDate.slice(0, 10)}. ${intro(e)}`];
+  const L = [`# Matching check: ${md(e.brand)}`, "", `Domain ${md(e.domain)}, report of ${md(e.reportDate.slice(0, 10))}. ${md(intro(e))}`];
   for (const c of e.channels) {
     L.push("", `## ${CHANNEL_LABEL[c.channel]}`, "", `| | ${HEADERS.join(" | ")} |`, "|---|---:|---|---|---|---|",
       ...rows(e, c).map((r) => `| ${md(r.name)} | ${cells(r.score).join(" | ")} |`));

@@ -97,7 +97,7 @@ computed and [checks.md](checks.md) for every issue id.
 | Export | |
 |---|---|
 | `labelQueue`, `answerId` | The answers of a report in labelling order, and their ids |
-| `createLabels`, `labelTemplate`, `readLabels` | Start, pre-fill and validate a labels file |
+| `createLabels`, `labelTemplate`, `mergeLabels`, `readLabels` | Start, pre-fill, update and validate a labels file |
 | `labelAnswers(report, labels, io, options)` | The labelling session behind `geocheck label`, with injected input and output |
 | `evaluateLabels(report, labels, { config })` | Precision, recall and disagreements per channel, engine and competitor |
 | `formatEvaluationText`, `formatEvaluationMarkdown` | Render a `LabelEvaluation` |
