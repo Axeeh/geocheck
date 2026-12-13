@@ -222,6 +222,15 @@ describe("geocheck label and eval", () => {
       expect((await typed("y\n1\n", "label", path, "--labels", join(latest, "labels.json"))).code).toBe(0);
       expect(JSON.parse(await readFile(join(dir, "measurements", "labels.json"), "utf8")).labels).toMatchObject([{ mentioned: true, competitors: { "Other Bakery": true } }]);
       expect((await cli("eval", path, "--labels", join(latest, "labels.json"))).code).toBe(0);
+      // Windows would open this one, next to the linked folder.
+      const other = join(dir, "labels.json");
+      await writeFile(other, "mine");
+      expect((await cli("eval", path, "--labels", join(latest, "labels.json"))).code).toBe(0);
+      for (const output of [join(latest, "labels.json"), join(december, "labels.json"), join(dir, "measurements", "labels.json")]) {
+        expect((await cli("eval", path, "--labels", join(latest, "labels.json"), "-o", output)).stderr).toContain("would overwrite");
+      }
+      expect(await readFile(other, "utf8")).toBe("mine");
+      await rm(other);
       expect(await readdir(dir)).not.toContain("labels.json");
       expect((await lstat(join(december, "labels.json"))).isSymbolicLink()).toBe(true);
     }
