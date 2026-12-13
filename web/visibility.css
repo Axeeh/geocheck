@@ -289,6 +289,14 @@ textarea::placeholder {
   border-radius: var(--radius-md);
 }
 
+.vis-notice > a.btn {
+  margin-top: 0.75rem;
+}
+
+.start-hero .vis-notice {
+  margin-top: 1rem;
+}
+
 .vis-notice h2 {
   margin-bottom: 0.3rem;
   font-size: 1.2rem;
@@ -554,6 +562,12 @@ textarea::placeholder {
   border-radius: 50%;
 }
 
+/* An incomplete measurement */
+.vis-trend-dot.is-partial {
+  background: var(--paper);
+  border-color: var(--geo-accent);
+}
+
 /* Comparison */
 .vis-changes {
   list-style: none;
@@ -634,8 +648,13 @@ textarea::placeholder {
   overflow-wrap: anywhere;
 }
 
-.vis-question-count {
+.vis-question-counts {
   grid-column: 2;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.vis-question-count {
   color: var(--muted);
   font-size: 0.92rem;
   font-variant-numeric: tabular-nums;
@@ -736,8 +755,9 @@ textarea::placeholder {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
-  .vis-question-count {
+  .vis-question-counts {
     grid-column: auto;
+    text-align: right;
   }
 
   .vis-question-body {

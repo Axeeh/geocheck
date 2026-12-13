@@ -70,6 +70,10 @@ export const VISIBILITY_DICT = {
     visLoadReport: "Open a saved report",
     visFilesHint: "Files of the geocheck visibility command: the config, or a report saved with --format json.",
     visConfigLoaded: "Config loaded. Check it here.",
+    visClear: "Clear the form",
+    visCleared: "Form cleared.",
+    visRunningTitle: "Measuring {brand}",
+    visRunningOpen: "Follow or stop it",
     visConfigBad: "This file is not a geocheck visibility config.",
     visFileBad: "This file is not valid JSON.",
 
@@ -161,6 +165,7 @@ export const VISIBILITY_DICT = {
 
     visTrendTitle: "Over time",
     visTrendHint: "How often you are named, with the likely range, each time the same questions were asked to the same engines.",
+    visTrendPartial: "Hollow points are incomplete measurements: some answers are missing, so they are not fully comparable with the others.",
     visTrendPoint: "{date}: named in {value} of answers, likely between {low} and {high}",
     visChangeTitle: "Since {date}",
     visChangeHint: "All the questions together, the ones that name you included.",
@@ -168,8 +173,9 @@ export const VISIBILITY_DICT = {
     visChangeNoise: "within normal variation",
     visChangeNone: "Not enough comparable answers to compare the two measurements.",
     visChangeModel: "{engine} now uses a different model ({before}, then {after}): part of the difference may come from that.",
-    visGained: "Now named on",
-    visLost: "No longer named on",
+    visGained: "Now in at least half",
+    visLost: "Now in less than half",
+    visHalfHint: "Questions where the share of answers that name you crossed one half. With few answers this can be normal variation.",
     visAllEngines: "All engines",
     visWarnings: "Limits of this comparison",
 
@@ -261,6 +267,10 @@ export const VISIBILITY_DICT = {
     visLoadReport: "Apri un report salvato",
     visFilesHint: "File del comando geocheck visibility: la configurazione, oppure un report salvato con --format json.",
     visConfigLoaded: "Configurazione caricata. Controllala qui.",
+    visClear: "Svuota il modulo",
+    visCleared: "Modulo svuotato.",
+    visRunningTitle: "Misura in corso: {brand}",
+    visRunningOpen: "Segui o ferma",
     visConfigBad: "Questo file non è una configurazione di geocheck visibility.",
     visFileBad: "Questo file non è un JSON valido.",
 
@@ -352,6 +362,7 @@ export const VISIBILITY_DICT = {
 
     visTrendTitle: "Nel tempo",
     visTrendHint: "Quanto spesso vieni nominato, con la fascia probabile, ogni volta che le stesse domande sono state fatte agli stessi assistenti.",
+    visTrendPartial: "I punti vuoti sono misure incomplete: mancano alcune risposte, quindi non sono del tutto confrontabili con le altre.",
     visTrendPoint: "{date}: nominata nel {value} delle risposte, probabilmente tra {low} e {high}",
     visChangeTitle: "Rispetto al {date}",
     visChangeHint: "Tutte le domande insieme, comprese quelle che ti nominano.",
@@ -359,8 +370,9 @@ export const VISIBILITY_DICT = {
     visChangeNoise: "nella normale variazione",
     visChangeNone: "Non ci sono abbastanza risposte confrontabili tra le due misure.",
     visChangeModel: "{engine} ora usa un modello diverso (prima {before}, ora {after}): parte della differenza può dipendere da questo.",
-    visGained: "Ora nominata in",
-    visLost: "Non più nominata in",
+    visGained: "Ora in almeno metà",
+    visLost: "Ora in meno di metà",
+    visHalfHint: "Domande in cui la quota di risposte che ti nominano ha superato la metà o è scesa sotto. Con poche risposte può essere normale variazione.",
     visAllEngines: "Tutti gli assistenti",
     visWarnings: "Limiti di questo confronto",
 

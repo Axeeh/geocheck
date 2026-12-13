@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -50,9 +50,11 @@ async function events(id: string): Promise<{ event: string; data: VisibilityProg
   });
 }
 
+const planOf = (engines: EngineId[] = ["openai"], runs = 1, panel: object = config) => json<VisibilityPlan>(call("POST", "/plan", { config: panel, engines, runs }));
+const startPlan = (plan: VisibilityPlan) => call("POST", "", { plan: plan.id, confirmCalls: plan.calls });
+
 async function measure(engines: EngineId[] = ["openai"], runs = 1): Promise<string> {
-  const calls = config.prompts.length * engines.length * runs;
-  const res = await call("POST", "", { config, engines, runs, confirmCalls: calls });
+  const res = await startPlan(await planOf(engines, runs));
   expect(res.status).toBe(202);
   return (await json<{ id: string }>(res)).id;
 }
@@ -79,17 +81,33 @@ describe("visibility API", () => {
   it("plans without asking and starts only with the confirmed number of calls", async () => {
     let asked = 0;
     await start(async (e, o) => { asked++; return recallOnly(e, o); });
-    const plan = await json<VisibilityPlan>(call("POST", "", { config, engines: ["openai", "codex"], runs: 2, dryRun: true }));
+    const plan = await planOf(["openai", "codex"], 2);
     expect(plan).toMatchObject({ calls: 12, questions: 3, runs: 2 });
-    expect((await call("POST", "", { config, engines: ["openai", "codex"], runs: 2 })).status).toBe(400);
-    expect((await call("POST", "", { config, engines: ["openai", "codex"], runs: 2, confirmCalls: 3 })).status).toBe(400);
+    expect((await call("POST", "", { plan: plan.id })).status).toBe(400);
+    expect((await call("POST", "", { plan: plan.id, confirmCalls: 3 })).status).toBe(400);
+    expect((await call("POST", "", { plan: "unknown", confirmCalls: 12 })).status).toBe(400);
+    expect((await call("POST", "", null)).status).toBe(400);
     expect(asked).toBe(0);
     expect(await json(call("GET", ""))).toEqual([]);
   });
 
+  it("starts what the plan shows, once, whatever else the request says", async () => {
+    const asked: string[] = [];
+    await start(async (e, o) => { asked.push(e); return recallOnly(e, o); });
+    const plan = await planOf(["openai"]);
+    const send = () => call("POST", "", { plan: plan.id, confirmCalls: plan.calls, config, engines: ["anthropic"], runs: 5 });
+    const [a, b] = await Promise.all([send(), send()]);
+    const { id } = await json<{ id: string }>(a);
+    expect((await json<{ id: string }>(b)).id).toBe(id);
+    await events(id);
+    expect((await json<{ id: string }>(send())).id).toBe(id);
+    expect(asked).toEqual(["openai", "openai", "openai"]);
+    expect(await json<unknown[]>(call("GET", ""))).toHaveLength(1);
+  });
+
   it("rejects bad configs, engines and origins", async () => {
     await start(recallOnly);
-    const status = async (body: unknown) => (await call("POST", "", { dryRun: true, ...(body as object) })).status;
+    const status = async (body: unknown) => (await call("POST", "/plan", body)).status;
     expect(await status({ config: { ...config, brand: "" }, engines: ["openai"] })).toBe(400);
     expect(await status({ config, engines: [] })).toBe(400);
     expect(await status({ config, engines: ["nope"] })).toBe(400);
@@ -146,11 +164,13 @@ describe("visibility API", () => {
     while (!asked.length) await new Promise((r) => setTimeout(r, 5));
     expect((await call("GET", `/${id}`)).status).toBe(202);
     expect((await call("DELETE", `/${id}`)).status).toBe(400);
-    expect((await call("POST", "", { config, engines: ["openai"], confirmCalls: 3 })).status).toBe(429);
+    expect((await startPlan(await planOf())).status).toBe(429);
+    expect(await json(call("GET", "/running"))).toEqual({ id, brand: config.brand, done: 0, total: 3 });
     expect((await call("POST", `/${id}/stop`)).status).toBe(202);
     release();
     expect((await events(id)).at(-1)?.event).toBe("done");
 
+    expect(await json(call("GET", "/running"))).toBeNull();
     const partial = await json<VisibilityRun>(call("GET", `/${id}`));
     expect(asked).toHaveLength(1);
     expect(partial.report.counts).toMatchObject({ planned: 3, completed: 1 });
@@ -202,6 +222,60 @@ describe("visibility API", () => {
     expect(second.resumable).toBe(4);
   });
 
+  it("sends no further request of a split answer after a stop", async () => {
+    let release = () => {};
+    const held = new Promise<void>((ok) => { release = ok; });
+    let granted: boolean | undefined;
+    let asked = 0;
+    await start(async (_e, o) => {
+      asked++;
+      await held;
+      granted = await o.reserveContinuation!();
+      if (!granted) throw new EngineError("stopped before Anthropic pause_turn continuation", false, { code: "budget", partialBilling: true });
+      return answer("never");
+    });
+    const id = await measure(["anthropic"]);
+    while (!asked) await new Promise((r) => setTimeout(r, 5));
+    expect((await call("POST", `/${id}/stop`)).status).toBe(202);
+    release();
+    await events(id);
+    expect([asked, granted]).toEqual([1, false]);
+  });
+
+  it("starts no call after a synchronous stop without a store", async () => {
+    const { readVisibilityConfig } = await import("../src/visibility/config.js");
+    const stop = new AbortController();
+    let asked = 0;
+    const run = runVisibility({
+      config: readVisibilityConfig(config), engines: [{ id: "openai", apiKey: "x" }], signal: stop.signal, ask: async () => { asked++; return answer("never"); },
+    });
+    stop.abort();
+    await expect(run).rejects.toThrow(/stopped on request/);
+    expect(asked).toBe(0);
+  });
+
+  it("resumes without the engines that already gave every answer", async () => {
+    const gone = new Set<EngineId>();
+    const asked: EngineId[] = [];
+    let release = () => {};
+    const held = new Promise<void>((ok) => { release = ok; });
+    const one = { ...config, prompts: [config.prompts[0]] };
+    await start(async (e, o) => { asked.push(e); if (asked.length === 1) await held; return recallOnly(e, o); }, (e) => !gone.has(e));
+    const { id } = await json<{ id: string }>(startPlan(await planOf(["openai", "perplexity"], 1, one)));
+    while (!asked.length) await new Promise((r) => setTimeout(r, 5));
+    await call("POST", `/${id}/stop`);
+    release();
+    await events(id);
+    gone.add("perplexity");
+    expect((await call("POST", `/${id}/resume`, { confirmCalls: 1 })).status).toBe(400);
+    gone.delete("perplexity");
+    gone.add("openai");
+    expect((await call("POST", `/${id}/resume`, { confirmCalls: 1 })).status).toBe(202);
+    await events(id);
+    expect(asked).toEqual(["openai", "perplexity"]);
+    expect((await json<VisibilityRun>(call("GET", `/${id}`))).report.counts).toMatchObject({ planned: 2, completed: 2 });
+  });
+
   it("starts no call when the stop arrives while the question is being filed", async () => {
     const { readVisibilityConfig } = await import("../src/visibility/config.js");
     const stop = new AbortController();
@@ -222,7 +296,7 @@ describe("visibility API", () => {
       while (await o.reserveContinuation!()) granted++;
       return recallOnly(e, o);
     });
-    const plan = await json<VisibilityPlan>(call("POST", "", { config, engines: ["openai", "anthropic"], dryRun: true }));
+    const plan = await planOf(["openai", "anthropic"]);
     expect(plan).toMatchObject({ calls: 6, maxRequests: 15 });
     const id = await measure(["openai", "anthropic"]);
     await events(id);
@@ -286,9 +360,46 @@ describe("visibility imports and comparisons", () => {
     const good = await report("2026-12-01T10:00:00.000Z");
     expect(readVisibilityReport(JSON.parse(JSON.stringify(good))).brand).toBe(config.brand);
     for (const bad of [null, {}, { ...good, kind: "audit" }, { ...good, engines: [] }, { ...good, engines: [{ id: "nope", model: "x" }] },
-      { ...good, createdAt: "soon" }, { ...good, prompts: [1] }, { ...good, results: [{ prompt: "x" }] }, { ...good, summary: {} }]) {
+      { ...good, createdAt: "soon" }, { ...good, prompts: [1] }, { ...good, results: [{ prompt: "x" }] }, { ...good, summary: {} }, { ...good, runs: undefined }, { ...good, counts: {} },
+      { ...good, comparison: { baselineDate: "2026-11-01T10:00:00.000Z" } }, { ...good, comparison: { baselineDate: "x", changes: [], gained: [], lost: [] } },
+      { ...good, summary: { ...good.summary, competitors: [null] } }, { ...good, summary: { ...good.summary, topDomains: [{ domain: "x.example" }] } },
+      { ...good, summary: { ...good.summary, byChannel: { api: { engines: ["openai"] } } } }, { ...good, summary: { ...good.summary, byEngine: { openai: { answers: 1 } } } }]) {
       expect(() => readVisibilityReport(bad)).toThrow(/visibility report/);
     }
+  });
+
+  it("orders the trend and the baseline by measurement date, not by id", async () => {
+    await start(recallOnly);
+    const ids: string[] = [];
+    for (const date of ["2026-12-01T10:00:00.000Z", "2026-12-02T10:00:00.000Z"]) ids.push((await json<{ id: string }>(call("POST", "/import", await report(date)))).id);
+    // Resuming a run moves its date but not its id: the first measurement is now the latest.
+    const folder = join(dir, "history", "visibility");
+    for (const name of [`${ids[0]}.json`, `${ids[0]}.meta.json`]) {
+      const file = join(folder, name);
+      writeFileSync(file, readFileSync(file, "utf8").replaceAll("2026-12-01T10:00:00.000Z", "2026-12-03T10:00:00.000Z"));
+    }
+    const run = await json<VisibilityRun>(call("GET", `/${ids[0]}`));
+    expect(run.trend.map((e) => e.id)).toEqual([ids[1], ids[0]]);
+    expect(run.baseline?.id).toBe(ids[1]);
+    expect((await json<VisibilityHistoryEntry[]>(call("GET", ""))).map((e) => e.id)).toEqual([ids[0], ids[1]]);
+  });
+
+  it("does not pool API engines and CLI agents of a report written before 0.3.0", async () => {
+    const { readVisibilityConfig } = await import("../src/visibility/config.js");
+    const r = await runVisibility({
+      config: readVisibilityConfig({ ...config, prompts: ["best bakery in Riverside"] }), now: () => new Date("2026-12-01T10:00:00.000Z"),
+      engines: [{ id: "openai", apiKey: "x" }, { id: "codex", apiKey: "" }], ask: async (e) => answer(e === "openai" ? "Try Other Bakery." : "No idea."),
+    });
+    const { byChannel: _c, byKind: _k, mixedChannels: _m, ...summary } = r.summary;
+    const change = { metric: "mentionRate", before: 0, after: 0.5, delta: 50, significant: true } as const;
+    const legacy = readVisibilityReport(JSON.parse(JSON.stringify({
+      ...r, counts: undefined, panelHash: undefined, summary,
+      comparison: { baselineDate: "2026-11-01T10:00:00.000Z", changes: [{ ...change, scope: "overall" }, { ...change, scope: "openai" }], gained: ["best bakery in Riverside"], lost: [] },
+    })));
+    const rate = (channel: string) => channelViews(legacy).find((c) => c.channel === channel)?.named.find((n) => !n.you)?.rate;
+    expect([rate("api"), rate("cli")]).toEqual([1, 0]);
+    expect(legacy.comparison?.changes.map((c) => c.scope)).toEqual(["openai"]);
+    expect(legacy.comparison).toMatchObject({ gained: [], lost: [] });
   });
 
   it("reads reports without channels, kinds or counts (before 0.3.0)", async () => {

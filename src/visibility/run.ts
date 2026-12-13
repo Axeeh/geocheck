@@ -36,8 +36,10 @@ export interface VisibilityOptions {
   retryErrors?: boolean;
   now?: () => Date;
   /**
-   * Stop asking: no new call starts after an abort, calls already sent finish and
-   * are kept. The report covers the answers collected so far.
+   * Stop asking: no new request starts after an abort, requests already sent finish
+   * and are kept. An answer that still needed another request (`pause_turn`) is
+   * recorded as an error, because its first part was billed. The report covers the
+   * answers collected so far.
    */
   signal?: AbortSignal;
 }
@@ -265,7 +267,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
 
     const tryAcquireImmediateCall = async (engine: EngineId): Promise<boolean> => {
       while (true) {
-        if (fatalError || pausedEngines.has(engine)) return false;
+        if (fatalError || o.signal?.aborted || pausedEngines.has(engine)) return false;
         if (reserveImmediateCall()) return true;
         if (pendingReservations > 0) {
           await waitForReservationChange();
@@ -327,20 +329,20 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
               notifyReservationChange();
               break;
             }
-            // Recheck stop conditions after awaiting the pending write before provider dispatch.
-            if (fatalError || o.signal?.aborted || pausedEngines.has(job.engine)) {
-              releasePendingCall();
-              const paused = pausedEngines.has(job.engine) && !fatalError;
-              await restoreUnstartedSlot(job, existing).catch((err) => {
-                if (!fatalError) fatalError = err;
-              });
-              if (paused) {
-                deferredByRateLimit++;
-                if (existing) emitRecord(job, recordFromStored(job, existing, requestedModel, config));
-                continue;
-              }
-              break;
+          }
+          // Recheck stop conditions right before provider dispatch: everything above was awaited.
+          if (fatalError || o.signal?.aborted || pausedEngines.has(job.engine)) {
+            releasePendingCall();
+            const paused = pausedEngines.has(job.engine) && !fatalError;
+            await restoreUnstartedSlot(job, existing).catch((err) => {
+              if (!fatalError) fatalError = err;
+            });
+            if (paused) {
+              deferredByRateLimit++;
+              if (existing) emitRecord(job, recordFromStored(job, existing, requestedModel, config));
+              continue;
             }
+            break;
           }
           commitPendingCall();
 

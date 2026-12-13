@@ -8,6 +8,7 @@
  *   runs/<id>/       the resumable answer store of a run that is not complete
  * Answers cost money or subscription quota, so nothing here is pruned automatically.
  */
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
@@ -17,14 +18,17 @@ import { engineMissing, engineReady } from "../visibility/ready.js";
 import { NothingMeasuredError, plannedCalls, runVisibility } from "../visibility/run.js";
 import type { EngineId, VisibilityConfig, VisibilityReport } from "../visibility/types.js";
 import type {
-  ApiError, StartVisibilityRequest, VisibilityEngineInfo, VisibilityHistoryEntry, VisibilityPlan, VisibilityProgress, VisibilityRun,
+  ApiError, PlanVisibilityRequest, StartVisibilityRequest, VisibilityEngineInfo, VisibilityHistoryEntry, VisibilityPlan,
+  VisibilityProgress, VisibilityRun, VisibilityRunning,
 } from "./contract.js";
 import { emitEvent, ID_RE, newRunId, readBody, requireJson, sendError, sendJson, streamRun, type LiveRun } from "./http.js";
-import { channelViews, compareWithPrevious, historyEntry, readVisibilityReport, resumableCalls, resumableRequests } from "./visibility-view.js";
+import { channelViews, compareWithPrevious, historyEntry, missingByEngine, readVisibilityReport, resumableCalls, resumableRequests } from "./visibility-view.js";
 
 const MAX_CONFIG = 256 * 1024;
 const MAX_IMPORT = 64 * 1024 * 1024;
 const MAX_RUNS = 10;
+/** Plans kept in memory. The oldest go first: starting one that is gone asks to check the calls again. */
+const MAX_PLANS = 50;
 
 export interface VisibilityApiOptions {
   /** Where measurements are stored. */
@@ -50,6 +54,14 @@ interface Settings {
   runs: number;
 }
 
+/** A plan shown to the user: what it starts can no longer change. */
+interface Planned {
+  settings: Settings;
+  plan: VisibilityPlan;
+  /** The run it started. A plan starts only one. */
+  runId?: string;
+}
+
 /** What `<id>.json` holds. */
 interface Saved extends Partial<Settings> {
   id: string;
@@ -58,16 +70,21 @@ interface Saved extends Partial<Settings> {
 }
 
 interface Run extends LiveRun<VisibilityProgress> {
+  brand: string;
+  total: number;
   stop: AbortController;
   settled: Promise<void>;
 }
 
+/** Versions of the CLI engines that are not asked again, as the first part of the run saw them. */
+type CliVersions = Partial<Record<EngineId, string>>;
+
 const modelFor = (config: VisibilityConfig, id: EngineId) => config.models?.[id] ?? ENGINES[id].defaultModel;
 
-/** Validates a start request. Throws a user-readable Error. */
+/** Validates a plan request. Throws a user-readable Error. */
 export function parseVisibilityRequest(raw: unknown, ready: (engine: EngineId) => boolean = engineReady): Settings {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Send a JSON object with a config and the engines to ask.");
-  const r = raw as Partial<Record<keyof StartVisibilityRequest, unknown>>;
+  const r = raw as Partial<Record<keyof PlanVisibilityRequest, unknown>>;
   const config = readVisibilityConfig(r.config);
   if (!Array.isArray(r.engines) || !r.engines.length) throw new Error("Choose at least one AI engine.");
   const engines = [...new Set(r.engines)] as EngineId[];
@@ -82,6 +99,7 @@ export function parseVisibilityRequest(raw: unknown, ready: (engine: EngineId) =
 
 function planFor({ config, engines, runs }: Settings): VisibilityPlan {
   return {
+    id: randomBytes(16).toString("hex"),
     calls: plannedCalls(config, engines.length, runs),
     maxRequests: engines.reduce((sum, id) => sum + plannedCalls(config, 1, runs) * maxRequestsPerAnswer(id), 0),
     questions: config.prompts.length,
@@ -112,13 +130,14 @@ class Measurements {
     renameSync(`${file}.tmp`, file);
   }
 
+  /** Newest first by measurement date: resuming a run moves its date, not its id. */
   list(): VisibilityHistoryEntry[] {
     if (!existsSync(this.dir)) return [];
     const ids = readdirSync(this.dir).filter((f) => f.endsWith(".meta.json")).map((f) => f.slice(0, -10)).filter((id) => ID_RE.test(id)).sort().reverse();
     return ids.flatMap((id) => {
       try { return [JSON.parse(readFileSync(join(this.dir, `${id}.meta.json`), "utf8")) as VisibilityHistoryEntry]; }
       catch { return []; /* a broken entry is skipped, never fatal */ }
-    });
+    }).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   }
 
   read(id: string): Saved | null {
@@ -147,17 +166,18 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
   const ready = options.ready ?? engineReady;
   const log = options.log ?? (() => {});
   const live = new Map<string, Run>();
+  const plans = new Map<string, Planned>();
 
-  const running = () => [...live.values()].some((r) => r.status === "running");
+  const running = () => [...live.values()].find((r) => r.status === "running");
 
-  async function execute(current: Run, settings: Settings, maxCalls: number): Promise<void> {
+  async function execute(current: Run, settings: Settings, maxCalls: number, cliVersions: CliVersions): Promise<void> {
     const { config, engines, runs } = settings;
     const t0 = Date.now();
     let error: ApiError | undefined;
     try {
       const report = await run({
         config, runs,
-        engines: engines.map((id) => ({ id, apiKey: engineKey(id) ?? "", model: modelFor(config, id) })),
+        engines: engines.map((id) => ({ id, apiKey: engineKey(id) ?? "", model: modelFor(config, id), cliVersion: cliVersions[id] })),
         dir: store.storeDir(current.id),
         version: options.version,
         // Never more requests than the confirmation showed.
@@ -194,13 +214,16 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
     current.listeners.clear();
   }
 
-  function start(id: string, settings: Settings, maxCalls: number): void {
+  function start(id: string, settings: Settings, maxCalls: number, cliVersions: CliVersions = {}): void {
     // Finished runs are read back from disk. A failed one stays until the next start, so its error can still be read.
     for (const [key, r] of live) if (r.status !== "running") live.delete(key);
-    const current: Run = { id, status: "running", events: [], listeners: new Set(), stop: new AbortController(), settled: Promise.resolve() };
+    const current: Run = {
+      id, status: "running", events: [], listeners: new Set(), stop: new AbortController(), settled: Promise.resolve(),
+      brand: settings.config.brand, total: plannedCalls(settings.config, settings.engines.length, settings.runs),
+    };
     live.set(id, current);
     log(`start ${id} visibility of ${settings.config.brand}: ${settings.engines.join(", ")}`);
-    current.settled = execute(current, settings, maxCalls);
+    current.settled = execute(current, settings, maxCalls, cliVersions);
   }
 
   function view(saved: Saved): VisibilityRun {
@@ -208,7 +231,7 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
     const samePanel = report.panelHash
       ? store.list().filter((e) => e.domain === report.domain && e.panelHash === report.panelHash).reverse()
       : [];
-    const previousId = samePanel.filter((e) => e.createdAt < report.createdAt && e.id !== id).at(-1)?.id;
+    const previousId = samePanel.filter((e) => Date.parse(e.createdAt) < Date.parse(report.createdAt) && e.id !== id).at(-1)?.id;
     const previous = previousId ? store.read(previousId) : null;
     let compared: Pick<VisibilityRun, "baseline" | "comparison"> = report.comparison ? { comparison: report.comparison } : {};
     if (previous) {
@@ -244,23 +267,34 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
     }
   }
 
+  async function handlePlan(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const body = await json(req, res, MAX_CONFIG);
+    if (!body) return;
+    try {
+      const settings = parseVisibilityRequest(body.value, ready);
+      const plan = planFor(settings);
+      plans.set(plan.id, { settings, plan });
+      for (const id of [...plans.keys()].slice(0, Math.max(0, plans.size - MAX_PLANS))) plans.delete(id);
+      sendJson(res, 200, plan);
+    } catch (e) {
+      sendError(res, 400, "bad-request", (e as Error).message);
+    }
+  }
+
   async function handleStart(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const body = await json(req, res, MAX_CONFIG);
     if (!body) return;
-    let settings: Settings, plan: VisibilityPlan;
-    try {
-      settings = parseVisibilityRequest(body.value, ready);
-      plan = planFor(settings);
-    } catch (e) {
-      sendError(res, 400, "bad-request", (e as Error).message);
-      return;
+    const { plan: planId, confirmCalls } = (body.value ?? {}) as Partial<StartVisibilityRequest>;
+    const planned = plans.get(String(planId));
+    if (!planned) { sendError(res, 400, "bad-request", "Check the calls again before starting: this plan is no longer available."); return; }
+    if (!confirmed(res, planned.plan.calls, confirmCalls)) return;
+    // The same confirmation sent twice (a double click, a retried request) is one measurement.
+    if (!planned.runId) {
+      if (busy(res)) return;
+      planned.runId = newRunId();
+      start(planned.runId, planned.settings, planned.plan.maxRequests);
     }
-    const { dryRun, confirmCalls } = body.value as StartVisibilityRequest;
-    if (dryRun) { sendJson(res, 200, plan); return; }
-    if (!confirmed(res, plan.calls, confirmCalls) || busy(res)) return;
-    const id = newRunId();
-    start(id, settings, plan.maxRequests);
-    sendJson(res, 202, { id });
+    sendJson(res, 202, { id: planned.runId });
   }
 
   async function handleImport(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -288,10 +322,14 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
     const calls = store.resumable(saved);
     if (!calls) { sendError(res, 400, "bad-request", "This measurement has no missing answers to ask for."); return; }
     const engines = saved.engines!;
-    const missing = engines.filter((e) => !ready(e));
-    if (missing.length) { sendError(res, 400, "bad-request", missing.map((e) => `${e}: ${engineMissing(e)}.`).join(" ")); return; }
+    // An engine that already gave all its answers is not asked again, so it does not have to be available.
+    const open = missingByEngine(saved.report);
+    const unready = engines.filter((e) => open.has(e) && !ready(e));
+    if (unready.length) { sendError(res, 400, "bad-request", unready.map((e) => `${e}: ${engineMissing(e)}.`).join(" ")); return; }
+    const cliVersions: CliVersions = {};
+    for (const e of saved.report.engines) if (!open.has(e.id) && e.cliVersion) cliVersions[e.id] = e.cliVersion;
     if (!confirmed(res, calls, (body.value as { confirmCalls?: unknown } | null)?.confirmCalls) || busy(res)) return;
-    start(id, { config: saved.config!, engines, runs: saved.runs ?? saved.report.runs }, resumableRequests(saved.report));
+    start(id, { config: saved.config!, engines, runs: saved.runs ?? saved.report.runs }, resumableRequests(saved.report), cliVersions);
     sendJson(res, 202, { id });
   }
 
@@ -324,6 +362,12 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
           const spec = ENGINES[id];
           return { id, kind: spec.kind, label: spec.label, model: spec.defaultModel, ready: ready(id), needs: spec.kind === "cli" ? [spec.command!] : spec.envKeys };
         }));
+        return true;
+      }
+      if (path === "/api/visibility/plan" && method === "POST") { await handlePlan(req, res); return true; }
+      if (path === "/api/visibility/running" && method === "GET") {
+        const r = running();
+        sendJson(res, 200, r ? { id: r.id, brand: r.brand, done: r.events.at(-1)?.done ?? 0, total: r.total } satisfies VisibilityRunning : null);
         return true;
       }
       if (path === "/api/visibility/import" && method === "POST") { await handleImport(req, res); return true; }

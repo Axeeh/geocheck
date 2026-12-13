@@ -45,6 +45,23 @@ describe("measurement form", () => {
     expect(hash(again)).toBe(hash(plain));
   });
 
+  it("keeps questions with line breaks whole", () => {
+    const text = "Plan a trip:\n  1. Kyoto\r\n2. Osaka";
+    const panel = { ...typed, prompts: [{ id: "trip", text, kind: "discovery" }, ...typed.prompts] };
+    const form = configToForm(panel);
+    expect(questionCount(form)).toBe(4);
+    expect(formToConfig(form, panel)).toEqual(panel);
+    expect(hash(formToConfig(form, panel))).toBe(hash(panel));
+    const plain = { brand: "Example Bakery", domain: "example.com", prompts: [text] };
+    expect(formToConfig(configToForm(plain), plain)).toEqual(plain);
+    // An edited question is a new one, still in one piece.
+    expect(formToConfig({ ...configToForm(plain), discovery: form.discovery.split("\n")[0].replace("Kyoto", "Nara") }, plain).prompts).toEqual(["Plan a trip:\n1. Nara\n2. Osaka"]);
+  });
+
+  it("does not carry the extra sites of a loaded config over to another business", () => {
+    expect(formToConfig({ ...configToForm(typed), domain: "example.com" }, typed).domains).toBeUndefined();
+  });
+
   it("gives new questions unused ids and drops what was cleared", () => {
     const form = configToForm(typed);
     const config = formToConfig({ ...form, discovery: `${form.discovery}\nnew question\n\nnew question`, control: "", city: "", competitors: "Daily Loaf" }, typed);

@@ -65,7 +65,7 @@ about their business.
    too, and the measurement never goes over it.
 4. **Watch it run.** Answers appear as they arrive. You can leave the page,
    or stop: the answers already received are kept and the missing ones can be
-   asked later.
+   asked later. While a measurement runs, the AI visibility page links to it.
 
 The report shows how often the business is named, cited and found in the
 sources, each with its 95% interval, next to who else is named, the sites AI
@@ -77,15 +77,21 @@ separate sections.
 Run the same questions again ("Repeat these questions") and the report adds
 the trend and a comparison with the previous measurement. It says which
 changes are within normal variation and whether an engine changed model in
-between. Measurements belong to the same trend when the domain and the panel
+between. Hollow points in the trend are incomplete measurements.
+Measurements belong to the same trend when the domain and the panel
 hash match, so a JSON report written by the CLI (`--format json`) joins in
 when you open it here.
 
 Measurements are stored in `~/.geocheck/history/visibility` and, unlike
 audits, are never removed automatically: the answers cost money or quota.
 Closing `geocheck serve` with Ctrl+C during a measurement waits for the calls
-already sent and saves them. Failed calls are not repeated on their own,
-because they may have been billed.
+already sent and saves them. Stopping sends no new request: an Anthropic
+answer that was still waiting for its next request is recorded as failed.
+Failed calls are not repeated on their own, because they may have been billed.
+
+The form is kept in the browser's local storage until you change it or use
+"Clear the form", so the questions survive a closed tab or a measurement that
+got no answer.
 
 ## Privacy and safety
 
@@ -101,9 +107,10 @@ because they may have been billed.
   whether an engine is available.
 - A visibility measurement sends your questions, and the location if you set
   one, to the engines you choose. Nothing else leaves the computer.
-- A measurement starts only when the request repeats the exact number of
-  calls it makes (`calls`), never sends more requests than the plan's
-  `maxRequests`, and only one runs at a time.
+- A measurement starts only from a plan the server prepared, and only when the
+  request repeats its number of calls (`calls`). It asks exactly what the plan
+  shows, never sends more requests than its `maxRequests`, and a plan starts
+  one run even if the request arrives twice. Only one runs at a time.
 - Audit reports are stored as JSON in `~/.geocheck/history` (last 100 runs). Delete
   them from the dashboard or remove the folder.
 
@@ -119,9 +126,11 @@ All shapes are TypeScript types in `src/dashboard/contract.ts`.
 | `GET /api/history` | `200 HistoryEntry[]`, newest first |
 | `DELETE /api/history/:id` | `204` |
 | `GET /api/visibility/engines` | `200 VisibilityEngineInfo[]`: which engines are available, never their keys |
-| `POST /api/visibility` `{ config, engines, runs?, dryRun?, confirmCalls? }` | With `dryRun`, `200 VisibilityPlan` and nothing is asked. Otherwise `202 { id }`; `400` unless `confirmCalls` equals the plan's `calls`, `429` when a measurement is already running |
+| `POST /api/visibility/plan` `{ config, engines, runs? }` | `200 VisibilityPlan` with its `id`. Nothing is asked |
+| `POST /api/visibility` `{ plan, confirmCalls }` | `202 { id }`, the same id when the plan already started. `400` unless `confirmCalls` equals the plan's `calls` or when the plan is gone, `429` when a measurement is already running |
+| `GET /api/visibility/running` | `200 VisibilityRunning`, or `null` |
 | `GET /api/visibility/:id/events` | Server-sent events like those of audits, with `VisibilityProgress` |
-| `POST /api/visibility/:id/stop` | `202`. No new call starts; those already sent finish and are kept |
+| `POST /api/visibility/:id/stop` | `202`. No new request starts; those already sent finish and are kept |
 | `POST /api/visibility/:id/resume` `{ confirmCalls }` | `202 { id }`. Asks only the missing questions |
 | `POST /api/visibility/import` (a `--format json` report) | `201 { id }`, or `200 { id }` when it is already stored |
 | `GET /api/visibility/:id` | `200 VisibilityRun`, `202 { status: "running" }`, `502` when no engine answered (`code: "nothing-measured"`), `404` |

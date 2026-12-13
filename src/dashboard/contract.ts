@@ -231,22 +231,37 @@ export interface VisibilityEngineInfo {
 }
 
 /**
- * POST /api/visibility  (Content-Type: application/json)
- *   with dryRun -> 200 VisibilityPlan, nothing is asked
- *   otherwise   -> 202 StartAuditResponse. `confirmCalls` must equal the plan's `calls`,
- *                  so no client can start billable calls without knowing how many.
+ * POST /api/visibility/plan  (Content-Type: application/json) -> 200 VisibilityPlan. Nothing is asked.
+ * The server keeps exactly these settings under the plan's id.
  */
-export interface StartVisibilityRequest {
+export interface PlanVisibilityRequest {
   /** The same JSON as the config file of `geocheck visibility`. */
   config: unknown;
   engines: EngineId[];
   /** Times each question is asked per engine, 1-10. Default 1. */
   runs?: number;
-  dryRun?: boolean;
-  confirmCalls?: number;
+}
+
+/**
+ * POST /api/visibility -> 202 StartAuditResponse. Starts the settings of a plan, never others.
+ * `confirmCalls` must equal the plan's `calls`, so no client can start billable calls without
+ * knowing how many. A plan starts one run: sending it again returns the id of that run.
+ */
+export interface StartVisibilityRequest {
+  plan: string;
+  confirmCalls: number;
+}
+
+/** GET /api/visibility/running -> 200 VisibilityRunning, or null when nothing runs. */
+export interface VisibilityRunning {
+  id: string;
+  brand: string;
+  done: number;
+  total: number;
 }
 
 export interface VisibilityPlan {
+  id: string;
   /** Answers to ask for. */
   calls: number;
   /** The most requests those answers can take, and the cap of the run: some engines can split one answer into several billed requests. */
@@ -261,7 +276,7 @@ export interface VisibilityPlan {
  * GET /api/visibility/:id/events -> text/event-stream with `progress` (VisibilityProgress),
  * then `done` ({ id }) or `error` (ApiError). Late listeners get the events already sent.
  *
- * POST /api/visibility/:id/stop -> 202. No new call starts; calls already sent finish and are kept.
+ * POST /api/visibility/:id/stop -> 202. No new request starts; requests already sent finish and are kept.
  * POST /api/visibility/:id/resume { confirmCalls } -> 202. Asks only the `resumable` questions of a partial run.
  * POST /api/visibility/import (a `--format json` report) -> 201 { id }, or 200 { id } when it is already there.
  */

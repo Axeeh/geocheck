@@ -25,6 +25,11 @@ export function lines(text) {
   return [...new Set(String(text || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean))];
 }
 
+// The form has one question per line: a line break inside a question is shown as this sign.
+const BREAK = "\u21b5";
+const toLine = (text) => text.trim().replace(/\s*(?:\r\n|\r|\n)\s*/g, ` ${BREAK} `);
+const fromLine = (line) => line.replace(new RegExp(`\\s*${BREAK}\\s*`, "g"), "\n");
+
 /** "Name, site.example" -> name and domain. A comma inside a name is kept. */
 export function parseCompetitor(line) {
   const at = line.lastIndexOf(",");
@@ -45,7 +50,8 @@ export function formToConfig(form, base = null) {
   const config = { brand: form.brand.trim(), domain: form.domain.trim() };
   const aliases = lines(form.aliases);
   if (aliases.length) config.aliases = aliases;
-  if (base?.domains?.length) config.domains = base.domains;
+  // The other sites of a loaded config belong to its business, not to the next one typed over it.
+  if (base?.domains?.length && config.domain === base.domain?.trim()) config.domains = base.domains;
 
   const known = new Map((base?.competitors || []).map((c) => [c.name, c]));
   const competitors = lines(form.competitors).map((line) => {
@@ -68,15 +74,19 @@ export function formToConfig(form, base = null) {
   }
   if (Object.keys(location).length) config.location = location;
 
+  // Questions of the loaded config keep their exact text, line breaks included.
+  const exact = new Map(textsOf(base).map((text) => [toLine(text), text]));
+  const questions = (field) => lines(form[field]).map((line) => exact.get(line) ?? fromLine(line));
+
   const plain = isPlainPanel(base) && !lines(form.control).length && !lines(form.brandQuestions).length;
   if (plain) {
-    config.prompts = lines(form.discovery);
+    config.prompts = questions("discovery");
   } else {
     const ids = new Map(panelOf(base).map((p) => [p.text, p.id]));
     const used = new Set(ids.values());
     const order = new Map(panelOf(base).map((p, i) => [p.text, i]));
     const prompts = KINDS.flatMap(({ kind, field, prefix }) =>
-      lines(form[field]).map((text) => {
+      questions(field).map((text) => {
         let id = ids.get(text);
         for (let n = 1; !id; n++) {
           if (!used.has(`${prefix}${n}`)) id = `${prefix}${n}`;
@@ -102,6 +112,12 @@ function panelOf(config) {
   return (Array.isArray(config.prompts) ? config.prompts : []).filter((p) => p && typeof p === "object");
 }
 
+/** Question texts of a config, typed or plain. */
+function textsOf(config) {
+  const typed = panelOf(config).map((p) => p.text);
+  return (typed.length ? typed : config?.prompts ?? []).filter((text) => typeof text === "string");
+}
+
 /** A config whose questions are plain strings. They have no kind, and their ids come from the text. */
 function isPlainPanel(config) {
   return Boolean(config && Array.isArray(config.prompts) && config.prompts.length && !panelOf(config).length);
@@ -115,7 +131,7 @@ export function configToForm(config) {
   const text = (v) => (typeof v === "string" ? v : "");
   const join = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string").join("\n") : "");
   const panel = panelOf(config);
-  const ofKind = (kind) => panel.filter((p) => p.kind === kind).map((p) => text(p.text)).join("\n");
+  const ofKind = (kind) => panel.filter((p) => p.kind === kind).map((p) => toLine(text(p.text))).join("\n");
   return {
     ...EMPTY_FORM,
     brand: config.brand,
@@ -128,7 +144,7 @@ export function configToForm(config) {
     language: text(config.language),
     country: text(config.location?.country),
     city: text(config.location?.city),
-    discovery: panel.length ? ofKind("discovery") : join(config.prompts),
+    discovery: panel.length ? ofKind("discovery") : join(config.prompts.map((p) => (typeof p === "string" ? toLine(p) : p))),
     control: ofKind("control"),
     brandQuestions: ofKind("brand")
   };

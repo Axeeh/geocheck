@@ -46,11 +46,18 @@ export async function getMeasurements() {
   return Array.isArray(data) ? data : [];
 }
 
+/** The measurement in progress, { id, brand, done, total }, or null. */
+export async function getRunning() {
+  if (isMockMode()) return null;
+  return (await request("GET", `${BASE}/running`)).data || null;
+}
+
 export async function planMeasurement(payload) {
   if (isMockMode()) {
     const { engines } = await mock();
     const questions = payload.config.prompts.length;
     return {
+      id: "mock-plan",
       calls: questions * payload.engines.length * payload.runs,
       maxRequests: questions * payload.runs * payload.engines.reduce((n, id) => n + (id === "anthropic" ? 4 : 1), 0),
       questions,
@@ -58,12 +65,13 @@ export async function planMeasurement(payload) {
       engines: engines.filter((e) => payload.engines.includes(e.id))
     };
   }
-  return (await request("POST", BASE, { ...payload, dryRun: true })).data;
+  return (await request("POST", `${BASE}/plan`, payload)).data;
 }
 
-export async function startMeasurement(payload, confirmCalls) {
+/** Starts exactly what the plan shows. Sending the same plan again gives back the same run. */
+export async function startMeasurement(plan) {
   if (isMockMode()) return { id: "mock-run" };
-  return (await request("POST", BASE, { ...payload, confirmCalls })).data;
+  return (await request("POST", BASE, { plan: plan.id, confirmCalls: plan.calls })).data;
 }
 
 export async function stopMeasurement(id) {

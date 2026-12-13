@@ -55,7 +55,7 @@ export function renderVisibilityReportView(container, id, ctx) {
     document.title = `${report.brand} - ${t(lang, "modeVisibility")} - ${t(lang, "appName")}`;
     container.append(
       header(run),
-      ...[partialNotice(run), ...channels.map((view) => channelSection(view, run)), changeSection(run), answersSection(report), notesSection(run)].filter(Boolean)
+      ...[partialNotice(run), ...channels.map((view) => channelSection(view, run)), changeSection(run), answersSection(run), notesSection(run)].filter(Boolean)
     );
   }
 
@@ -158,8 +158,8 @@ export function renderVisibilityReportView(container, id, ctx) {
       ? `${t(lang, channelKey(view.channel))}: ${t(lang, "visHeadlineNone").toLocaleLowerCase(lang)}`
       : t(lang, `${named.hits ? "visHeadline" : "visHeadlineNever"}_${who}`, { brand: report.brand, hits: named.hits, n: named.n });
     const extra = [
-      metrics.avgPosition !== null && view.named.length > 1 ? t(lang, "visPosition", { value: number(metrics.avgPosition) }) : null,
-      metrics.shareOfVoice !== null && view.named.length > 1 ? t(lang, "visShareOfVoice", { value: formatPct(metrics.shareOfVoice) }) : null
+      metrics.avgPosition != null && view.named.length > 1 ? t(lang, "visPosition", { value: number(metrics.avgPosition) }) : null,
+      metrics.shareOfVoice != null && view.named.length > 1 ? t(lang, "visShareOfVoice", { value: formatPct(metrics.shareOfVoice) }) : null
     ].filter(Boolean);
     return el(
       "section",
@@ -264,7 +264,7 @@ export function renderVisibilityReportView(container, id, ctx) {
             el("th", { scope: "row" }, name),
             rateCell(m.mentionRate),
             rateCell(m.citationRate),
-            withPosition ? el("td", null, m.avgPosition === null ? "–" : number(m.avgPosition)) : null
+            withPosition ? el("td", null, m.avgPosition == null ? "–" : number(m.avgPosition)) : null
           )
         )
       )
@@ -286,21 +286,21 @@ export function renderVisibilityReportView(container, id, ctx) {
     const points = run.trend
       .flatMap((entry) => {
         const c = entry.channels.find((x) => x.channel === view.channel && x.scope === view.scope && signature(x.engines) === signature(view.engines));
-        return c?.mentionRate ? [{ id: entry.id, createdAt: entry.createdAt, rate: c.mentionRate }] : [];
+        return c?.mentionRate ? [{ id: entry.id, createdAt: entry.createdAt, partial: entry.partial, rate: c.mentionRate }] : [];
       })
       .slice(-TREND_POINTS);
     if (points.length < 2) return null;
     const plot = el(
       "ol",
       { className: "vis-trend" },
-      ...points.map(({ id: pointId, createdAt, rate }) => {
+      ...points.map(({ id: pointId, createdAt, partial, rate }) => {
         const whisker = el("span", { className: "vis-trend-range" });
         whisker.style.bottom = pctAt(rate.low);
         whisker.style.height = pctAt(rate.high - rate.low);
-        const dot = el("span", { className: "vis-trend-dot" });
+        const dot = el("span", { className: partial ? "vis-trend-dot is-partial" : "vis-trend-dot" });
         dot.style.bottom = pctAt(rate.value);
         const date = formatDate(createdAt, lang);
-        const label = t(lang, "visTrendPoint", { date, value: formatPct(rate.value), low: formatPct(rate.low), high: formatPct(rate.high) });
+        const label = t(lang, "visTrendPoint", { date, value: formatPct(rate.value), low: formatPct(rate.low), high: formatPct(rate.high) }) + (partial ? `, ${t(lang, "visPartialTag").toLocaleLowerCase(lang)}` : "");
         return el(
           "li",
           null,
@@ -314,7 +314,7 @@ export function renderVisibilityReportView(container, id, ctx) {
         );
       })
     );
-    return panel("visTrendTitle", "visTrendHint", el("div", { className: "vis-trend-scroll" }, plot));
+    return panel("visTrendTitle", "visTrendHint", el("div", { className: "vis-trend-scroll" }, plot), points.some((p) => p.partial) ? el("p", { className: "field-hint" }, t(lang, "visTrendPartial")) : null);
   }
 
   /* Comparison with the previous measurement */
@@ -377,7 +377,14 @@ export function renderVisibilityReportView(container, id, ctx) {
             changeList(perEngine)
           )
         : null,
-      el("div", { className: "vis-columns" }, ...channelLists.flatMap(([channel, c]) => [list("visGained", channel, c.gained), list("visLost", channel, c.lost)])),
+      channelLists.some(([, c]) => c.gained?.length || c.lost?.length)
+        ? el(
+            "div",
+            null,
+            el("p", { className: "section-sub" }, t(lang, "visHalfHint")),
+            el("div", { className: "vis-columns" }, ...channelLists.flatMap(([channel, c]) => [list("visGained", channel, c.gained), list("visLost", channel, c.lost)]))
+          )
+        : null,
       comparison.warnings?.length
         ? el("div", { className: "vis-panel" }, el("h3", null, t(lang, "visWarnings")), el("ul", { className: "vis-questions" }, ...comparison.warnings.map((w) => el("li", { lang: "en" }, w))))
         : null
@@ -386,7 +393,13 @@ export function renderVisibilityReportView(container, id, ctx) {
 
   /* Answers */
 
-  function answersSection(report) {
+  function answersSection({ report, channels }) {
+    // Never one count for API engines and agents together: each channel has its own.
+    const mixed = channels.length > 1;
+    const countIn = (answers, engines) => {
+      const measured = answers.filter((a) => a.ok && a.analysis && (!engines || engines.includes(a.engine)));
+      return { measured: measured.length, hits: measured.filter((a) => a.analysis.mentioned).length };
+    };
     const questions = new Map();
     for (const r of report.results) {
       const key = r.promptId || r.prompt;
@@ -394,16 +407,17 @@ export function renderVisibilityReportView(container, id, ctx) {
       questions.get(key).answers.push(r);
     }
     if (!questions.size) return null;
-    const rows = [...questions.values()].map((q) => {
-      const measured = q.answers.filter((a) => a.ok && a.analysis);
-      return { ...q, measured: measured.length, hits: measured.filter((a) => a.analysis.mentioned).length };
-    });
+    const rows = [...questions.values()].map((q) => ({
+      ...q,
+      counts: mixed ? channels.map((c) => ({ channel: c.channel, ...countIn(q.answers, c.engines) })) : [{ channel: null, ...countIn(q.answers) }]
+    }));
     const showKinds = new Set(rows.map((q) => q.kind)).size > 1;
-    const filters = {
-      all: () => true,
-      never: (q) => q.measured > 0 && q.hits === 0,
-      named: (q) => q.hits > 0
-    };
+    const filters = { all: { label: t(lang, "visFilterAll"), keep: () => true } };
+    rows[0].counts.forEach(({ channel }, i) => {
+      const suffix = channel ? ` (${t(lang, channelKey(channel))})` : "";
+      filters[`never${i}`] = { label: t(lang, "visFilterNever") + suffix, keep: (q) => q.counts[i].measured > 0 && q.counts[i].hits === 0 };
+      filters[`named${i}`] = { label: t(lang, "visFilterNamed") + suffix, keep: (q) => q.counts[i].hits > 0 };
+    });
     const host = el("div", { className: "vis-answers" });
     const items = rows.map((q) => ({ q, node: questionItem(q, showKinds, report.runs) }));
     const empty = el("p", { className: "muted-note", hidden: true, role: "status" }, t(lang, "visFilterEmpty"));
@@ -413,13 +427,11 @@ export function renderVisibilityReportView(container, id, ctx) {
       {
         id: "vis-filter",
         onChange: () => {
-          for (const { q, node } of items) node.hidden = !filters[select.value](q);
+          for (const { q, node } of items) node.hidden = !filters[select.value].keep(q);
           empty.hidden = items.some((i) => !i.node.hidden);
         }
       },
-      el("option", { value: "all" }, t(lang, "visFilterAll")),
-      el("option", { value: "never" }, t(lang, "visFilterNever")),
-      el("option", { value: "named" }, t(lang, "visFilterNamed"))
+      ...Object.entries(filters).map(([value, { label }]) => el("option", { value }, label))
     );
     return el(
       "section",
@@ -455,7 +467,18 @@ export function renderVisibilityReportView(container, id, ctx) {
         null,
         iconSvg("chevron", 16),
         el("span", { className: "vis-question-text" }, q.prompt, showKind && q.kind !== "discovery" ? el("span", { className: "vis-owner" }, ` (${t(lang, `visKind_${q.kind}`)})`) : null),
-        el("span", { className: q.hits ? "vis-question-count is-named" : "vis-question-count" }, q.measured ? t(lang, "visNamedCount", { hits: q.hits, n: q.measured }) : t(lang, "visNotMeasured"))
+        el(
+          "span",
+          { className: "vis-question-counts" },
+          ...q.counts.map(({ channel, hits, measured }) =>
+            el(
+              "span",
+              { className: hits ? "vis-question-count is-named" : "vis-question-count" },
+              channel ? `${t(lang, channelKey(channel))}: ` : "",
+              measured ? t(lang, "visNamedCount", { hits, n: measured }) : t(lang, "visNotMeasured")
+            )
+          )
+        )
       ),
       body
     );
