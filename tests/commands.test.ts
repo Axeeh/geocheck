@@ -211,6 +211,17 @@ describe("geocheck label and eval", () => {
       expect((await lstat(alias)).isSymbolicLink()).toBe(true);
       expect(JSON.parse(await readFile(real, "utf8")).labels).toHaveLength(1);
     }
+    // The link is relative and is reached through a linked folder: ".." is that of the real folder.
+    const december = join(dir, "measurements", "december"), latest = join(dir, "latest");
+    await mkdir(december, { recursive: true });
+    await symlink(december, latest, "junction");
+    if (linked) {
+      await symlink(join("..", "labels.json"), join(december, "labels.json"), "file");
+      expect((await typed("y\n", "label", path, "--labels", join(latest, "labels.json"))).code).toBe(0);
+      expect(JSON.parse(await readFile(join(dir, "measurements", "labels.json"), "utf8")).labels).toHaveLength(1);
+      expect(await readdir(dir)).not.toContain("labels.json");
+      expect((await lstat(join(december, "labels.json"))).isSymbolicLink()).toBe(true);
+    }
     const locked = join(dir, "locked.labels.json");
     await writeFile(`${locked}.lock`, "0");
     const stopped = await cli("label", path, "--labels", locked, "--template");

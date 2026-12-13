@@ -345,6 +345,8 @@ function loadLabels(path: string, report: VisibilityReport): VisibilityLabels {
 function writeTarget(path: string): string {
   let target = resolve(path);
   for (let hops = 0; !existsSync(target); hops++) {
+    // A relative link starts from the real folder it is in, not from a linked folder on the way to it.
+    if (existsSync(dirname(target))) target = join(realpathSync(dirname(target)), basename(target));
     let next: string;
     try { next = readlinkSync(target); } catch { return target; }
     if (hops >= 40) throw new Error(`Too many symbolic links: ${path}`);
