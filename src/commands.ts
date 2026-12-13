@@ -341,8 +341,11 @@ function loadLabels(path: string, report: VisibilityReport): VisibilityLabels {
   return labels;
 }
 
-/** The file a path writes to: symbolic links are followed even when the file they point to does not exist yet. */
-function writeTarget(path: string): string {
+/**
+ * The real labels file behind a path. Both commands read and write only this one: symbolic links are
+ * followed even when the file does not exist yet, and where Windows cannot open it through them.
+ */
+function labelsFile(path: string): string {
   let target = resolve(path);
   for (let hops = 0; !existsSync(target); hops++) {
     // A relative link starts from the real folder it is in, not from a linked folder on the way to it.
@@ -358,11 +361,10 @@ function writeTarget(path: string): string {
 /**
  * Applies a change to the labels on disk and replaces the file in one step, through a new file of
  * its own. Another session or an editor may have added labels since this one started, so they are
- * read again under a lock held only for this moment. A symbolic link keeps pointing to its file.
+ * read again under a lock held only for this moment. `path` comes from `labelsFile`.
  */
 function updateLabels(path: string, report: VisibilityReport, change: (labels: VisibilityLabels) => VisibilityLabels): VisibilityLabels {
-  const target = writeTarget(path);
-  const lock = `${target}.lock`;
+  const lock = `${path}.lock`;
   for (let waited = 0; ; waited += 20) {
     try { writeFileSync(lock, String(process.pid), { flag: "wx" }); break; } catch (e) {
       // Windows answers EPERM while the other session is removing its lock.
@@ -372,11 +374,11 @@ function updateLabels(path: string, report: VisibilityReport, change: (labels: V
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
     }
   }
-  const temporary = `${target}.${randomBytes(6).toString("hex")}.tmp`;
+  const temporary = `${path}.${randomBytes(6).toString("hex")}.tmp`;
   try {
     const labels = change(loadLabels(path, report));
     writeFileSync(temporary, JSON.stringify(labels, null, 2) + "\n", { flag: "wx" });
-    renameSync(temporary, target);
+    renameSync(temporary, path);
     return labels;
   } catch (e) {
     throw new LabelsSaveError(`Could not save ${path}: ${(e as Error).message}`);
@@ -429,8 +431,8 @@ export async function labelCommand(argv: string[]): Promise<number> {
     report = readReportFile(positionals[0]);
     engines = v.engines === undefined ? undefined : parseEngines(v.engines);
     limit = v.limit === undefined ? undefined : positiveInt("limit", v.limit, 0);
-    path = v.labels ?? labelsPathFor(positionals[0]);
-    const folder = dirname(writeTarget(path));
+    path = labelsFile(v.labels ?? labelsPathFor(positionals[0]));
+    const folder = dirname(path);
     if (!existsSync(folder)) throw new Error(`The folder of the labels file does not exist: ${folder}`);
     labels = loadLabels(path, report);
   } catch (e) {
@@ -440,7 +442,7 @@ export async function labelCommand(argv: string[]): Promise<number> {
     process.stderr.write("This report has no saved answers to label.\n");
     return EXIT.nothing;
   }
-  const next = `geocheck eval ${positionals[0]}${v.labels ? ` --labels ${path}` : ""}`;
+  const next = `geocheck eval ${positionals[0]}${v.labels ? ` --labels ${v.labels}` : ""}`;
   if (v.template) {
     let before = 0;
     let filled: VisibilityLabels;
@@ -501,7 +503,7 @@ export async function evalCommand(argv: string[], version: string): Promise<numb
     if (v.help) { process.stdout.write(EVAL_HELP); return EXIT.ok; }
     if (positionals.length !== 1) throw new Error("Pass exactly one visibility report saved with --format json.");
     if (!["text", "md", "json"].includes(v.format!)) throw new Error(`--format must be text, md or json, got "${v.format}"`);
-    const path = v.labels ?? labelsPathFor(positionals[0]);
+    const path = labelsFile(v.labels ?? labelsPathFor(positionals[0]));
     const inputs = [positionals[0], path, ...(v.config ? [v.config] : [])];
     if (v.output && inputs.some((p) => isSameFile(p, v.output!))) throw new Error(`--output would overwrite ${v.output}, which this command reads.`);
     const report = readReportFile(positionals[0]);

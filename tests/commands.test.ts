@@ -217,8 +217,11 @@ describe("geocheck label and eval", () => {
     await symlink(december, latest, "junction");
     if (linked) {
       await symlink(join("..", "labels.json"), join(december, "labels.json"), "file");
-      expect((await typed("y\n", "label", path, "--labels", join(latest, "labels.json"))).code).toBe(0);
-      expect(JSON.parse(await readFile(join(dir, "measurements", "labels.json"), "utf8")).labels).toHaveLength(1);
+      const rival = readVisibilityConfig(config);
+      await writeFile(path, JSON.stringify({ ...report, summary: summarize(results, rival, ["codex"]) }));
+      expect((await typed("y\n1\n", "label", path, "--labels", join(latest, "labels.json"))).code).toBe(0);
+      expect(JSON.parse(await readFile(join(dir, "measurements", "labels.json"), "utf8")).labels).toMatchObject([{ mentioned: true, competitors: { "Other Bakery": true } }]);
+      expect((await cli("eval", path, "--labels", join(latest, "labels.json"))).code).toBe(0);
       expect(await readdir(dir)).not.toContain("labels.json");
       expect((await lstat(join(december, "labels.json"))).isSymbolicLink()).toBe(true);
     }
