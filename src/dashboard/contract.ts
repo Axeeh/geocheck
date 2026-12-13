@@ -6,12 +6,16 @@
  *   - this file: the integrator. Change it only by agreement.
  *   - `src/dual-score.ts`, `src/advice.ts`, `src/dashboard/report.ts`: the engine side
  *     (`toDashboardReport` turns an `AuditResult` into a `DashboardReport`).
+ *   - `src/dashboard/visibility.ts`, `visibility-view.ts`: the AI visibility API and its data.
  *   - `src/server.ts`: HTTP API below, history store, local-folder serving.
  *   - `web/`: the UI. Plain HTML, CSS and ES modules, no build step, no external assets.
  *
  * Every type here is JSON-serializable: the UI receives exactly these shapes.
  */
 import type { AuditResult, Severity } from "../types.js";
+import type {
+  EngineId, EngineKind, PromptKind, Rate, TopDomain, VisibilityComparison, VisibilityMetrics, VisibilityReport,
+} from "../visibility/types.js";
 
 /** Two independent 0-100 scores. SEO = findable on Google and Bing. GEO = readable, quotable and attributable by AI answer engines. */
 export type ScoreKind = "seo" | "geo";
@@ -206,6 +210,148 @@ export interface HistoryEntry {
 /** Any non-2xx answer. */
 export interface ApiError {
   error: string;
-  /** "unreachable" = the site gave no answer (nothing was checked); "bad-request"; "not-found"; "internal". */
-  code: "unreachable" | "bad-request" | "not-found" | "internal";
+  /** "unreachable" = the site gave no answer (nothing was checked); "nothing-measured" = no AI engine answered; "bad-request"; "not-found"; "internal". */
+  code: "unreachable" | "nothing-measured" | "bad-request" | "not-found" | "internal";
+}
+
+/* ------------------------------------------------------------------ */
+/* AI visibility: the measurements of `geocheck visibility`            */
+/* ------------------------------------------------------------------ */
+
+/** GET /api/visibility/engines -> 200 VisibilityEngineInfo[]. Never contains a key, only whether one is set. */
+export interface VisibilityEngineInfo {
+  id: EngineId;
+  kind: EngineKind;
+  label: string;
+  /** Model used unless the config names another. */
+  model: string;
+  ready: boolean;
+  /** What an engine that is not ready needs: environment variables (API) or a command on PATH (CLI). */
+  needs: string[];
+}
+
+/**
+ * POST /api/visibility/plan  (Content-Type: application/json) -> 200 VisibilityPlan. Nothing is asked.
+ * The server keeps exactly these settings under the plan's id.
+ */
+export interface PlanVisibilityRequest {
+  /** The same JSON as the config file of `geocheck visibility`. */
+  config: unknown;
+  engines: EngineId[];
+  /** Times each question is asked per engine, 1-10. Default 1. */
+  runs?: number;
+}
+
+/**
+ * POST /api/visibility -> 202 StartAuditResponse. Starts the settings of a plan, never others.
+ * `confirmCalls` must equal the plan's `calls`, so no client can start billable calls without
+ * knowing how many. A plan starts one run: sending it again returns the id of that run.
+ */
+export interface StartVisibilityRequest {
+  plan: string;
+  confirmCalls: number;
+}
+
+/** GET /api/visibility/running -> 200 VisibilityRunning, or null when nothing runs. */
+export interface VisibilityRunning {
+  id: string;
+  brand: string;
+  done: number;
+  total: number;
+}
+
+export interface VisibilityPlan {
+  id: string;
+  /** Answers to ask for. */
+  calls: number;
+  /** The most requests those answers can take, and the cap of the run: some engines can split one answer into several billed requests. */
+  maxRequests: number;
+  questions: number;
+  runs: number;
+  panelHash: string;
+  engines: { id: EngineId; kind: EngineKind; label: string; model: string; note?: string }[];
+}
+
+/**
+ * GET /api/visibility/:id/events -> text/event-stream with `progress` (VisibilityProgress),
+ * then `done` ({ id }) or `error` (ApiError). Late listeners get the events already sent.
+ *
+ * POST /api/visibility/:id/stop -> 202. No new request starts; requests already sent finish and are kept.
+ * POST /api/visibility/:id/resume { confirmCalls } -> 202. Asks only the `resumable` questions of a partial run.
+ * POST /api/visibility/import (a `--format json` report) -> 201 { id }, or 200 { id } when it is already there.
+ */
+export interface VisibilityProgress {
+  done: number;
+  total: number;
+  engine: EngineId;
+  prompt: string;
+  run: number;
+  /** "not-measured": the call failed or hit a limit. It says nothing about the brand. */
+  outcome: "named" | "not-named" | "not-measured";
+  cited: boolean;
+  error?: string;
+  /** Milliseconds since the run started. */
+  t: number;
+}
+
+export interface VisibilityShare {
+  name: string;
+  you: boolean;
+  /** Share of the measured answers that name it, 0-1. */
+  rate: number;
+}
+
+/** One channel (API engines or CLI agents), ready to show. Channels are never pooled. */
+export interface VisibilityChannelView {
+  channel: EngineKind;
+  engines: EngineId[];
+  /**
+   * What the rates below cover: "discovery" when the panel has typed questions (brand
+   * questions name you, so they would inflate the rate), otherwise "all" questions.
+   */
+  scope: "discovery" | "all";
+  metrics: VisibilityMetrics;
+  byEngine: Partial<Record<EngineId, VisibilityMetrics>>;
+  /** You and the declared competitors, most named first. */
+  named: VisibilityShare[];
+  /** Rates per kind of question, for panels with more than one kind. */
+  byKind?: Partial<Record<PromptKind, VisibilityMetrics>>;
+  /** Most cited sites over every question. Absent in some reports written before 0.3.0. */
+  topDomains?: TopDomain[];
+  /** Measured answers over every question, the base of `topDomains`. */
+  answers: number;
+}
+
+/** GET /api/visibility/:id -> 200 VisibilityRun | 202 { status: "running" } | 404 ApiError */
+export interface VisibilityRun {
+  id: string;
+  /** "run": measured from the dashboard. "import": a JSON report written by the CLI. */
+  source: "run" | "import";
+  report: VisibilityReport;
+  channels: VisibilityChannelView[];
+  /** The config it ran with, to repeat it. Absent for imports: reports do not carry aliases. */
+  config?: unknown;
+  /** Calls a partial run can still make. 0 when complete or when its saved answers are gone. */
+  resumable: number;
+  /** The most requests those calls can take, like `VisibilityPlan.maxRequests`. */
+  resumableMaxRequests: number;
+  /** The previous measurement of the same panel, when `comparison` was computed from it. */
+  baseline?: { id: string; createdAt: string; modelChanges: { engine: EngineId; before: string; after: string }[] };
+  comparison?: VisibilityComparison;
+  /** Every measurement of the same panel, oldest first, this one included. */
+  trend: VisibilityHistoryEntry[];
+}
+
+/** GET /api/visibility -> 200 VisibilityHistoryEntry[], newest first. DELETE /api/visibility/:id -> 204. */
+export interface VisibilityHistoryEntry {
+  id: string;
+  source: "run" | "import";
+  brand: string;
+  domain: string;
+  createdAt: string;
+  panelHash?: string;
+  questions: number;
+  /** True when some planned calls have no answer. */
+  partial: boolean;
+  channels: { channel: EngineKind; engines: EngineId[]; scope: "discovery" | "all"; mentionRate: Rate | null; citationRate: Rate | null }[];
 }

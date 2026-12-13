@@ -1,0 +1,789 @@
+/*
+ * AI visibility section. Uses the tokens and components of app.css.
+ * Data marks use one hue: --geo-accent is "you", neutral --line-strong is everyone else.
+ * Every value drawn is also written as text.
+ */
+
+/* Section switch, on both start pages */
+.mode-nav {
+  display: flex;
+  gap: 1.5rem;
+  margin-bottom: 1.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.mode-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mode-link[aria-current] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+/* Link from a site audit */
+.visibility-callout {
+  margin-bottom: 1.5rem;
+  color: var(--muted);
+}
+
+.visibility-callout a {
+  display: inline-block;
+  padding: 0.6rem 0;
+  font-weight: 600;
+}
+
+/* Form */
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  resize: vertical;
+}
+
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+
+.vis-files {
+  margin-bottom: 1.5rem;
+}
+
+.vis-files-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.vis-file-note:not(:empty) {
+  margin-top: 0.6rem;
+  font-weight: 600;
+}
+
+.vis-form fieldset {
+  display: grid;
+  gap: 1.1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 2rem;
+  border: 0;
+}
+
+.vis-form fieldset > * {
+  min-width: 0;
+}
+
+.vis-form legend {
+  width: 100%;
+  margin-bottom: 1rem;
+  padding: 0 0 0.5rem;
+  border-bottom: 1px solid var(--line);
+  font: 700 1.3rem/1.2 var(--font-serif);
+}
+
+.vis-form .options-grid {
+  padding-top: 0;
+}
+
+.vis-form .options-disclosure {
+  margin-top: 0;
+  border-top: 0;
+  padding-top: 0;
+}
+
+.vis-form .options-disclosure > .field-group,
+.vis-form .options-disclosure > .options-grid {
+  margin-top: 0.75rem;
+}
+
+.vis-engine-groups {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.vis-engine-group h3 {
+  font-size: 1rem;
+}
+
+.vis-engine-list {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+}
+
+.vis-engine-list .field-hint {
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+
+.vis-engine-list .checkbox-label {
+  padding: 0.45rem 0;
+}
+
+.vis-engine-list .is-unavailable {
+  cursor: default;
+}
+
+.vis-engine-list .is-unavailable strong {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.vis-runs-field input {
+  max-width: 7rem;
+}
+
+.vis-plan {
+  display: grid;
+  justify-items: start;
+  gap: 0.9rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.vis-plan-line {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.vis-plan > .field-error {
+  margin: 0;
+}
+
+.vis-confirm {
+  width: 100%;
+  padding: 1.25rem;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+}
+
+.vis-confirm h3 {
+  margin-bottom: 0.6rem;
+  font: 700 1.35rem/1.2 var(--font-serif);
+}
+
+.vis-confirm h3:focus {
+  outline: none;
+}
+
+.vis-confirm-engines {
+  margin: 0.75rem 0 0;
+  padding-left: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.vis-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.vis-chip {
+  background: var(--geo-soft);
+  color: var(--ink);
+  border-color: transparent;
+  font-size: 0.9rem;
+}
+
+/* Progress */
+.vis-progress-hint {
+  margin-bottom: 1.25rem;
+}
+
+.progress-card .log-panel {
+  margin-top: 1.5rem;
+}
+
+.vis-log-title {
+  margin-bottom: 0.4rem;
+  font-size: 1.1rem;
+}
+
+.vis-log {
+  list-style: none;
+  max-height: 26rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+}
+
+.vis-log li {
+  display: grid;
+  gap: 0.1rem 1rem;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.vis-log-question {
+  overflow-wrap: anywhere;
+}
+
+.vis-log-engine {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.vis-log-error {
+  color: var(--muted);
+  font: 0.86rem/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.vis-outcome {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+}
+
+.vis-dot {
+  width: 10px;
+  height: 10px;
+  margin-right: 0.45rem;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.vis-outcome.is-named .vis-dot {
+  background: var(--geo-accent);
+  border-color: var(--geo-accent);
+}
+
+.vis-outcome.is-not-measured {
+  color: var(--muted);
+}
+
+.vis-outcome.is-not-measured .vis-dot {
+  border-style: dashed;
+}
+
+/* Report */
+.vis-meta {
+  max-width: none;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.vis-notice {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.vis-notice > a.btn {
+  margin-top: 0.75rem;
+}
+
+.start-hero .vis-notice {
+  margin-top: 1rem;
+}
+
+.vis-notice h2 {
+  margin-bottom: 0.3rem;
+  font-size: 1.2rem;
+}
+
+.vis-channel,
+.vis-section {
+  padding: 1.75rem 0;
+}
+
+.vis-channel + .vis-channel,
+.vis-channel + .vis-section,
+.vis-section + .vis-section {
+  border-top: 2px solid var(--ink);
+}
+
+.vis-headline {
+  max-width: 28ch;
+  margin-bottom: 0.4rem;
+  font-size: clamp(1.6rem, 4.4vw, 2.4rem);
+  overflow-wrap: anywhere;
+}
+
+.vis-metrics {
+  margin: 1.25rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.vis-metric {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.vis-metric h3 {
+  font-size: 1.05rem;
+}
+
+.vis-metric .field-hint {
+  margin-top: 0.15rem;
+}
+
+.vis-metric-value strong {
+  margin-right: 0.25rem;
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.vis-track {
+  position: relative;
+  height: 14px;
+  margin: 0.5rem 7px 0.35rem;
+}
+
+.vis-track::before {
+  content: "";
+  position: absolute;
+  inset: 6px -7px;
+  background: var(--line);
+}
+
+.vis-track-range {
+  position: absolute;
+  top: 2px;
+  height: 10px;
+  min-width: 2px;
+  background: color-mix(in srgb, var(--geo-accent) 32%, var(--paper));
+  border-radius: 4px;
+}
+
+.vis-track-dot {
+  position: absolute;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  background: var(--geo-accent);
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+}
+
+.vis-low-sample {
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--medium-bg);
+  border-radius: var(--radius-sm);
+}
+
+.vis-extra {
+  color: var(--muted);
+}
+
+.vis-columns {
+  display: grid;
+  gap: 0 2.5rem;
+}
+
+.vis-columns > * {
+  min-width: 0;
+}
+
+.vis-panel,
+.vis-columns > div {
+  padding-top: 1.5rem;
+}
+
+.vis-panel h3,
+.vis-columns h3 {
+  margin-bottom: 0.25rem;
+  font-size: 1.1rem;
+}
+
+.vis-bars {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.vis-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem 1rem;
+  padding: 0.45rem 0;
+}
+
+.vis-bar-name {
+  overflow-wrap: anywhere;
+}
+
+.is-you .vis-bar-name {
+  font-weight: 700;
+}
+
+.vis-owner {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.vis-bar-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vis-bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-left: 1px solid var(--line-strong);
+}
+
+.vis-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--line-strong);
+  border-radius: 0 4px 4px 0;
+}
+
+.is-you .vis-bar-fill {
+  background: var(--geo-accent);
+}
+
+.vis-table {
+  width: 100%;
+  margin-top: 0.6rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.vis-table th,
+.vis-table td {
+  padding: 0.65rem 0.5rem 0.65rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.vis-table thead th {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.vis-cell-n {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* Trend: one column per measurement, likely range as a whisker, value as a dot */
+.vis-trend-scroll {
+  overflow-x: auto;
+}
+
+.vis-trend {
+  list-style: none;
+  display: flex;
+  min-width: min-content;
+  max-width: 48rem;
+  margin: 0.75rem 0 0;
+  padding: 0 0 4px;
+}
+
+.vis-trend li {
+  flex: 1 0 3.6rem;
+}
+
+.vis-trend a {
+  display: block;
+  padding: 0.35rem 0;
+  color: var(--ink);
+  text-align: center;
+  text-decoration: none;
+}
+
+.vis-trend a:hover {
+  background: var(--panel);
+}
+
+.vis-trend a:focus-visible {
+  outline-offset: -3px;
+}
+
+.vis-trend-value,
+.vis-trend-date {
+  display: block;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.vis-trend-date {
+  color: var(--muted);
+}
+
+.vis-trend a[aria-current] .vis-trend-value,
+.vis-trend a[aria-current] .vis-trend-date {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.vis-trend-plot {
+  position: relative;
+  display: block;
+  height: 8rem;
+  margin: 0.5rem 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.vis-trend-range {
+  position: absolute;
+  left: calc(50% - 5px);
+  width: 10px;
+  background: color-mix(in srgb, var(--geo-accent) 32%, var(--paper));
+  border-radius: 4px;
+}
+
+.vis-trend-dot {
+  position: absolute;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  margin-bottom: -7px;
+  background: var(--geo-accent);
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+}
+
+/* An incomplete measurement */
+.vis-trend-dot.is-partial {
+  background: var(--paper);
+  border-color: var(--geo-accent);
+}
+
+/* Comparison */
+.vis-changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.vis-changes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 1rem;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.vis-change-move {
+  font-variant-numeric: tabular-nums;
+}
+
+.vis-change-verdict {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.vis-changes .is-real .vis-change-move,
+.vis-changes .is-real .vis-change-verdict {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.vis-change-engines {
+  border-top: 0;
+}
+
+.vis-questions {
+  margin: 0.4rem 0 0;
+  padding-left: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+/* Answers */
+.vis-answers-head {
+  display: grid;
+  gap: 0 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.vis-question {
+  border-top: 1px solid var(--line);
+}
+
+.vis-question summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.1rem 0.6rem;
+  min-height: 48px;
+  padding: 0.75rem 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.vis-question summary::-webkit-details-marker {
+  display: none;
+}
+
+.vis-question summary .icon {
+  margin-top: 0.3rem;
+}
+
+.vis-question[open] summary .icon {
+  transform: rotate(180deg);
+}
+
+.vis-question-text {
+  overflow-wrap: anywhere;
+}
+
+.vis-question-counts {
+  grid-column: 2;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.vis-question-count {
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.vis-question-count.is-named {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.vis-question-body {
+  display: grid;
+  gap: 1.5rem;
+  padding: 0.25rem 0 1.5rem;
+}
+
+.vis-answer {
+  min-width: 0;
+}
+
+.vis-answer-text {
+  margin-top: 0.4rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.vis-answer-links {
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+.vis-answer-links ul {
+  margin: 0;
+  padding-left: 1.15rem;
+}
+
+.vis-answer-links a {
+  display: inline-block;
+  padding: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
+
+.vis-notes {
+  margin-top: 0.75rem;
+  max-width: 72ch;
+}
+
+.vis-notes li + li {
+  margin-top: 0.4rem;
+}
+
+@media (min-width: 44rem) {
+  .vis-form {
+    max-width: 54rem;
+  }
+
+  .vis-engine-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2.5rem;
+  }
+
+  .vis-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .vis-metric {
+    grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr);
+    gap: 2rem;
+  }
+
+  .vis-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vis-log li {
+    grid-template-columns: 12rem minmax(0, 1fr) auto;
+  }
+
+  .vis-log-error {
+    grid-column: 2 / -1;
+  }
+
+  .vis-changes li {
+    grid-template-columns: minmax(0, 1fr) 8rem 14rem;
+  }
+
+  .vis-change-verdict {
+    grid-column: auto;
+  }
+
+  .vis-answers-head {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    align-items: end;
+  }
+
+  .vis-question summary {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .vis-question-counts {
+    grid-column: auto;
+    text-align: right;
+  }
+
+  .vis-question-body {
+    padding-left: 1.6rem;
+  }
+}
+
+@media print {
+  .vis-notice .vis-confirm-actions,
+  .vis-answers-head .filter-field,
+  .visibility-callout {
+    display: none;
+  }
+
+  .vis-track *,
+  .vis-trend *,
+  .vis-bar-fill,
+  .vis-dot {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .vis-metric,
+  .vis-panel,
+  .vis-bars li,
+  .vis-changes li {
+    break-inside: avoid;
+  }
+}

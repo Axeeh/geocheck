@@ -5,7 +5,6 @@
  *
  * The API is documented in `src/dashboard/contract.ts`.
  */
-import { randomBytes } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -15,9 +14,13 @@ import { fileURLToPath } from "node:url";
 import { runAudit as defaultRunAudit, UnreachableError } from "./audit.js";
 import { MIME, resolveStaticFile, serveFolder } from "./static-server.js";
 import { resolveTarget } from "./target.js";
+import { emitEvent, ID_RE, newRunId, readBody, requireJson, sendError, sendJson, streamRun, type LiveRun } from "./dashboard/http.js";
+import { createVisibilityApi, type VisibilityApiOptions } from "./dashboard/visibility.js";
 import type { toDashboardReport } from "./dashboard/report.js";
-import type { ApiError, DashboardReport, HistoryEntry, ProgressEvent, StartAuditRequest } from "./dashboard/contract.js";
+import type { DashboardReport, HistoryEntry, ProgressEvent, StartAuditRequest } from "./dashboard/contract.js";
 import type { AuditOptions, AuditResult } from "./types.js";
+
+export { newRunId };
 
 export const DEFAULT_PORT = 4747;
 const MAX_BODY = 16 * 1024;
@@ -37,17 +40,16 @@ export interface DashboardServerOptions {
   toReport?: typeof toDashboardReport;
   /** Extra audit options for every run (tests inject `fetch` here). */
   auditDefaults?: Partial<AuditOptions>;
+  /** geocheck version, written in visibility reports. */
+  version?: string;
+  /** AI visibility: tests inject `run` and `ready` here, so no engine is ever asked. */
+  visibility?: Pick<VisibilityApiOptions, "run" | "ready">;
   log?: (line: string) => void;
 }
 
-interface Run {
-  id: string;
+interface Run extends LiveRun<ProgressEvent> {
   target: string;
-  status: "running" | "done" | "error";
-  events: ProgressEvent[];
-  listeners: Set<ServerResponse>;
   report?: DashboardReport;
-  error?: ApiError;
 }
 
 export interface DashboardServer {
@@ -59,15 +61,6 @@ export interface DashboardServer {
 
 export const defaultHistoryDir = (): string => join(homedir(), ".geocheck", "history");
 export const defaultWebDir = (): string => fileURLToPath(new URL("../web/", import.meta.url));
-
-/** Time-sortable, URL-safe run id: 20261204-101500-a1b2. */
-export function newRunId(now = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  const stamp = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
-  return `${stamp}-${randomBytes(2).toString("hex")}`;
-}
-
-const ID_RE = /^\d{8}-\d{6}-[0-9a-f]{4}$/;
 
 export function phaseOf(message: string): ProgressEvent["phase"] {
   if (/^home/i.test(message)) return "home";
@@ -133,32 +126,6 @@ class History {
   }
 }
 
-/* ---------------- HTTP helpers ---------------- */
-
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  const data = JSON.stringify(body);
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-  res.end(data);
-}
-
-function sendError(res: ServerResponse, status: number, code: ApiError["code"], error: string): void {
-  sendJson(res, status, { error, code } satisfies ApiError);
-}
-
-function readBody(req: IncomingMessage): Promise<string> {
-  return new Promise((ok, fail) => {
-    let size = 0;
-    const chunks: Buffer[] = [];
-    req.on("data", (c: Buffer) => {
-      size += c.length;
-      if (size > MAX_BODY) { fail(new Error("Request body too large.")); req.destroy(); return; }
-      chunks.push(c);
-    });
-    req.on("end", () => ok(Buffer.concat(chunks).toString("utf8")));
-    req.on("error", fail);
-  });
-}
-
 /** Validates a start request. Throws a user-readable Error. */
 export function parseStartRequest(raw: unknown): StartAuditRequest {
   if (!raw || typeof raw !== "object") throw new Error("Send a JSON object with a target.");
@@ -181,20 +148,17 @@ export function parseStartRequest(raw: unknown): StartAuditRequest {
 /* ---------------- the server ---------------- */
 
 export async function startDashboardServer(options: DashboardServerOptions = {}): Promise<DashboardServer> {
-  const history = new History(options.historyDir ?? defaultHistoryDir());
+  const historyDir = options.historyDir ?? defaultHistoryDir();
+  const history = new History(historyDir);
   const webDir = options.webDir ?? defaultWebDir();
   const audit = options.runAudit ?? defaultRunAudit;
   const toReport = options.toReport ?? (await import("./dashboard/report.js")).toDashboardReport;
   const log = options.log ?? (() => {});
   const runs = new Map<string, Run>();
+  const visibility = createVisibilityApi({ ...options.visibility, dir: join(historyDir, "visibility"), version: options.version, log });
   let port = options.port ?? DEFAULT_PORT;
 
   const allowedHosts = () => new Set([`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`]);
-
-  function emit(run: Run, event: string, data: unknown): void {
-    const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    for (const res of run.listeners) res.write(frame);
-  }
 
   function finish(run: Run): void {
     for (const res of run.listeners) res.end();
@@ -210,7 +174,7 @@ export async function startDashboardServer(options: DashboardServerOptions = {})
     const progress = (message: string, phase = phaseOf(message)) => {
       const ev: ProgressEvent = { message, phase, t: Date.now() - t0 };
       run.events.push(ev);
-      emit(run, "progress", ev);
+      emitEvent(run, "progress", ev);
     };
     let folder: Awaited<ReturnType<typeof serveFolder>> | undefined;
     try {
@@ -240,7 +204,7 @@ export async function startDashboardServer(options: DashboardServerOptions = {})
       history.save(report);
       run.report = report;
       run.status = "done";
-      emit(run, "done", { id: run.id });
+      emitEvent(run, "done", { id: run.id });
       log(`done ${run.id} ${req.target}: SEO ${report.scores.seo.value ?? "not measured"}, GEO ${report.scores.geo.value ?? "not measured"}`);
     } catch (e) {
       const err = e as Error;
@@ -250,7 +214,7 @@ export async function startDashboardServer(options: DashboardServerOptions = {})
           ? { code: "bad-request", error: err.message }
           : { code: "internal", error: `The analysis stopped: ${err.message}` };
       run.status = "error";
-      emit(run, "error", run.error);
+      emitEvent(run, "error", run.error);
       log(`error ${run.id} ${req.target}: ${err.message}`);
     } finally {
       if (folder) await folder.close();
@@ -262,13 +226,10 @@ export async function startDashboardServer(options: DashboardServerOptions = {})
     const method = req.method ?? "GET";
 
     if (path === "/api/audits" && method === "POST") {
-      if (!/^application\/json\b/i.test(req.headers["content-type"] ?? "")) {
-        sendError(res, 415, "bad-request", "Send the request as application/json.");
-        return;
-      }
+      if (!requireJson(req, res)) return;
       let body: StartAuditRequest;
       try {
-        body = parseStartRequest(JSON.parse(await readBody(req)));
+        body = parseStartRequest(JSON.parse(await readBody(req, MAX_BODY)));
         // Fail fast on a bad target, before a run id exists.
         resolveTarget(body.target);
       } catch (e) {
@@ -293,15 +254,7 @@ export async function startDashboardServer(options: DashboardServerOptions = {})
       const id = events[1];
       const run = runs.get(id);
       if (!run && !history.read(id)) { sendError(res, 404, "not-found", "No analysis with this id."); return; }
-      res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", connection: "keep-alive" });
-      res.write("retry: 3000\n\n");
-      if (!run) { res.end(`event: done\ndata: ${JSON.stringify({ id })}\n\n`); return; }
-      for (const ev of run.events) res.write(`event: progress\ndata: ${JSON.stringify(ev)}\n\n`);
-      if (run.status === "done") { res.end(`event: done\ndata: ${JSON.stringify({ id })}\n\n`); return; }
-      if (run.status === "error") { res.end(`event: error\ndata: ${JSON.stringify(run.error)}\n\n`); return; }
-      run.listeners.add(res);
-      const ping = setInterval(() => res.write(": ping\n\n"), 15000);
-      res.on("close", () => { clearInterval(ping); run.listeners.delete(res); });
+      streamRun(res, id, run);
       return;
     }
 
@@ -331,6 +284,8 @@ export async function startDashboardServer(options: DashboardServerOptions = {})
       res.writeHead(204).end();
       return;
     }
+
+    if (await visibility.handle(req, res, path)) return;
 
     sendError(res, 404, "not-found", "Unknown API route.");
   }
@@ -388,10 +343,15 @@ export async function startDashboardServer(options: DashboardServerOptions = {})
     url: `http://127.0.0.1:${port}/`,
     port,
     server,
-    close: () => new Promise<void>((ok) => {
-      for (const run of runs.values()) for (const l of run.listeners) l.end();
-      server.closeAllConnections?.();
-      server.close(() => ok());
-    }),
+    close: async () => {
+      // Stop asking AI engines first: closing the dashboard must not leave billable calls going out.
+      const settled = visibility.close();
+      await new Promise<void>((ok) => {
+        for (const run of runs.values()) for (const l of run.listeners) l.end();
+        server.closeAllConnections?.();
+        server.close(() => ok());
+      });
+      await settled;
+    },
   };
 }

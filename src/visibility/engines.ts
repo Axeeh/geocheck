@@ -60,6 +60,8 @@ export interface AskOptions {
    * or the run is stopping.
    */
   reserveContinuation?: () => boolean | Promise<boolean>;
+  /** True once the run was stopped: checked right before a continuation is sent. */
+  stopped?: () => boolean;
 }
 
 type Json = Record<string, unknown>;
@@ -271,6 +273,9 @@ export function parseAnthropic(content: Json[]): { text: string; citations: Sour
 
 const ANTHROPIC_MAX_TURNS = 4;
 
+/** The most billed requests one answer can take: the Anthropic API can pause a long search and need more turns. */
+export const maxRequestsPerAnswer = (engine: EngineId): number => (engine === "anthropic" ? ANTHROPIC_MAX_TURNS : 1);
+
 async function askAnthropic(o: AskOptions): Promise<EngineAnswer> {
   const tool: Json = { type: "web_search_20260209", name: "web_search", max_uses: 5 };
   const loc = cleanLocation(o.location);
@@ -282,7 +287,7 @@ async function askAnthropic(o: AskOptions): Promise<EngineAnswer> {
 
   // Server-side search can pause a long turn: append each paused response unchanged in order.
   for (let attempt = 0; attempt < ANTHROPIC_MAX_TURNS; attempt++) {
-    if (attempt > 0 && o.reserveContinuation && !(await o.reserveContinuation())) {
+    if (attempt > 0 && ((o.reserveContinuation && !(await o.reserveContinuation())) || o.stopped?.())) {
       throw new EngineError("stopped before Anthropic pause_turn continuation", false, {
         code: "budget",
         partialBilling: true,

@@ -10,7 +10,7 @@ import type {
 
 export interface VisibilityOptions {
   config: VisibilityConfig;
-  /** Engines to ask, each with its API key. */
+  /** Engines to ask, each with its API key. A `cliVersion` that is present is trusted, even when undefined: the CLI is not probed. */
   engines: { id: EngineId; apiKey: string; model?: string; cliVersion?: string }[];
   /** How many times each question is asked per engine (answers vary between runs). */
   runs?: number;
@@ -35,6 +35,13 @@ export interface VisibilityOptions {
   /** Re-run previously failed or interrupted (`error` / `pending`) slots when resuming `--dir`. */
   retryErrors?: boolean;
   now?: () => Date;
+  /**
+   * Stop asking: no new request starts after an abort, requests already sent finish
+   * and are kept. An answer that still needed another request (`pause_turn`) is
+   * recorded as an error, because its first part was billed. The report covers the
+   * answers collected so far.
+   */
+  signal?: AbortSignal;
 }
 
 /** Thrown when not a single answer could be collected: nothing was measured. */
@@ -147,7 +154,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
 
   const cliVersions = new Map<EngineId, string | undefined>();
   for (const e of o.engines) {
-    if (e.cliVersion !== undefined) {
+    if ("cliVersion" in e) {
       cliVersions.set(e.id, e.cliVersion);
     } else if (ENGINES[e.id].kind === "cli" && (!o.ask || o.spawnCli)) {
       cliVersions.set(e.id, await detectCliVersion(e.id as "codex" | "claude-code", o.spawnCli));
@@ -245,7 +252,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
 
     const tryAcquirePendingCall = async (engine: EngineId): Promise<"acquired" | "cap" | "stopped" | "paused"> => {
       while (true) {
-        if (fatalError) return "stopped";
+        if (fatalError || o.signal?.aborted) return "stopped";
         if (pausedEngines.has(engine)) return "paused";
         if (reservePendingCall()) return "acquired";
         // Wait while another worker's unstarted reservation might still be released before capping this slot.
@@ -260,7 +267,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
 
     const tryAcquireImmediateCall = async (engine: EngineId): Promise<boolean> => {
       while (true) {
-        if (fatalError || pausedEngines.has(engine)) return false;
+        if (fatalError || o.signal?.aborted || pausedEngines.has(engine)) return false;
         if (reserveImmediateCall()) return true;
         if (pendingReservations > 0) {
           await waitForReservationChange();
@@ -283,7 +290,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
     };
 
     async function worker(): Promise<void> {
-      while (!fatalError) {
+      while (!fatalError && !o.signal?.aborted) {
         const index = next++;
         if (index >= jobs.length) break;
         const job = jobs[index];
@@ -322,20 +329,20 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
               notifyReservationChange();
               break;
             }
-            // Recheck stop conditions after awaiting the pending write before provider dispatch.
-            if (fatalError || pausedEngines.has(job.engine)) {
-              releasePendingCall();
-              const paused = pausedEngines.has(job.engine) && !fatalError;
-              await restoreUnstartedSlot(job, existing).catch((err) => {
-                if (!fatalError) fatalError = err;
-              });
-              if (paused) {
-                deferredByRateLimit++;
-                if (existing) emitRecord(job, recordFromStored(job, existing, requestedModel, config));
-                continue;
-              }
-              break;
+          }
+          // Recheck stop conditions right before provider dispatch: everything above was awaited.
+          if (fatalError || o.signal?.aborted || pausedEngines.has(job.engine)) {
+            releasePendingCall();
+            const paused = pausedEngines.has(job.engine) && !fatalError;
+            await restoreUnstartedSlot(job, existing).catch((err) => {
+              if (!fatalError) fatalError = err;
+            });
+            if (paused) {
+              deferredByRateLimit++;
+              if (existing) emitRecord(job, recordFromStored(job, existing, requestedModel, config));
+              continue;
             }
+            break;
           }
           commitPendingCall();
 
@@ -364,6 +371,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
                 timeoutMs: o.timeoutMs,
                 spawnCli: o.spawnCli,
                 reserveContinuation,
+                stopped: () => Boolean(o.signal?.aborted),
               });
 
               if (!answer.text || !answer.text.trim()) {
@@ -410,7 +418,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
                 if (retryStatus === "acquired") {
                   jobCalls++;
                   await sleep(retryDelay * (attempt + 1) ** 2);
-                  if (!fatalError && !pausedEngines.has(job.engine)) {
+                  if (!fatalError && !o.signal?.aborted && !pausedEngines.has(job.engine)) {
                     commitPendingCall();
                     continue;
                   }
@@ -484,6 +492,15 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
 
     if (fatalError) throw fatalError;
 
+    // A stop ends the loop before the answers saved by an earlier invocation are all read: the report still needs them.
+    if (o.signal?.aborted && store) {
+      for (const job of jobs) {
+        if (slots[job.index]) continue;
+        const existing = await store.read(job.key);
+        if (existing) emitRecord(job, recordFromStored(job, existing, models.get(job.engine)!, config));
+      }
+    }
+
     const results = slots.filter((r): r is AnswerRecord => r !== undefined);
     const counts: VisibilityRunCounts = {
       planned: jobs.length,
@@ -504,6 +521,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
       if (counts.rateLimited) reasons.push(`${counts.rateLimited} rate-limited`);
       if (counts.pending) reasons.push(`${counts.pending} pending`);
       if (counts.stoppedByCap) reasons.push(`stopped by --max-calls`);
+      if (o.signal?.aborted) reasons.push("stopped on request");
       const detail = [...new Set(results.map((r) => `${r.engine}: ${r.error}`))].slice(0, 4).join("; ");
       const prefix = reasons.length ? ` (${reasons.join(", ")})` : "";
       throw new NothingMeasuredError(`No engine answered, so nothing was measured${prefix}. ${detail}`.trim());

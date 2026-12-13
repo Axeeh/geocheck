@@ -6,6 +6,9 @@ import { el, clear, iconSvg } from "./dom.js";
 import { renderStartView } from "./views/start.js";
 import { renderProgressView } from "./views/progress.js";
 import { renderReportView } from "./views/report.js";
+import { renderVisibilityStartView } from "./views/visibility-start.js";
+import { renderVisibilityProgressView } from "./views/visibility-progress.js";
+import { renderVisibilityReportView } from "./views/visibility-report.js";
 
 const THEME_STORAGE_KEY = "geocheck.theme";
 
@@ -15,7 +18,8 @@ const state = {
   lastRequest: null,
   historyCache: [],
   reportCache: null,
-  reportUi: null
+  reportUi: null,
+  visibilityDraft: null
 };
 
 let cleanupCurrentView = null;
@@ -63,6 +67,13 @@ function parseRoute() {
   const reportMatch = clean.match(/^\/report\/([^/?#]+)/);
   if (reportMatch) return { name: "report", id: decodeURIComponent(reportMatch[1]) };
 
+  const visibility = clean.match(/^\/visibility(?:\/(run|report)\/([^/?#]+))?(?:\?(.*))?$/);
+  if (visibility) {
+    const [, page, id, query] = visibility;
+    if (page) return { name: `visibility-${page}`, id: decodeURIComponent(id) };
+    return { name: "visibility", domain: new URLSearchParams(query || "").get("domain") || "" };
+  }
+
   return { name: "start" };
 }
 
@@ -105,9 +116,14 @@ function renderChrome(route) {
   if (!navActions) return;
   clear(navActions);
 
-  if (route.name !== "start") {
+  if (route.name !== "start" && route.name !== "visibility") {
+    const measuring = route.name.startsWith("visibility-");
     navActions.appendChild(
-      el("a", { className: "btn btn-ghost btn-sm nav-new-btn", href: "#/" }, t(state.lang, "navNewAudit"))
+      el(
+        "a",
+        { className: "btn btn-ghost btn-sm nav-new-btn", href: measuring ? "#/visibility" : "#/" },
+        t(state.lang, measuring ? "navNewVisibility" : "navNewAudit")
+      )
     );
   }
 
@@ -180,6 +196,15 @@ function renderRoute({ preserveScroll = false } = {}) {
   } else if (route.name === "report") {
     document.title = `${t(state.lang, "appName")} - ${route.id}`;
     cleanupCurrentView = renderReportView(main, route.id, ctx);
+  } else if (route.name === "visibility") {
+    document.title = `${t(state.lang, "modeVisibility")} - ${t(state.lang, "appName")}`;
+    cleanupCurrentView = renderVisibilityStartView(main, route, ctx);
+  } else if (route.name === "visibility-run") {
+    document.title = `${t(state.lang, "visProgressTitle")} - ${t(state.lang, "appName")}`;
+    cleanupCurrentView = renderVisibilityProgressView(main, route.id, ctx);
+  } else if (route.name === "visibility-report") {
+    document.title = `${t(state.lang, "modeVisibility")} - ${t(state.lang, "appName")}`;
+    cleanupCurrentView = renderVisibilityReportView(main, route.id, ctx);
   } else {
     document.title = `${t(state.lang, "appName")} - ${t(state.lang, "appTagline")}`;
     cleanupCurrentView = renderStartView(main, ctx);
@@ -187,5 +212,10 @@ function renderRoute({ preserveScroll = false } = {}) {
 }
 
 applyTheme(state.theme);
+// The hash is the route, so the skip link moves the focus without touching it.
+document.getElementById("skip-link")?.addEventListener("click", (ev) => {
+  ev.preventDefault();
+  document.getElementById("app-main")?.focus();
+});
 window.addEventListener("hashchange", renderRoute);
 renderRoute();

@@ -52,6 +52,8 @@ Options
 Dashboard (geocheck serve)
   Runs on 127.0.0.1 only. Type a site, a localhost URL or a folder on disk
   and get two separate 0-100 scores, SEO and GEO, with what to fix first.
+  The AI visibility section asks AI engines your customers' questions, after
+  you confirm the number of calls, and keeps the trend over time.
   --port <n>                Port (default: 4747)
   --no-open                 Do not open the browser
   --history-dir <dir>       Where reports are kept (default: ~/.geocheck/history)
@@ -238,6 +240,7 @@ Run geocheck --help for usage.
     dash = await startDashboardServer({
       port,
       historyDir: v["history-dir"],
+      version,
       log: (line) => process.stderr.write(`  ${line}
 `),
     });

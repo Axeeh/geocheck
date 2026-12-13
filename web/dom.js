@@ -72,6 +72,19 @@ export function clear(node) {
   while (node.firstChild) node.removeChild(node.firstChild);
 }
 
+/** Saves data as a JSON file from the browser. */
+export function downloadJson(data, filename) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /**
  * Circular SVG score gauge (0-100).
  * When simulating fixes (simulatedValue !== value), draws the original arc softly
@@ -318,6 +331,14 @@ export function iconSvg(name, size = 18) {
         svgEl("polyline", { points: "3 6 5 6 21 6" }),
         svgEl("path", { d: "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" }),
         svgEl("path", { d: "M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" })
+      );
+    case "upload":
+      return svgEl(
+        "svg",
+        attrs,
+        svgEl("path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }),
+        svgEl("polyline", { points: "17 8 12 3 7 8" }),
+        svgEl("line", { x1: 12, y1: 3, x2: 12, y2: 15 })
       );
     case "reset":
       return svgEl(

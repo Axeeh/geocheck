@@ -3,6 +3,7 @@
 import { startAudit, getHistory, deleteHistory } from "../api.js";
 import { t, formatDate } from "../i18n.js";
 import { el, clear, iconSvg, renderSparklineSvg } from "../dom.js";
+import { modeNav } from "./mode-nav.js";
 import { bandFor, groupHistoryTrends, normalizeTarget, scoreLabel } from "../score.js";
 
 export function renderStartView(container, ctx) {
@@ -385,6 +386,7 @@ export function renderStartView(container, ctx) {
     historyContent.appendChild(list);
   }
 
+  container.appendChild(modeNav(lang, "audit"));
   container.appendChild(hero);
   container.appendChild(historySection);
   renderHistoryBody();

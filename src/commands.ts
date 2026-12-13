@@ -5,8 +5,8 @@ import { AI_REFERRERS, ga4SourceRegex } from "./ai-agents.js";
 import { analyzeLogFiles, formatLogsMarkdown, formatLogsText } from "./logs.js";
 import { compareVisibility } from "./visibility/analyze.js";
 import { API_ENGINE_IDS, CLI_ENGINE_IDS, computePanelHash, ENGINE_IDS, EXAMPLE_CONFIG, readVisibilityConfig } from "./visibility/config.js";
-import { findCommand } from "./visibility/cli-engines.js";
 import { ENGINES, engineKey, resolveLocationMode } from "./visibility/engines.js";
+import { engineMissing, engineReady } from "./visibility/ready.js";
 import { CHANNEL_LABEL, formatVisibilityMarkdown, formatVisibilityText } from "./visibility/report.js";
 import { NothingMeasuredError, plannedCalls, runVisibility } from "./visibility/run.js";
 import { VisibilityStoreError } from "./visibility/store.js";
@@ -75,17 +75,6 @@ loosely.
 
 Exit codes: 0 done, 2 no engine answered (nothing measured), 3 wrong usage.
 `;
-
-/** An API engine needs its key, a CLI engine needs its command on PATH. */
-function ready(e: EngineId): boolean {
-  const spec = ENGINES[e];
-  return spec.kind === "cli" ? Boolean(findCommand(spec.command!)) : Boolean(engineKey(e));
-}
-
-function notReady(e: EngineId): string {
-  const spec = ENGINES[e];
-  return spec.kind === "cli" ? `the ${spec.command} CLI is not installed or not on PATH` : `no API key, set ${spec.envKeys.join(" or ")}`;
-}
 
 function stripWinExtendedPrefix(p: string): string {
   if (/^\\\\\?\\UNC\\/i.test(p)) return `\\\\${p.slice(8)}`;
@@ -211,8 +200,8 @@ export async function visibilityCommand(argv: string[], version: string): Promis
       engines = [...new Set(v.engines.split(",").map((s) => s.trim()).filter(Boolean))] as EngineId[];
       const bad = engines.filter((e) => !ENGINE_IDS.includes(e));
       if (bad.length || !engines.length) throw new Error(`--engines accepts ${ENGINE_IDS.join(", ")}, got "${v.engines}"`);
-      const missing = engines.filter((e) => !ready(e));
-      if (missing.length && !v["dry-run"]) throw new Error(missing.map((e) => `${e}: ${notReady(e)}.`).join(" "));
+      const missing = engines.filter((e) => !engineReady(e));
+      if (missing.length && !v["dry-run"]) throw new Error(missing.map((e) => `${e}: ${engineMissing(e)}.`).join(" "));
     } else {
       engines = API_ENGINE_IDS.filter((e) => engineKey(e));
       if (!engines.length && !v["dry-run"]) {
@@ -241,7 +230,7 @@ export async function visibilityCommand(argv: string[], version: string): Promis
       panelLine,
       ...engines.map((e) => {
         const loc = resolveLocationMode(e, config.location);
-        return `  ${ENGINES[e].label.padEnd(40)} model ${modelFor(e)}  [location: ${loc.mode}]${ready(e) ? "" : `  (${notReady(e)})`}`;
+        return `  ${ENGINES[e].label.padEnd(40)} model ${modelFor(e)}  [location: ${loc.mode}]${engineReady(e) ? "" : `  (${engineMissing(e)})`}`;
       }),
       `${config.prompts.length} questions x ${engines.length} engines x ${runs} runs = ${plannedCalls(config, engines.length, runs)} calls.`,
       ...(dir ? [`Store directory: ${dir}${v["retry-errors"] ? " (retrying error/pending slots)" : ""}`] : []),

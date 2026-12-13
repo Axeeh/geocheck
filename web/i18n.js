@@ -1,6 +1,8 @@
 // Bilingual UI strings (English and Italian) and formatting helpers.
 // Report content itself arrives as { en, it } objects from the API.
 
+import { VISIBILITY_DICT } from "./i18n-visibility.js";
+
 const STORAGE_KEY = "geocheck.lang";
 
 const DICT = {
@@ -591,8 +593,8 @@ export function saveLang(lang) {
 }
 
 export function t(lang, key, vars) {
-  const table = DICT[lang] || DICT.en;
-  let value = table[key] ?? DICT.en[key] ?? key;
+  const own = DICT[lang] ? lang : "en";
+  let value = DICT[own][key] ?? VISIBILITY_DICT[own][key] ?? DICT.en[key] ?? key;
   if (typeof value !== "string") return value;
   if (vars) {
     for (const [k, v] of Object.entries(vars)) {
@@ -621,6 +623,11 @@ export function formatDate(iso, lang, withTime = false) {
   } catch {
     return iso.slice(0, 10);
   }
+}
+
+/** A 0-1 rate as a whole percentage. */
+export function formatPct(value) {
+  return `${Math.round((Number(value) || 0) * 100)}%`;
 }
 
 export function formatGain(gain) {

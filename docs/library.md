@@ -121,6 +121,7 @@ console.log(formatVisibilityMarkdown(report));
 ```
 
 `runVisibility` never retries a billable call on its own (`retries`
-defaults to `0`). For mixed runs, read `report.summary.byChannel` or
+defaults to `0`). Pass an `AbortSignal` as `signal` to stop early: no new
+request starts, and the requests already sent are waited for and kept. For mixed runs, read `report.summary.byChannel` or
 `channelSummaries(report)`, not the pooled `summary.overall`. See
 [visibility.md](visibility.md).
