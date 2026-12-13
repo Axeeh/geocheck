@@ -34,6 +34,9 @@ function notes(e: LabelEvaluation): string[] {
     const named = brand.truePositives + brand.falseNegatives;
     if (brand.labeled && named < 10) out.push(`Only ${named} of them name ${e.brand}, so its recall is uncertain.`);
   }
+  if (e.configBrand !== undefined && e.configBrand !== e.brand) {
+    out.push(`The config calls the brand ${e.configBrand}. The labels say which answers name ${e.brand}: the rates mean something only if both are the same business.`);
+  }
   if (e.counts.labeled < e.counts.answers) out.push("The rates describe the labelled answers only.");
   if (e.counts.unmatched) out.push(`${e.counts.unmatched} labels belong to answers that are not in this report and were ignored.`);
   if (e.ignoredNames.length) out.push(`Not compared, because ${e.matching === "config" ? "the config" : "the report"} has no competitor with this exact name: ${e.ignoredNames.join(", ")}.`);
@@ -50,7 +53,7 @@ export function formatEvaluationText(e: LabelEvaluation): string {
   }
   L.push("", e.disagreements.length ? `Where the matching and the labels differ (${e.disagreements.length})` : "The matching agrees with every label.");
   for (const d of e.disagreements) {
-    L.push(`  ${ERROR_LABEL[d.error]}: ${oneLine(d.name)}  ${SHORT[d.engine]}, run ${d.run}: ${oneLine(d.prompt)}`, `    ${oneLine(d.excerpt)}`);
+    L.push(`  ${ERROR_LABEL[d.error]}: ${oneLine(d.name)}  ${SHORT[d.engine]}, ${oneLine(`run ${d.run}: ${d.prompt}`)}`, `    ${oneLine(d.excerpt)}`);
   }
   L.push("", "Notes", ...notes(e).map((n) => `  - ${oneLine(n)}`));
   return L.join("\n");
@@ -67,7 +70,7 @@ export function formatEvaluationMarkdown(e: LabelEvaluation): string {
   }
   L.push("", "## Differences", "");
   if (!e.disagreements.length) L.push("The matching agrees with every label.");
-  for (const d of e.disagreements) L.push(`- **${ERROR_LABEL[d.error]}: ${md(d.name)}**, ${SHORT[d.engine]}, run ${d.run}: ${md(d.prompt)}`, `  > ${md(d.excerpt)}`);
+  for (const d of e.disagreements) L.push(`- **${ERROR_LABEL[d.error]}: ${md(d.name)}**, ${SHORT[d.engine]}, ${md(`run ${d.run}: ${d.prompt}`)}`, `  > ${md(d.excerpt)}`);
   L.push("", "## Notes", "", ...notes(e).map((n) => `- ${md(n)}`));
   return L.join("\n");
 }

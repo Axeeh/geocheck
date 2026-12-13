@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
@@ -307,8 +307,9 @@ names. geocheck eval then measures how often the text matching is right.
 
 The answers come in a fixed shuffled order and the verdict of the matching is
 not shown, so your labels stay independent. A partial set is a fair sample
-too, unless you skip answers because they are hard. Every label is saved at once: stop with q or Ctrl+C, run the same
-command to go on. No AI engine is called.
+too, unless you skip answers because they are hard. Every label is saved at
+once: stop with q or Ctrl+C, run the same command to go on. No AI engine is
+called.
 
 Options
   --labels <file>           Labels file to create or continue
@@ -327,6 +328,9 @@ function readReportFile(path: string): VisibilityReport {
 
 const LOCK_WAIT_MS = 5_000;
 
+/** The labels file cannot be written now. What was saved before is untouched. */
+class LabelsSaveError extends Error {}
+
 const labelsPathFor = (reportPath: string) => `${reportPath.replace(/\.json$/i, "")}.labels.json`;
 
 /** The labels on disk now, or an empty set for this report. Throws when they belong to something else. */
@@ -337,19 +341,31 @@ function loadLabels(path: string, report: VisibilityReport): VisibilityLabels {
   return labels;
 }
 
+/** The file a path writes to: symbolic links are followed even when the file they point to does not exist yet. */
+function writeTarget(path: string): string {
+  let target = resolve(path);
+  for (let hops = 0; !existsSync(target); hops++) {
+    let next: string;
+    try { next = readlinkSync(target); } catch { return target; }
+    if (hops >= 40) throw new Error(`Too many symbolic links: ${path}`);
+    target = resolve(dirname(target), next);
+  }
+  return realpathSync(target);
+}
+
 /**
  * Applies a change to the labels on disk and replaces the file in one step, through a new file of
  * its own. Another session or an editor may have added labels since this one started, so they are
  * read again under a lock held only for this moment. A symbolic link keeps pointing to its file.
  */
 function updateLabels(path: string, report: VisibilityReport, change: (labels: VisibilityLabels) => VisibilityLabels): VisibilityLabels {
-  const target = existsSync(path) ? realpathSync(path) : path;
+  const target = writeTarget(path);
   const lock = `${target}.lock`;
   for (let waited = 0; ; waited += 20) {
     try { writeFileSync(lock, String(process.pid), { flag: "wx" }); break; } catch (e) {
       // Windows answers EPERM while the other session is removing its lock.
       if (!["EEXIST", "EPERM"].includes((e as NodeJS.ErrnoException).code ?? "") || waited >= LOCK_WAIT_MS) {
-        throw new Error(`Could not save ${path}: ${existsSync(lock) ? `${lock} exists. If no other geocheck label is running, delete it.` : (e as Error).message}`);
+        throw new LabelsSaveError(`Could not save ${path}: ${existsSync(lock) ? `${lock} exists. If no other geocheck label is running, delete it.` : (e as Error).message}`);
       }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
     }
@@ -360,6 +376,8 @@ function updateLabels(path: string, report: VisibilityReport, change: (labels: V
     writeFileSync(temporary, JSON.stringify(labels, null, 2) + "\n", { flag: "wx" });
     renameSync(temporary, target);
     return labels;
+  } catch (e) {
+    throw new LabelsSaveError(`Could not save ${path}: ${(e as Error).message}`);
   } finally {
     rmSync(temporary, { force: true });
     rmSync(lock, { force: true });
@@ -410,7 +428,8 @@ export async function labelCommand(argv: string[]): Promise<number> {
     engines = v.engines === undefined ? undefined : parseEngines(v.engines);
     limit = v.limit === undefined ? undefined : positiveInt("limit", v.limit, 0);
     path = v.labels ?? labelsPathFor(positionals[0]);
-    if (!existsSync(dirname(resolve(path)))) throw new Error(`The folder of the labels file does not exist: ${dirname(resolve(path))}`);
+    const folder = dirname(writeTarget(path));
+    if (!existsSync(folder)) throw new Error(`The folder of the labels file does not exist: ${folder}`);
     labels = loadLabels(path, report);
   } catch (e) {
     return usage((e as Error).message, "label");
@@ -422,7 +441,13 @@ export async function labelCommand(argv: string[]): Promise<number> {
   const next = `geocheck eval ${positionals[0]}${v.labels ? ` --labels ${path}` : ""}`;
   if (v.template) {
     let before = 0;
-    const filled = updateLabels(path, report, (current) => { before = current.labels.length; return labelTemplate(report, current, engines); });
+    let filled: VisibilityLabels;
+    try {
+      filled = updateLabels(path, report, (current) => { before = current.labels.length; return labelTemplate(report, current, engines); });
+    } catch (e) {
+      if (e instanceof LabelsSaveError) return usage(e.message, "label");
+      throw e;
+    }
     process.stdout.write(`${filled.labels.length - before} answers added to ${path}\nSet "mentioned" to true, false or "unsure", and each competitor to true or false. Then run: ${next}\n`);
     return EXIT.ok;
   }
@@ -434,6 +459,9 @@ export async function labelCommand(argv: string[]): Promise<number> {
       save: (label) => { updateLabels(path, report, (current) => mergeLabels(current, [label])); },
     }, { engines, limit });
     process.stdout.write(`\n${added} answers labelled, ${remaining} left.${added ? ` See the result with: ${next}` : ""}\n`);
+  } catch (e) {
+    if (e instanceof LabelsSaveError) return usage(`\n${e.message}`, "label");
+    throw e;
   } finally {
     reader.close();
   }

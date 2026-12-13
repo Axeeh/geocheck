@@ -56,7 +56,7 @@ const isReportEngine = shape({
 });
 const isCounts = shape({ planned: isNumber, completed: isNumber, failed: isNumber, pending: isNumber });
 const isAnalysis = (v: unknown) => isObject(v) && isBoolean(v.mentioned) && isBoolean(v.cited) && listOf(v.competitorsMentioned, isString) && listOf(v.competitorsCited, isString) && listOf(v.citedDomains, isString);
-const isAnswer = (v: unknown) => isObject(v) && isText(v.prompt) && isEngine(v.engine) && typeof v.ok === "boolean" &&
+const isAnswer = (v: unknown) => isObject(v) && isText(v.prompt) && isEngine(v.engine) && typeof v.ok === "boolean" && Number.isInteger(v.run) &&
   optional(v.promptKind, oneOf("discovery", "control", "brand", "legacy")) && optional(v.promptId, isText) &&
   optional(v.text, (x) => typeof x === "string") && optional(v.error, (x) => typeof x === "string") &&
   optional(v.citations, (x) => listOf(x, isSource)) && optional(v.sources, (x) => listOf(x, isSource)) && optional(v.analysis, isAnalysis);

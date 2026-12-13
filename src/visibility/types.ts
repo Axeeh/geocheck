@@ -404,12 +404,15 @@ export interface LabelEvaluation {
   kind: "visibility-eval";
   version: string;
   createdAt: string;
+  /** The brand the labels are about. */
   brand: string;
   domain: string;
   reportDate: string;
   reportVersion: string;
   /** "report": the verdicts saved in the report. "config": the answers matched again with a config. */
   matching: "report" | "config";
+  /** The brand name in the config, which may differ from `brand` when other names are being tried. */
+  configBrand?: string;
   counts: {
     /** Measured answers in the report. */
     answers: number;

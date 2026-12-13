@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { link, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { link, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -190,6 +190,37 @@ describe("geocheck label and eval", () => {
     expect(await readFile(path, "utf8")).toBe(report);
     expect((await cli("label", path, "--labels", join(dir, "missing", "labels.json"))).code).toBe(3);
     expect((await readdir(dir)).filter((f) => f.startsWith("notes."))).toEqual(["notes.json", "notes.json.tmp"]);
+  }, 30_000);
+  it("follows a link to a file that does not exist yet, and stops cleanly when it cannot save", async () => {
+    const parsed = readVisibilityConfig({ ...config, competitors: [] });
+    const results: AnswerRecord[] = [{
+      prompt: "best bakery", engine: "codex", model: "m", run: 1, ok: true, text: "Corner.", citations: [], sources: [],
+      analysis: analyzeAnswer({ text: "Corner.", citations: [], sources: [] }, parsed),
+    }];
+    const report = {
+      tool: "geocheck", kind: "visibility", version: "0.4.0", createdAt: "2026-12-01T10:00:00.000Z", brand: "Corner", domain: "corner.example",
+      runs: 1, engines: [{ id: "codex", model: "m" }], prompts: ["best bakery"], results, summary: summarize(results, parsed, ["codex"]),
+    };
+    const path = join(dir, "linked.json");
+    await writeFile(path, JSON.stringify(report));
+    const real = join(dir, "real.labels.json"), alias = join(dir, "link.labels.json");
+    // Windows allows symbolic links only to administrators and in developer mode.
+    const linked = await symlink(real, alias, "file").then(() => true, () => false);
+    if (linked) {
+      expect((await typed("y\n", "label", path, "--labels", alias)).code).toBe(0);
+      expect((await lstat(alias)).isSymbolicLink()).toBe(true);
+      expect(JSON.parse(await readFile(real, "utf8")).labels).toHaveLength(1);
+    }
+    const locked = join(dir, "locked.labels.json");
+    await writeFile(`${locked}.lock`, "0");
+    const stopped = await cli("label", path, "--labels", locked, "--template");
+    expect(stopped.code).toBe(3);
+    expect(stopped.stderr).toContain("delete it");
+    expect(stopped.stderr).not.toContain("    at ");
+
+    const edited = join(dir, "edited.json");
+    await writeFile(edited, JSON.stringify({ ...report, results: [{ ...results[0], run: "1\n<b>" }] }));
+    expect((await cli("eval", edited)).stderr).toContain("damaged or was edited");
   }, 30_000);
   it("rejects wrong usage", async () => {
     expect((await cli("label")).code).toBe(3);

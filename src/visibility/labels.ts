@@ -111,8 +111,11 @@ export interface LabelIO {
   /** Shows a question and resolves with the typed line, or null when the input is closed. */
   ask(question: string): Promise<string | null>;
   write(text: string): void;
-  /** Called with every label as soon as it is given, so stopping at any point loses nothing. */
-  save(label: AnswerLabel): void;
+  /**
+   * Called as soon as something is answered, so stopping at any point loses nothing. `change` holds
+   * only what was just given: add it with `mergeLabels` to the labels as they are now.
+   */
+  save(change: AnswerLabel): void;
 }
 
 export interface LabelOptions {
@@ -121,10 +124,22 @@ export interface LabelOptions {
   limit?: number;
 }
 
-/** Adds or replaces labels by id. */
+/** Whether a competitor question was asked: answered, or skipped in a session. A null in a template is neither. */
+const wasAsked = (label: AnswerLabel, name: string) =>
+  Object.hasOwn(label.competitors, name) && (label.competitors[name] !== null || label.labeledAt !== undefined);
+
+/** Adds what was given to a label. An empty value never erases an answer, whoever gave it. */
+function mergeLabel(current: AnswerLabel | undefined, change: AnswerLabel): AnswerLabel {
+  if (!current) return change;
+  const competitors = new Map(Object.entries(current.competitors).filter(([name]) => wasAsked(current, name)));
+  for (const [name, named] of Object.entries(change.competitors)) if (named !== null || !competitors.has(name)) competitors.set(name, named);
+  return { ...current, ...change, mentioned: change.mentioned ?? current.mentioned, competitors: Object.fromEntries(competitors) };
+}
+
+/** Adds changes to the labels, by id and field by field: what two sessions say about one answer is kept. */
 export function mergeLabels(labels: VisibilityLabels, changed: AnswerLabel[], now = new Date()): VisibilityLabels {
   const byId = new Map(labels.labels.map((l) => [l.id, l]));
-  for (const label of changed) byId.set(label.id, label);
+  for (const change of changed) byId.set(change.id, mergeLabel(byId.get(change.id), change));
   return { ...labels, updatedAt: now.toISOString(), labels: [...byId.values()] };
 }
 
@@ -133,7 +148,8 @@ export function mergeLabels(labels: VisibilityLabels, changed: AnswerLabel[], no
  * matching is never shown: a label given after reading it would only confirm it.
  *
  * An answer is finished when the brand and every competitor have been asked about. A competitor
- * question that was skipped is stored as null, one that was never reached has no entry.
+ * question that was skipped is stored as null, one that was never reached has no entry, or the null
+ * of a template nobody has answered yet.
  */
 export async function labelAnswers(
   report: VisibilityReport, existing: VisibilityLabels, io: LabelIO, options: LabelOptions = {},
@@ -143,7 +159,7 @@ export async function labelAnswers(
   const names = reportCompetitors(report);
   const finished = (id: string) => {
     const label = byId.get(id);
-    return Boolean(label) && label!.mentioned !== null && names.every((n) => Object.hasOwn(label!.competitors, n));
+    return Boolean(label) && label!.mentioned !== null && names.every((n) => wasAsked(label!, n));
   };
   const open = labelQueue(report, options.engines).filter(({ id }) => !finished(id));
   const todo = open.slice(0, options.limit);
@@ -151,9 +167,9 @@ export async function labelAnswers(
   const seen = new Set<string>();
 
   const record = (id: string, answer: AnswerRecord, given: Partial<Pick<AnswerLabel, "mentioned" | "competitors">>) => {
-    const label: AnswerLabel = { ...labelFor(id, answer), ...byId.get(id), ...given, labeledAt: new Date().toISOString() };
-    byId.set(id, label);
-    io.save(label);
+    const change: AnswerLabel = { ...labelFor(id, answer), ...given, labeledAt: new Date().toISOString() };
+    byId.set(id, mergeLabel(byId.get(id), change));
+    io.save(change);
   };
 
   let at = 0;
@@ -187,14 +203,13 @@ export async function labelAnswers(
         if (typed === undefined || typed === "q") break ask;
         if (typed === "b") continue ask;
         if (typed === "s") {
-          const known = byId.get(id)?.competitors ?? {};
-          record(id, answer, { competitors: { ...Object.fromEntries(names.map((n) => [n, null])), ...known } });
+          record(id, answer, { competitors: Object.fromEntries(names.map((n) => [n, null])) });
           break;
         }
         const picked = typed.split(/[\s,]+/).filter(Boolean).map(Number);
         const none = picked.length === 1 && picked[0] === 0;
         if (!picked.length || (!none && picked.some((n) => !Number.isInteger(n) || n < 1 || n > names.length))) continue;
-        record(id, answer, { competitors: { ...byId.get(id)?.competitors, ...Object.fromEntries(names.map((n, i) => [n, picked.includes(i + 1)])) } });
+        record(id, answer, { competitors: Object.fromEntries(names.map((n, i) => [n, picked.includes(i + 1)])) });
         break;
       }
     }
@@ -221,12 +236,12 @@ function score(decisions: Decision[]): MatchScore {
   };
 }
 
-/** The part of the answer around the name when it is written as is, else its beginning. On one line. */
-function excerpt(text: string, name: string): string {
+/** The part of the answer around the first of the names written as is, else its beginning. On one line. */
+function excerpt(text: string, names: string[]): string {
   const line = oneLine(text);
   const chars = [...line];
   if (chars.length <= EXCERPT) return line;
-  const found = line.toLowerCase().indexOf(name.toLowerCase());
+  const found = names.map((name) => line.toLowerCase().indexOf(name.toLowerCase())).find((i) => i >= 0) ?? -1;
   const from = found < 0 ? 0 : Math.max(0, [...line.slice(0, found)].length - EXCERPT / 2);
   return `${from ? "..." : ""}${chars.slice(from, from + EXCERPT).join("").trim()}${from + EXCERPT < chars.length ? "..." : ""}`;
 }
@@ -246,7 +261,9 @@ export function evaluateLabels(report: VisibilityReport, labels: VisibilityLabel
   const { config } = options;
   assertSameSubject(report, labels);
   if (config && config.domain !== report.domain) throw new Error(`The config is for ${config.domain}, the report is for ${oneLine(report.domain)}.`);
-  const brand = config?.brand ?? report.brand;
+  // The labels say who names this brand, whatever names the config looks for.
+  const { brand } = report;
+  const brandNames = config ? [config.brand, ...(config.aliases ?? []), brand] : [brand];
   const names = config ? uniqueNames(config.competitors) : reportCompetitors(report);
   const queue = labelQueue(report);
   const byId = new Map(labels.labels.map((l) => [l.id, l]));
@@ -281,6 +298,7 @@ export function evaluateLabels(report: VisibilityReport, labels: VisibilityLabel
     tool: "geocheck", kind: "visibility-eval", version: options.version ?? "unknown", createdAt: (options.now ?? new Date()).toISOString(),
     brand, domain: report.domain, reportDate: report.createdAt, reportVersion: report.version,
     matching: config ? "config" : "report",
+    ...(config ? { configBrand: config.brand } : {}),
     counts: {
       answers: queue.length, labeled, unsure,
       unmatched: labels.labels.filter((l) => l.mentioned !== null && !answerIds.has(l.id)).length,
@@ -304,7 +322,7 @@ export function evaluateLabels(report: VisibilityReport, labels: VisibilityLabel
     }),
     disagreements: decisions.filter((d) => d.tool !== d.label).map(({ answer, id, name, entity, tool }): LabelDisagreement => ({
       id, engine: answer.engine, prompt: answer.prompt, run: answer.run, name, entity,
-      error: tool ? "false-match" : "missed", excerpt: excerpt(answer.text, name),
+      error: tool ? "false-match" : "missed", excerpt: excerpt(answer.text, entity === "brand" ? brandNames : [name]),
     })),
   };
 }

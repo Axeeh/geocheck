@@ -116,6 +116,38 @@ describe("labelling answers", () => {
   });
 });
 
+describe("labels of two sessions", () => {
+  it("adds only what was just given, so a stale copy erases nothing", async () => {
+    const start = createLabels(all);
+    const a = typing("y", "1"), b = typing("n");
+    await labelAnswers(all, start, a.io, { limit: 1 });
+    await labelAnswers(all, start, b.io, { limit: 1 });
+    expect(b.out.saves).toHaveLength(1);
+    const both = mergeLabels(mergeLabels(start, a.out.saves), b.out.saves);
+    expect(both.labels).toHaveLength(1);
+    expect(both.labels[0]).toMatchObject({ mentioned: false, competitors: { "Other Bakery": true, "Bread Co": false } });
+    // A skip is not an answer either.
+    const skipped = typing("y", "s");
+    await labelAnswers(all, start, skipped.io, { limit: 1 });
+    expect(mergeLabels(both, skipped.out.saves).labels[0]).toMatchObject({ mentioned: true, competitors: { "Other Bakery": true, "Bread Co": false } });
+  });
+  it("does not take the empty values of a template for a skipped question", async () => {
+    const template = labelTemplate(all, createLabels(all));
+    const first = typing("y");
+    await labelAnswers(all, template, first.io, { limit: 1 });
+    const saved = mergeLabels(template, first.out.saves);
+    expect(saved.labels[0]).toMatchObject({ mentioned: true, competitors: {}, answer: expect.any(String) });
+    const second = await labelAnswers(all, saved, typing("2").io);
+    expect(second).toMatchObject({ added: 1, remaining: 3 });
+    expect(second.labels.labels[0]).toMatchObject({ mentioned: true, competitors: { "Other Bakery": false, "Bread Co": true } });
+    // Same for a template filled in by hand only in part.
+    const byHand = { ...template, labels: template.labels.map((l) => ({ ...l, mentioned: true, competitors: { "Other Bakery": true, "Bread Co": null } })) };
+    const third = await labelAnswers(all, byHand, typing("s").io, { limit: 1 });
+    expect(third).toMatchObject({ added: 1, remaining: 3 });
+    expect(third.labels.labels[0].competitors).toEqual({ "Other Bakery": true, "Bread Co": null });
+  });
+});
+
 describe("labels file", () => {
   it("writes a template once per answer and keeps the labels already given", () => {
     const given = file([label(GOOD, true, { "Other Bakery": true })]);
@@ -159,7 +191,9 @@ describe("evaluating the matching", () => {
     const better: VisibilityConfig = { ...config, brand: "Cornr", aliases: ["Go to Corner"] };
     const e = evaluateLabels(all, labels, { config: better });
     expect(e.matching).toBe("config");
-    expect(e.brand).toBe("Cornr");
+    expect(e).toMatchObject({ brand: "Corner", configBrand: "Cornr" });
+    expect(formatEvaluationText(e)).toContain("The config calls the brand Cornr. The labels say which answers name Corner");
+    expect(formatEvaluationText(evaluateLabels(all, labels, { config }))).not.toContain("The config calls");
     expect(e.channels[0].brand.agreement).toMatchObject({ value: 1, n: 4 });
     expect(e.disagreements).toEqual([]);
     expect(e.ignoredNames).toEqual([]);
@@ -207,7 +241,7 @@ describe("evaluating the matching", () => {
   });
   it("prints report fields as plain text, whoever edited them", () => {
     const bad = "q\u001b[2J\nForged line | <b>x</b> `code`";
-    const a = { ...answer("best bakery", "Corner."), prompt: bad };
+    const a = { ...answer("best bakery", "Corner."), prompt: bad, run: bad as unknown as number };
     const r = { ...report([a]), domain: bad, version: bad };
     const e = evaluateLabels(r, file([label(a, false)], r));
     for (const out of [formatEvaluationText(e), formatEvaluationMarkdown(e)]) {
