@@ -5,6 +5,10 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { analyzeAnswer, summarize } from "../src/visibility/analyze.js";
+import { readVisibilityConfig } from "../src/visibility/config.js";
+import { labelQueue } from "../src/visibility/labels.js";
+import type { AnswerRecord, VisibilityReport } from "../src/visibility/types.js";
 
 const exec = promisify(execFile);
 // No provider keys reach the CLI in tests: nothing here may call a paid API.
@@ -104,6 +108,57 @@ describe("geocheck visibility", () => {
       expect(blocked.stderr).toContain("cannot overwrite visibility store internals");
     }
   });
+});
+
+describe("geocheck label and eval", () => {
+  const config = { brand: "Corner", domain: "corner.example", competitors: [{ name: "Other Bakery" }], prompts: ["best bakery", "right angle"] };
+  /** Runs the CLI with lines piped on stdin. */
+  const typed = (input: string, ...args: string[]) => new Promise<{ code: number | null; stdout: string }>((done) => {
+    const child = execFile(process.execPath, ["--import", "tsx", fileURLToPath(new URL("../src/cli.ts", import.meta.url)), ...args], { env }, (_e, stdout) => done({ code: child.exitCode, stdout }));
+    child.stdin!.end(input);
+  });
+  it("labels piped answers, resumes, evaluates and tries another config", async () => {
+    const answers = ["Go to Corner.", "A corner of 90 degrees."];
+    const parsed = readVisibilityConfig(config);
+    const results = answers.map((text, i): AnswerRecord => ({
+      prompt: config.prompts[i], engine: "codex", model: "m", run: 1, ok: true, text, citations: [], sources: [],
+      analysis: analyzeAnswer({ text, citations: [], sources: [] }, parsed),
+    }));
+    const report = {
+      tool: "geocheck", kind: "visibility", version: "0.4.0", createdAt: "2026-12-01T10:00:00.000Z", brand: "Corner", domain: "corner.example",
+      runs: 1, engines: [{ id: "codex", model: "m" }], prompts: config.prompts, results, summary: summarize(results, parsed, ["codex"]),
+    };
+    const path = join(dir, "measured.json");
+    const labels = join(dir, "measured.labels.json");
+    await writeFile(path, JSON.stringify({ id: "x", source: "run", report })); // as the dashboard stores it
+
+    expect((await cli("eval", path)).stderr).toContain("Labels file not found");
+    const firstIsBrand = labelQueue(report as unknown as VisibilityReport)[0].answer.text === answers[0];
+    const [one, two] = firstIsBrand ? ["y\n0\n", "n\n0\n"] : ["n\n0\n", "y\n0\n"];
+    const first = await typed(one, "label", path);
+    expect(first).toMatchObject({ code: 0 });
+    expect(first.stdout).toContain("1 answers labelled, 1 left");
+    expect((await typed(two, "label", path)).stdout).toContain("1 answers labelled, 0 left");
+
+    const result = await cli("eval", path, "--format", "json");
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ kind: "visibility-eval", channels: [{ channel: "cli", brand: { truePositives: 1, falsePositives: 1 } }] });
+    const configPath = join(dir, "better.json");
+    await writeFile(configPath, JSON.stringify({ ...config, brand: "Go to Corner" }));
+    expect((await cli("eval", path, "--config", configPath)).stdout).toContain("agrees with every label");
+
+    const before = await readFile(labels, "utf8");
+    expect((await cli("eval", path, "-o", labels)).code).toBe(3);
+    expect((await cli("label", path, "--labels", path)).code).toBe(3);
+    expect(await readFile(labels, "utf8")).toBe(before);
+  }, 30_000);
+  it("rejects wrong usage", async () => {
+    expect((await cli("label")).code).toBe(3);
+    expect((await cli("label", join(dir, "missing.json"))).code).toBe(3);
+    expect((await cli("eval", join(dir, "missing.json"))).code).toBe(3);
+    expect((await cli("label", "--help")).stdout).toContain("--template");
+    expect((await cli("eval", "--help")).stdout).toContain("--config");
+  }, 30_000);
 });
 
 describe("geocheck logs", () => {

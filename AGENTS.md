@@ -26,7 +26,8 @@ links, it does not repeat option tables or formulas.
 - **Reports**: `src/report/` (`text.ts`, `markdown.ts`, `html.ts` offline
   report, `comparison.ts`, `labels.ts`).
 - **CLI**: `src/cli.ts` (args, baseline and regression gates, exit codes,
-  `serve`); `src/commands.ts` (`visibility`, `logs`, `ga4` subcommands).
+  `serve`); `src/commands.ts` (`visibility`, `label`, `eval`, `logs`, `ga4`
+  subcommands).
 - **Dashboard** (`geocheck serve`): read `src/dashboard/contract.ts` first (data
   and HTTP contract). `dashboard/report.ts`, `dual-score.ts` (SEO and GEO
   scores), `advice.ts` (per-rule advice, English and Italian), `server.ts`
@@ -47,7 +48,8 @@ links, it does not repeat option tables or formulas.
   `channelSummaries`, comparisons), `store.ts` (atomic resumable `--dir` store, `.lock`,
   `manifest.json`), `run.ts` (orchestrator, `--max-calls`, resume, `signal`),
   `ready.ts` (can this machine ask an engine),
-  `report.ts`.
+  `report.ts`, `labels.ts` (manual labels, `evaluateLabels`; the labelling
+  session must never reveal the matching's verdict), `label-report.ts`.
 - **Tests**: `tests/` (vitest, in-memory fake site in `tests/helpers.ts`, CLI
   tests on a temporary loopback server).
 - **CI and release**: `action.yml` (composite Action running the npm package),

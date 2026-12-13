@@ -77,6 +77,7 @@ the full list.
 | Catch regressions between releases | `geocheck example.com --baseline before.json --fail-on-new high` | [CLI reference](docs/cli.md#compare-audits) |
 | Gate a CI job | `uses: Axeeh/geocheck@v0` | [CLI reference](docs/cli.md#github-action) |
 | Ask AI engines your customers' questions | `geocheck visibility visibility.json` | [AI visibility](docs/visibility.md) |
+| Check by hand that those mentions are real | `geocheck label report.json`, then `geocheck eval report.json` | [AI visibility](docs/visibility.md#checking-the-matching-by-hand) |
 | Find AI crawlers and assistant visits in server logs | `geocheck logs access.log` | [AI visibility](docs/visibility.md#geocheck-logs) |
 | Group AI assistant visits in GA4 | `geocheck ga4` | [AI visibility](docs/visibility.md#geocheck-ga4) |
 | Use it from TypeScript | `import { runAudit } from "@axeeh/geocheck"` | [Library](docs/library.md) |
@@ -216,7 +217,7 @@ the steps for an "AI assistants" channel in Google Analytics.
 - [x] Brand matching for every script, and internationalized domain names
 - [x] Separate API and CLI channels in visibility summaries and reports
 - [x] Bootstrap intervals clustered by question
-- [ ] Manual answer labels to validate the matching (`label` and `eval`
+- [x] Manual answer labels to validate the matching (`label` and `eval`
       commands)
 - [x] Visibility measurements, history and trend in the dashboard
 - [ ] `hreflang` and multi-language checks
