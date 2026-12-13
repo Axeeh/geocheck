@@ -1,26 +1,33 @@
 # Checks
 
-Every issue geocheck reports has a stable id, used in JSON reports, baseline
-comparisons and the dashboard. Rules with a `:<bot>` suffix fire once per
-crawler.
+Every rule geocheck applies, with its severity and the reason it exists. Rule
+ids are stable: JSON reports, comparisons and the dashboard use them.
 
-- **Severity** describes the finding: `high`, `medium`, `low` or `info`.
-  `--fail-on` and `--fail-on-new` read it.
-- **Scope** `site` means the rule fires once for the whole site; `page`
-  means it fires per page, and its score cost grows with the share of pages
-  affected.
-- **Cost** is separate from severity. In the legacy overall score, `info`
-  costs nothing. The SEO and GEO scores have their own per-rule weights, so
-  an `info` content heuristic can still cost GEO points, while training and
-  user-fetch restrictions cost nothing anywhere. Every weight is in
-  [scores.md](scores.md).
+**Severity** describes the finding. `--fail-on` and `--fail-on-new` read it.
+
+| Severity | Read it as |
+|---|---|
+| **high** | Something is broken or blocked. Fix it first |
+| **medium** | A real weakness on the pages it names |
+| **low** | Polish |
+| **info** | Worth knowing. Often a legitimate choice |
+
+**Scope** says how often a rule fires: `site` once for the whole site, `page`
+once for every page affected.
+
+**Cost** is separate from severity, because the same finding can matter for
+Google and not for AI engines. [Scores](scores.md#what-each-rule-costs) has
+every weight.
+
+An id that ends in `:<bot>` fires once per crawler, for example
+`ai-bot-blocked:PerplexityBot`.
 
 ## Crawl & index
 
 | Id | Severity | Scope | What and why |
 |---|---|---|---|
 | `home-status` | high | site | The home page does not answer 200. Not reported when bot protection answered instead (see `bot-protection`). |
-| `bot-protection` | info | site | A bot manager or WAF (DataDome, Cloudflare, Akamai, AWS WAF, HUMAN, Imperva, Sucuri, Kasada, Vercel) or a rate limit answered with a challenge instead of the page. Vendor headers only count on block statuses (401, 403, 405, 429, AWS WAF 202); a 503 needs the challenge page itself, so a real outage behind a WAF stays `home-status`. Pages behind it are marked `blocked` and not measured; `http-not-https` and `sitemap-url-error` are not concluded from those answers, and categories with no page read get no score instead of 100. A challenge can also answer 200 (`cf-mitigated: challenge`): it is detected at any status on the home page, audited pages, the alternate host, robots.txt (rules unknown, reported as `robots-unavailable` info), llms.txt, sitemap files and URLs, and canonical targets (unverified). Wall answers are never a pass in the dashboard nor a confirmed fix in comparisons. Pillars that only walled answers could have measured are left out of the scores. What could still be read (robots.txt rules, sitemap URLs, llms.txt) stays in a partial report, and a SEO or GEO score with no measured pillar is `null` ("not measured"). When the wall answers the home page and no page, robots.txt rule or sitemap URL could be read, the audit stops with `BlockedError` (a kind of `UnreachableError`, exit code 2) instead of printing a score. No score cost: whether real search and AI crawlers get through cannot be seen from outside. |
+| `bot-protection` | info | site | A firewall, bot manager or rate limit answered instead of the page. Nothing behind it is judged. See [Bot protection](#bot-protection). |
 | `http-not-https` | high | site | `http://` never reaches `https://`: browsers warn, engines may index the insecure copy. |
 | `redirect-chain` | low | site | More than two hops from `http://`. Each hop costs time and crawl budget. |
 | `duplicate-host` | medium | site | `www` and the apex both answer 200 without redirecting: two copies of the same site compete. Skipped on localhost. |
@@ -72,7 +79,7 @@ crawler.
 |---|---|---|---|
 | `ai-bot-blocked:<bot>` | high | site | An AI **search** crawler (OAI-SearchBot, PerplexityBot, Claude-SearchBot) is blocked: that engine cannot fetch the page under the declared rules. |
 | `ai-training-blocked:<bot>` | info | site | An AI training crawler is blocked site-wide. This is a declared preference with no score cost. |
-| `js-rendered-content` | high | page | Under 60 words in the served HTML and 5+ scripts on an indexable page: the content is drawn by JavaScript, which AI crawlers generally do not run. Skipped on noindex pages; falls back to the chrome-stripped body when `<main>` is a near-empty shell. |
+| `js-rendered-content` | high | page | Under 60 words in the served HTML and 5+ scripts on an indexable page: the text is probably drawn by JavaScript, which AI crawlers generally do not run. A short, visual page can trigger it too: read the HTML source before acting. Skipped on noindex pages. |
 | `nosnippet` | medium | page | A generic or Googlebot robots directive sets `nosnippet` or `max-snippet:0`, or supported `data-nosnippet` elements cover at least half the measured content words. Google applies preview controls to its AI features. |
 | `jsonld-missing-home` | medium | site | No JSON-LD on the home page: the business is not described as an entity (name, address, phone, same-as profiles). |
 | `entity-split` | medium | site | Business-type JSON-LD with different `@id`s across pages: one business looks like several. |
@@ -92,20 +99,46 @@ crawler.
 | `phone-mismatch` | medium | site | The JSON-LD phone differs from the clickable ones. Use `--phone-prefix` to prepend a country code to local numbers without `+` (it does not strip a national leading `0`). |
 | `no-click-to-call` | medium | site | No `tel:` or WhatsApp link on the audited pages. Applies only to sites detected as a local business via JSON-LD (`site.nap.localBusiness`): a schema.org LocalBusiness type or subtype, or an organization with a postal `address` plus `telephone` or opening hours. A web shop (`OnlineStore`, `OnlineBusiness`) counts only with that address, even when it also names a store subtype. |
 
-## Interpretation and sources
+## Bot protection
 
-The audit follows internal links even with a sitemap, within `--max-pages`.
-Sitemap membership is recorded per page. Canonical targets are fetched once
-per unique same-origin HTTP(S) URL; foreign targets are flagged without
-fetching them. An audit is a sample when the page or sitemap-check limit is
-reached (see [cli.md](cli.md#which-pages-are-sampled)).
+Some sites answer automated visitors with a challenge page from DataDome,
+Cloudflare, Akamai, AWS WAF, HUMAN, Imperva, Sucuri, Kasada, Vercel or a rate
+limiter. geocheck reports this once, as `bot-protection`, and draws no
+conclusion from those answers:
 
-- [Google robots.txt specification](https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec)
-- [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html)
-- [OpenAI crawler purposes](https://developers.openai.com/api/docs/bots)
-- [Anthropic crawler purposes](https://privacy.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler)
+- Pages behind the wall are marked `blocked` and count as not measured. They
+  never produce `http-not-https` or `sitemap-url-error`.
+- A wall in place of robots.txt, llms.txt, a sitemap, the alternate host or a
+  canonical target leaves that measurement unknown.
+- Categories and pillars that only those pages could have measured get no
+  score. They are not counted as 100, and a wall is never a passed check or a
+  confirmed fix.
+- Whatever could still be read, such as robots.txt, gives a partial report.
+  When nothing could be read, the audit stops with exit code `2`
+  (`BlockedError` in the library).
 
-Crawler access, content heuristics and llms.txt presence do not prove
-citation by an answer engine. [Google's AI features guidance](https://developers.google.com/search/docs/appearance/ai-features)
-requires no special AI file or dedicated schema. To measure citations, use
-`geocheck visibility` ([visibility.md](visibility.md)).
+A challenge is recognized at any HTTP status, 200 included. A `503` counts as
+a wall only when the challenge page itself is there, so a real outage is still
+reported as `home-status`.
+
+This costs no points: from the outside, nobody can tell whether the real search
+and AI crawlers get through. [Server logs](logs-and-analytics.md#server-logs)
+can.
+
+## How to interpret the results
+
+- An audit is a sample when `--max-pages` or `--max-check` is reached. See
+  [which pages are sampled](cli.md#which-pages-are-sampled).
+- Canonical targets on the same origin are fetched once each. Canonicals that
+  point to another origin are flagged without fetching them.
+- Open crawlers, quotable paragraphs and an `llms.txt` file do not prove that an
+  answer engine will cite you. Google says its AI features
+  [need no special file or markup](https://developers.google.com/search/docs/appearance/ai-features).
+  To find out whether you are cited, [measure it](visibility.md).
+
+## Sources
+
+- [Google: robots.txt specification](https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec)
+- [RFC 9309: Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309.html)
+- [OpenAI: crawlers and their purposes](https://developers.openai.com/api/docs/bots)
+- [Anthropic: crawlers and how to block them](https://privacy.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler)

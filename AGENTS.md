@@ -8,10 +8,12 @@ setup steps). Public repo `github.com/Axeeh/geocheck`, published on npm as
 messages are in English.
 
 User docs: `README.md` (overview and quick start, links to the rest),
-`docs/cli.md` (every command, option, exit code, GitHub Action),
+`docs/getting-started.md` (first audit to first measurement), `docs/cli.md` (every command, option, exit code, GitHub Action),
 `docs/checks.md` (every rule), `docs/scores.md` (overall, SEO and GEO
 formulas, pillar and rule weights), `docs/dashboard.md`, `docs/visibility.md`
-(visibility, logs, GA4), `docs/library.md` (TypeScript API). HTML report
+(AI visibility, labels), `docs/logs-and-analytics.md` (logs, GA4),
+`docs/library.md` (TypeScript API). Screenshots in `docs/images/` show only
+`web/fixtures/` data and stay out of the npm package. HTML report
 design tokens: `DESIGN.md`. Keep facts in one place: the README summarizes and
 links, it does not repeat option tables or formulas.
 

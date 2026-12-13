@@ -20,7 +20,9 @@
     "docs/checks.md",
     "docs/cli.md",
     "docs/dashboard.md",
+    "docs/getting-started.md",
     "docs/library.md",
+    "docs/logs-and-analytics.md",
     "docs/scores.md",
     "docs/visibility.md"
   ],

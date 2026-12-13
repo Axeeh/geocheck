@@ -1,40 +1,21 @@
 # Scores
 
-An audit produces three scores from the same findings:
+geocheck turns findings into numbers so you can compare a site with itself over
+time and decide what to fix first. The scores are not ranking factors: nobody
+outside Google or OpenAI knows how their systems weigh a page.
 
-| Score | Where you see it | What reads it |
+One audit gives three scores:
+
+| Score | Answers | Used by |
 |---|---|---|
-| **SEO** | `result.scores.seo`, the `SEO` value in the terminal, the dashboard | People. No CLI threshold reads it yet |
-| **GEO** | `result.scores.geo`, the `GEO` value in the terminal, the dashboard | People. No CLI threshold reads it yet |
-| **Overall** (legacy) | `result.score`, the `Score` line and category bars in the terminal | `--min-score`, the GitHub Action's `min-score`, `--baseline` score deltas |
+| **SEO** | Can search engines find, index and understand the site? | The terminal, the dashboard, `result.scores.seo` |
+| **GEO** | Can AI answer engines read the site, recognize who is behind it and quote it? | The terminal, the dashboard, `result.scores.geo` |
+| **Overall** | An older combined score, kept so thresholds and baselines stay comparable | `--min-score`, the GitHub Action's `min-score`, baseline differences, `result.score` |
 
-None of them is a ranking factor. Nobody outside Google or OpenAI knows how
-their systems weigh a site, and geocheck does not pretend to. The scores are
-for comparing a site with itself over time and for deciding what to fix
-first.
+## How SEO and GEO are computed
 
-## Page-scoped rules
-
-A rule with scope `site` costs its weight once. A rule with scope `page`
-costs more the more pages it affects:
-
-```
-scale = 0.5 + 1.5 x (affected pages / audited pages)
-```
-
-One page out of ten costs 0.65 times the weight; every audited page costs
-twice the weight. All three scores use this scale.
-
-## SEO and GEO
-
-Each score is a weighted mean of pillars. A pillar starts at 100 and loses
-the penalty of every open finding assigned to it:
-
-```
-penalty = rule weight x scale            (rounded to a quarter point)
-pillar  = max(0, round(100 - sum of penalties in the pillar))
-score   = round(sum of pillar x weight / sum of measured weights)
-```
+Each score is made of pillars. Every pillar starts at 100 and loses points for
+the findings assigned to it. The score is the weighted mean of its pillars.
 
 | SEO pillar | Weight | Asks |
 |---|---|---|
@@ -51,28 +32,46 @@ score   = round(sum of pillar x weight / sum of measured weights)
 | Attribution | 12% | Can readers identify authors, content dates and declared sources? |
 | Optional signals | 3% | Does the site provide an optional llms.txt? |
 
-Bands: 90 and above is *excellent*, 75 *good*, 50 *fair*, below 50 *poor*.
+90 and above is *excellent*, 75 *good*, 50 *fair*, and below 50 *poor*.
 
-### Pillars that were not measured
+The exact formula:
 
-A pillar is left out, with `measured: false`, when nothing could measure it
-or it does not apply. The other weights are rescaled to add up to 100%.
+```
+scale   = 1 for a site rule
+          0.5 + 1.5 x (affected pages / audited pages) for a page rule
+penalty = rule weight x scale            (rounded to a quarter point)
+pillar  = max(0, round(100 - sum of its penalties))
+score   = round(sum of pillar x weight / sum of measured weights)
+```
 
-- With no page read, the page-based pillars are out: On-page, Technical and
-  Local for SEO; Identity, Content and Attribution for GEO.
-- Local is out on a site that does not declare a local business.
-- When bot protection also hid the home page and robots.txt, Crawl (unless
-  sitemap URLs were read) and Access are out too.
-- Optional signals are out when llms.txt could not be read, and also when
-  they would be the only GEO pillar left: llms.txt alone is not a GEO score.
+So a page rule that affects one page in ten costs 0.65 times its weight, and one
+that affects every page costs twice its weight.
 
-When no pillar of a score was measured, its value is `null` and it is shown
-as "not measured", never as 0.
+**Example.** On a 10-page audit, one page has no `<title>` (weight 20) and the
+site has no sitemap (weight 10). On-page loses 20 x 0.65 = 13 and ends at 87.
+Crawl & index loses 10 and ends at 90. With the other pillars at 100, SEO is
+0.35 x 90 + 0.30 x 87 + 0.25 x 100 + 0.10 x 100 = 92.6, shown as 93.
 
-### Rule weights
+### When something was not measured
 
-A finding can cost points in SEO, in GEO, in both or in neither. Severity
-describes the finding; these weights decide its cost.
+A pillar that could not be measured, or does not apply, is left out, and the
+other weights are scaled up to 100%. It carries `measured: false`.
+
+- With no page read, the pillars that depend on pages are out: On-page,
+  Technical and Local for SEO; Identity, Content and Attribution for GEO.
+- Local is out for a site that does not declare a local business.
+- When [bot protection](checks.md#bot-protection) also hid the home page and
+  robots.txt, Access is out, and so is Crawl unless sitemap URLs were read.
+- Optional signals is out when llms.txt could not be read, or when it would be
+  the only GEO pillar left.
+
+A score with no measured pillar is `null` and shown as "not measured", never as
+0.
+
+## What each rule costs
+
+The weights used in the formula. A rule can count in SEO, in GEO, in both or in
+neither. [Checks](checks.md) explains what each rule means.
 
 | Rule | SEO | GEO |
 |---|---|---|
@@ -129,40 +128,38 @@ describes the finding; these weights decide its cost.
 | `phone-mismatch` | Local 20 | Identity 12 |
 | `no-click-to-call` | Local 20 | |
 
-No cost: `bot-protection` (the wall answered, not the site),
-`user-fetch-restricted`, `ai-training-blocked`, `page-noindex`,
-`canonical-target-unverified`, `self-rating`.
+These rules never cost points: `bot-protection`, `user-fetch-restricted`,
+`ai-training-blocked`, `page-noindex`, `canonical-target-unverified` and
+`self-rating`.
 
-The source of truth is `RULE_IMPACT` in `src/dual-score.ts`.
+The source of truth is `RULE_IMPACT` in
+[`src/dual-score.ts`](../src/dual-score.ts).
 
-### Simulating fixes
+### Simulating a fix
 
-Every finding in a dashboard report carries its `impact`: the pillar, the
-penalty and the points it would give back. When you tick findings as fixed,
-the dashboard recomputes the scores in the browser with the same formula, so
-the simulated score is what the next audit would give if nothing else
-changed. `computeDualScore(result)` returns the same breakdown from code
-(see [library.md](library.md)).
+Every finding in the dashboard carries its `impact`: the pillar, the penalty and
+the points it would give back. Tick findings as fixed and the browser applies the
+same formula, so the simulated score is what the next audit would give if nothing
+else changed. From code, `computeDualScore(result)` returns the same breakdown.
 
-## Overall score (legacy)
+## Overall score
 
-The first score geocheck had, kept so CLI thresholds and old baselines stay
-comparable.
+The first score geocheck had. Four categories start at 100 and lose points by
+severity, with the same scale for page rules:
 
-Four categories (Crawl & index, On-page, AI readiness, Local) start at 100
-and lose points for every rule that fired, by severity:
-
-| Severity | high | medium | low | info |
+| Severity | `high` | `medium` | `low` | `info` |
 |---|---|---|---|---|
-| Points | 20 | 8 | 3 | 0 |
+| Points lost | 20 | 8 | 3 | 0 |
 
-Page-scoped rules use the scale above. The overall score is a weighted mean
-of the measured categories: crawl 30%, on-page 25%, AI readiness 30%,
-local 15%. With no page read, on-page and local are `null`; local is also
-`null` on a site that does not declare a local business. AI readiness is
-`null` when no page was read and neither robots.txt nor llms.txt could be
-read (behind bot protection, llms.txt alone is not enough).
+| Category | Crawl & index | On-page | AI readiness | Local |
+|---|---|---|---|---|
+| Weight | 30% | 25% | 30% | 15% |
 
-Five rules added after 0.1.0 are left out of this score so that existing
+A category that was not measured is `null` and left out of the mean. On-page and
+Local need at least one page, and Local also needs a site that declares a local
+business. AI readiness is out when no page was read and neither robots.txt nor
+llms.txt could be. Behind bot protection, llms.txt alone is not enough.
+
+Five rules added after version 0.1.0 do not count here, so that existing
 `--min-score` thresholds keep their meaning: `nosnippet`, `same-as-missing`,
-`no-dates`, `no-author` and `heading-skip`. They still count in SEO and GEO.
+`no-dates`, `no-author` and `heading-skip`. They do count in SEO and GEO.
