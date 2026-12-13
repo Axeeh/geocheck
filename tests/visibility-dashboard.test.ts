@@ -168,6 +168,71 @@ describe("visibility API", () => {
     expect(await json<unknown[]>(call("GET", ""))).toHaveLength(1);
   });
 
+  it("keeps the earlier answers when a resumed run is stopped again", async () => {
+    let asked = 0;
+    let gate: Promise<void> | undefined;
+    const hold = () => { let open = () => {}; gate = new Promise<void>((ok) => { open = ok; }); return open; };
+    let release = hold();
+    await start(async (e, o) => { asked++; await gate; return recallOnly(e, o); });
+    const id = await measure(["openai", "perplexity"]);
+    const stopAt = async (n: number) => {
+      while (asked < n) await new Promise((r) => setTimeout(r, 5));
+      await call("POST", `/${id}/stop`);
+      release();
+      await events(id);
+      return json<VisibilityRun>(call("GET", `/${id}`));
+    };
+    const first = await stopAt(1);
+    expect(first.report.counts).toMatchObject({ planned: 6, completed: 1 });
+
+    // Stopped while reading back: the saved answer stays in the report even when the loop never reaches it.
+    const { readVisibilityConfig } = await import("../src/visibility/config.js");
+    const stopped = new AbortController();
+    stopped.abort();
+    const again = await runVisibility({
+      config: readVisibilityConfig(config), runs: 1, dir: join(dir, "history", "visibility", "runs", id), signal: stopped.signal,
+      engines: (["openai", "perplexity"] as const).map((engine) => ({ id: engine, apiKey: "x" })), ask: async () => { throw new Error("must not ask"); },
+    });
+    expect(again.counts).toMatchObject({ planned: 6, completed: 1 });
+
+    release = hold();
+    expect((await call("POST", `/${id}/resume`, { confirmCalls: 5 })).status).toBe(202);
+    const second = await stopAt(2);
+    expect(second.report.counts).toMatchObject({ planned: 6, completed: 2 });
+    expect(second.resumable).toBe(4);
+  });
+
+  it("starts no call when the stop arrives while the question is being filed", async () => {
+    const { readVisibilityConfig } = await import("../src/visibility/config.js");
+    const stop = new AbortController();
+    let asked = 0;
+    const run = runVisibility({
+      config: readVisibilityConfig(config), runs: 1, concurrency: 1, dir: join(dir, "store"), signal: stop.signal,
+      engines: [{ id: "openai", apiKey: "x" }], ask: async () => { asked++; return answer("never"); },
+      // The clock is read right before the pending mark is written.
+      now: () => { if (existsSync(join(dir, "store", "manifest.json"))) stop.abort(); return new Date("2026-12-01T10:00:00.000Z"); },
+    });
+    await expect(run).rejects.toThrow(/stopped on request/);
+    expect(asked).toBe(0);
+  });
+
+  it("shows and enforces the most requests an engine can split its answers into", async () => {
+    let granted = 0;
+    await start(async (e, o) => {
+      while (await o.reserveContinuation!()) granted++;
+      return recallOnly(e, o);
+    });
+    const plan = await json<VisibilityPlan>(call("POST", "", { config, engines: ["openai", "anthropic"], dryRun: true }));
+    expect(plan).toMatchObject({ calls: 6, maxRequests: 15 });
+    const id = await measure(["openai", "anthropic"]);
+    await events(id);
+    const run = await json<VisibilityRun>(call("GET", `/${id}`));
+    expect(run.report.counts!.httpCalls).toBe(15);
+    expect(granted).toBe(14);
+    // What the cap left out can be asked later, with a new confirmation.
+    expect(run).toMatchObject({ resumable: 5, resumableMaxRequests: 14 });
+  });
+
   it("reports that nothing was measured instead of a zero", async () => {
     await start(async () => { throw new EngineError("invalid key", false); });
     const id = await measure();

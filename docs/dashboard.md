@@ -60,7 +60,9 @@ about their business.
    are, because they use up a subscription limit.
 3. **Confirm the calls.** The dashboard shows how many calls the measurement
    makes, to which models, and which ones are billed. Nothing is asked before
-   you confirm.
+   you confirm. The Anthropic API can split one long answer into up to four
+   billed requests, so with that engine the most requests possible is shown
+   too, and the measurement never goes over it.
 4. **Watch it run.** Answers appear as they arrive. You can leave the page,
    or stop: the answers already received are kept and the missing ones can be
    asked later.
@@ -100,7 +102,8 @@ because they may have been billed.
 - A visibility measurement sends your questions, and the location if you set
   one, to the engines you choose. Nothing else leaves the computer.
 - A measurement starts only when the request repeats the exact number of
-  calls it makes, and only one runs at a time.
+  calls it makes (`calls`), never sends more requests than the plan's
+  `maxRequests`, and only one runs at a time.
 - Audit reports are stored as JSON in `~/.geocheck/history` (last 100 runs). Delete
   them from the dashboard or remove the folder.
 

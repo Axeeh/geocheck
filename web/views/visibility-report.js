@@ -129,7 +129,7 @@ export function renderVisibilityReportView(container, id, ctx) {
       error.hidden = true;
       const go = el("button", { type: "button", className: "btn btn-primary", onClick: start }, t(lang, "visResumeStart"));
       actions.append(
-        el("p", null, t(lang, "visResumeConfirm", { count: run.resumable })),
+        el("p", null, t(lang, "visResumeConfirm", { count: run.resumable }), run.resumableMaxRequests > run.resumable ? ` ${t(lang, "visConfirmMax", { max: run.resumableMaxRequests })}` : ""),
         go,
         el("button", { type: "button", className: "btn btn-ghost", onClick: ask }, t(lang, "historyConfirmCancel"))
       );

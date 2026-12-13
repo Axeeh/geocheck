@@ -328,7 +328,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
               break;
             }
             // Recheck stop conditions after awaiting the pending write before provider dispatch.
-            if (fatalError || pausedEngines.has(job.engine)) {
+            if (fatalError || o.signal?.aborted || pausedEngines.has(job.engine)) {
               releasePendingCall();
               const paused = pausedEngines.has(job.engine) && !fatalError;
               await restoreUnstartedSlot(job, existing).catch((err) => {
@@ -488,6 +488,15 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
     await Promise.all(Array.from({ length: workerCount }, worker));
 
     if (fatalError) throw fatalError;
+
+    // A stop ends the loop before the answers saved by an earlier invocation are all read: the report still needs them.
+    if (o.signal?.aborted && store) {
+      for (const job of jobs) {
+        if (slots[job.index]) continue;
+        const existing = await store.read(job.key);
+        if (existing) emitRecord(job, recordFromStored(job, existing, models.get(job.engine)!, config));
+      }
+    }
 
     const results = slots.filter((r): r is AnswerRecord => r !== undefined);
     const counts: VisibilityRunCounts = {

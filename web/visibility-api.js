@@ -52,6 +52,7 @@ export async function planMeasurement(payload) {
     const questions = payload.config.prompts.length;
     return {
       calls: questions * payload.engines.length * payload.runs,
+      maxRequests: questions * payload.runs * payload.engines.reduce((n, id) => n + (id === "anthropic" ? 4 : 1), 0),
       questions,
       runs: payload.runs,
       engines: engines.filter((e) => payload.engines.includes(e.id))

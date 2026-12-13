@@ -3746,6 +3746,7 @@
    "models": {}
   },
   "resumable": 0,
+  "resumableMaxRequests": 0,
   "baseline": {
    "id": "20261104-103000-6440",
    "createdAt": "2026-11-04T09:30:00.000Z",

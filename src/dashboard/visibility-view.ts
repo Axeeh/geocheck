@@ -1,6 +1,7 @@
 /** Turns a `VisibilityReport` into what the dashboard shows. Pure: no disk, no network. */
 import { channelSummaries, compareVisibility, metricsFor } from "../visibility/analyze.js";
 import { ENGINE_IDS } from "../visibility/config.js";
+import { maxRequestsPerAnswer } from "../visibility/engines.js";
 import type { EngineId, EngineKind, VisibilityMetrics, VisibilityReport } from "../visibility/types.js";
 import type { VisibilityChannelView, VisibilityHistoryEntry, VisibilityRun, VisibilityShare } from "./contract.js";
 
@@ -83,6 +84,15 @@ export function missingAnswers(report: VisibilityReport): number {
 export function resumableCalls(report: VisibilityReport): number {
   const c = report.counts;
   return c ? Math.max(0, c.planned - c.completed - c.failed - c.pending) : 0;
+}
+
+/** The most billed requests those calls can take: an answer can need more than one (`maxRequestsPerAnswer`). */
+export function resumableRequests(report: VisibilityReport): number {
+  const perEngine = report.prompts.length * report.runs;
+  return report.engines.reduce((sum, { id }) => {
+    const settled = report.results.filter((r) => r.engine === id && r.state !== "rate_limited").length;
+    return sum + Math.max(0, perEngine - settled) * maxRequestsPerAnswer(id);
+  }, 0);
 }
 
 export function historyEntry(id: string, source: VisibilityRun["source"], report: VisibilityReport): VisibilityHistoryEntry {

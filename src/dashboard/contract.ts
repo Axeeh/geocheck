@@ -247,7 +247,10 @@ export interface StartVisibilityRequest {
 }
 
 export interface VisibilityPlan {
+  /** Answers to ask for. */
   calls: number;
+  /** The most requests those answers can take, and the cap of the run: some engines can split one answer into several billed requests. */
+  maxRequests: number;
   questions: number;
   runs: number;
   panelHash: string;
@@ -315,6 +318,8 @@ export interface VisibilityRun {
   config?: unknown;
   /** Calls a partial run can still make. 0 when complete or when its saved answers are gone. */
   resumable: number;
+  /** The most requests those calls can take, like `VisibilityPlan.maxRequests`. */
+  resumableMaxRequests: number;
   /** The previous measurement of the same panel, when `comparison` was computed from it. */
   baseline?: { id: string; createdAt: string; modelChanges: { engine: EngineId; before: string; after: string }[] };
   comparison?: VisibilityComparison;

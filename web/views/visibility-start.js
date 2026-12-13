@@ -212,6 +212,7 @@ export function renderVisibilityStartView(container, route, ctx) {
       { className: "vis-confirm", "aria-labelledby": "vis-confirm-heading" },
       el("h3", { id: "vis-confirm-heading", tabindex: "-1" }, t(lang, "visConfirmTitle", { calls: plan.calls })),
       callsOf("api") ? el("p", null, t(lang, "visConfirmApi", { calls: callsOf("api") })) : null,
+      plan.maxRequests > plan.calls ? el("p", null, t(lang, "visConfirmMax", { max: plan.maxRequests })) : null,
       callsOf("cli") ? el("p", null, t(lang, "visConfirmCli", { calls: callsOf("cli") })) : null,
       el(
         "ul",

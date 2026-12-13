@@ -271,6 +271,9 @@ export function parseAnthropic(content: Json[]): { text: string; citations: Sour
 
 const ANTHROPIC_MAX_TURNS = 4;
 
+/** The most billed requests one answer can take: the Anthropic API can pause a long search and need more turns. */
+export const maxRequestsPerAnswer = (engine: EngineId): number => (engine === "anthropic" ? ANTHROPIC_MAX_TURNS : 1);
+
 async function askAnthropic(o: AskOptions): Promise<EngineAnswer> {
   const tool: Json = { type: "web_search_20260209", name: "web_search", max_uses: 5 };
   const loc = cleanLocation(o.location);

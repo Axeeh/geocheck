@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { computePanelHash, ENGINE_IDS, readVisibilityConfig } from "../visibility/config.js";
-import { engineKey, ENGINES, resolveLocationMode } from "../visibility/engines.js";
+import { engineKey, ENGINES, maxRequestsPerAnswer, resolveLocationMode } from "../visibility/engines.js";
 import { engineMissing, engineReady } from "../visibility/ready.js";
 import { NothingMeasuredError, plannedCalls, runVisibility } from "../visibility/run.js";
 import type { EngineId, VisibilityConfig, VisibilityReport } from "../visibility/types.js";
@@ -20,7 +20,7 @@ import type {
   ApiError, StartVisibilityRequest, VisibilityEngineInfo, VisibilityHistoryEntry, VisibilityPlan, VisibilityProgress, VisibilityRun,
 } from "./contract.js";
 import { emitEvent, ID_RE, newRunId, readBody, requireJson, sendError, sendJson, streamRun, type LiveRun } from "./http.js";
-import { channelViews, compareWithPrevious, historyEntry, readVisibilityReport, resumableCalls } from "./visibility-view.js";
+import { channelViews, compareWithPrevious, historyEntry, readVisibilityReport, resumableCalls, resumableRequests } from "./visibility-view.js";
 
 const MAX_CONFIG = 256 * 1024;
 const MAX_IMPORT = 64 * 1024 * 1024;
@@ -83,6 +83,7 @@ export function parseVisibilityRequest(raw: unknown, ready: (engine: EngineId) =
 function planFor({ config, engines, runs }: Settings): VisibilityPlan {
   return {
     calls: plannedCalls(config, engines.length, runs),
+    maxRequests: engines.reduce((sum, id) => sum + plannedCalls(config, 1, runs) * maxRequestsPerAnswer(id), 0),
     questions: config.prompts.length,
     runs,
     panelHash: computePanelHash(config),
@@ -149,7 +150,7 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
 
   const running = () => [...live.values()].some((r) => r.status === "running");
 
-  async function execute(current: Run, settings: Settings): Promise<void> {
+  async function execute(current: Run, settings: Settings, maxCalls: number): Promise<void> {
     const { config, engines, runs } = settings;
     const t0 = Date.now();
     let error: ApiError | undefined;
@@ -159,6 +160,8 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
         engines: engines.map((id) => ({ id, apiKey: engineKey(id) ?? "", model: modelFor(config, id) })),
         dir: store.storeDir(current.id),
         version: options.version,
+        // Never more requests than the confirmation showed.
+        maxCalls,
         signal: current.stop.signal,
         onProgress: (done, total, record) => {
           const ev: VisibilityProgress = {
@@ -191,13 +194,13 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
     current.listeners.clear();
   }
 
-  function start(id: string, settings: Settings): void {
+  function start(id: string, settings: Settings, maxCalls: number): void {
     // Finished runs are read back from disk. A failed one stays until the next start, so its error can still be read.
     for (const [key, r] of live) if (r.status !== "running") live.delete(key);
     const current: Run = { id, status: "running", events: [], listeners: new Set(), stop: new AbortController(), settled: Promise.resolve() };
     live.set(id, current);
     log(`start ${id} visibility of ${settings.config.brand}: ${settings.engines.join(", ")}`);
-    current.settled = execute(current, settings);
+    current.settled = execute(current, settings, maxCalls);
   }
 
   function view(saved: Saved): VisibilityRun {
@@ -211,7 +214,11 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
     if (previous) {
       try { compared = compareWithPrevious({ id: previous.id, report: previous.report }, report); } catch { /* not comparable: show the report alone */ }
     }
-    return { id, source, report, channels: channelViews(report), ...(config ? { config } : {}), resumable: store.resumable(saved), ...compared, trend: samePanel };
+    const resumable = store.resumable(saved);
+    return {
+      id, source, report, channels: channelViews(report), ...(config ? { config } : {}),
+      resumable, resumableMaxRequests: resumable ? resumableRequests(report) : 0, ...compared, trend: samePanel,
+    };
   }
 
   const confirmed = (res: ServerResponse, calls: number, confirmCalls: unknown): boolean => {
@@ -252,7 +259,7 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
     if (dryRun) { sendJson(res, 200, plan); return; }
     if (!confirmed(res, plan.calls, confirmCalls) || busy(res)) return;
     const id = newRunId();
-    start(id, settings);
+    start(id, settings, plan.maxRequests);
     sendJson(res, 202, { id });
   }
 
@@ -284,7 +291,7 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
     const missing = engines.filter((e) => !ready(e));
     if (missing.length) { sendError(res, 400, "bad-request", missing.map((e) => `${e}: ${engineMissing(e)}.`).join(" ")); return; }
     if (!confirmed(res, calls, (body.value as { confirmCalls?: unknown } | null)?.confirmCalls) || busy(res)) return;
-    start(id, { config: saved.config!, engines, runs: saved.runs ?? saved.report.runs });
+    start(id, { config: saved.config!, engines, runs: saved.runs ?? saved.report.runs }, resumableRequests(saved.report));
     sendJson(res, 202, { id });
   }
 
