@@ -1,7 +1,7 @@
 /** Turns a `VisibilityReport` into what the dashboard shows. Pure: no disk, no network. */
 import { channelSummaries, compareVisibility, metricsFor } from "../visibility/analyze.js";
 import { ENGINE_IDS } from "../visibility/config.js";
-import { ENGINES, maxRequestsPerAnswer } from "../visibility/engines.js";
+import { maxRequestsPerAnswer } from "../visibility/engines.js";
 import type { AnswerRecord, EngineId, EngineKind, VisibilityComparison, VisibilityMetrics, VisibilityReport } from "../visibility/types.js";
 import type { VisibilityChannelView, VisibilityHistoryEntry, VisibilityRun, VisibilityShare } from "./contract.js";
 
@@ -29,8 +29,9 @@ const isChannel = oneOf(...CHANNELS);
 
 const isRate = orNull(shape({ value: isNumber, low: isNumber, high: isNumber, hits: isNumber, n: isNumber }));
 const isMetrics = shape({ answers: isNumber, mentionRate: isRate, citationRate: isRate, sourceRate: isRate, avgPosition: orNull(isNumber), shareOfVoice: orNull(isNumber) });
-const isCompetitor = shape({ name: isText, mentionRate: orNull(isNumber) });
-const isTopDomain = shape({ domain: isText, answers: isNumber, owner: isString });
+// Before 0.3.0 a competitor could be listed by its site alone: its name is then empty.
+const isCompetitor = shape({ name: isString, mentionRate: orNull(isNumber) });
+const isTopDomain = shape({ domain: isString, answers: isNumber, owner: isString });
 const isSummary = shape({
   overall: isMetrics,
   byEngine: recordOf(isEngine, isMetrics),
@@ -54,7 +55,7 @@ const isReportEngine = shape({
   id: isEngine, model: isString, requestedModel: maybe(isString), actualModels: maybe(arrayOf(isString)), note: maybe(isString), cliVersion: maybe(isString),
 });
 const isCounts = shape({ planned: isNumber, completed: isNumber, failed: isNumber, pending: isNumber });
-const isAnalysis = (v: unknown) => isObject(v) && isBoolean(v.mentioned) && isBoolean(v.cited) && listOf(v.competitorsMentioned, isText) && listOf(v.competitorsCited, isText) && listOf(v.citedDomains, isText);
+const isAnalysis = (v: unknown) => isObject(v) && isBoolean(v.mentioned) && isBoolean(v.cited) && listOf(v.competitorsMentioned, isString) && listOf(v.competitorsCited, isString) && listOf(v.citedDomains, isString);
 const isAnswer = (v: unknown) => isObject(v) && isText(v.prompt) && isEngine(v.engine) && typeof v.ok === "boolean" &&
   optional(v.promptKind, oneOf("discovery", "control", "brand", "legacy")) && optional(v.promptId, isText) &&
   optional(v.text, (x) => typeof x === "string") && optional(v.error, (x) => typeof x === "string") &&
@@ -74,9 +75,12 @@ export function readVisibilityReport(raw: unknown): VisibilityReport {
   return report.comparison ? { ...report, comparison: withoutPooledChanges(report, report.comparison) } : report;
 }
 
-/** Before 0.3.0 a run with API engines and CLI agents was compared as one: those rows are dropped, the rest is kept. */
+/**
+ * Before 0.3.0 API engines and CLI agents were compared as one, and the report does not say which engines its
+ * baseline had: everything that could be pooled is dropped, the changes of each engine are kept.
+ */
 function withoutPooledChanges(report: VisibilityReport, comparison: VisibilityComparison): VisibilityComparison | undefined {
-  if (new Set(report.engines.map((e) => ENGINES[e.id].kind)).size < 2) return comparison;
+  if (report.summary.byChannel) return comparison;
   const changes = comparison.changes.filter((c) => c.scope !== "overall");
   return changes.length || comparison.byChannel || comparison.warnings?.length ? { ...comparison, changes, gained: [], lost: [] } : undefined;
 }
@@ -126,7 +130,7 @@ function shares(brand: string, you: VisibilityMetrics, competitors: { name: stri
   if (!you.mentionRate) return [];
   return [
     { name: brand, you: true, rate: you.mentionRate.value },
-    ...competitors.flatMap((c) => (c.mentionRate === null ? [] : [{ name: c.name, you: false, rate: c.mentionRate }])),
+    ...competitors.flatMap((c) => (c.mentionRate === null || !c.name.trim() ? [] : [{ name: c.name, you: false, rate: c.mentionRate }])),
   ].sort((a, b) => b.rate - a.rate || Number(b.you) - Number(a.you));
 }
 

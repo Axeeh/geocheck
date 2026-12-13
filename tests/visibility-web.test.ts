@@ -6,6 +6,8 @@ import type { VisibilityEngineInfo, VisibilityRun } from "../src/dashboard/contr
 // @ts-expect-error The dashboard's plain ES module has no type declarations.
 import { configToForm, EMPTY_FORM, formToConfig, parseCompetitor, questionCount } from "../web/visibility-config.js";
 // @ts-expect-error The dashboard's plain ES module has no type declarations.
+import { draftFor, emptyDraft } from "../web/visibility-draft.js";
+// @ts-expect-error The dashboard's plain ES module has no type declarations.
 import { VISIBILITY_DICT } from "../web/i18n-visibility.js";
 
 const typed = {
@@ -55,11 +57,22 @@ describe("measurement form", () => {
     const plain = { brand: "Example Bakery", domain: "example.com", prompts: [text] };
     expect(formToConfig(configToForm(plain), plain)).toEqual(plain);
     // An edited question is a new one, still in one piece.
-    expect(formToConfig({ ...configToForm(plain), discovery: form.discovery.split("\n")[0].replace("Kyoto", "Nara") }, plain).prompts).toEqual(["Plan a trip:\n1. Nara\n2. Osaka"]);
+    expect(formToConfig({ ...configToForm(plain), discovery: form.discovery.split("\n")[0].replace("Kyoto", "Nara") }, plain).prompts).toEqual(["Plan a trip:\n  1. Nara\r\n2. Osaka"]);
+    const alike = ["a\n b", "a\n  b", "a\r\n b", "a\r b", "a b", "a\u21b5 b", "a\\\n b", "a\\\u21b5 b", "a\\\\\u240d b", "a\\ b"];
+    const many = { ...plain, prompts: alike };
+    expect(formToConfig(configToForm(many), null).prompts.map((p: { text: string }) => p.text)).toEqual(alike);
   });
 
   it("does not carry the extra sites of a loaded config over to another business", () => {
     expect(formToConfig({ ...configToForm(typed), domain: "example.com" }, typed).domains).toBeUndefined();
+  });
+
+  it("opens the form for an audited site without mixing two businesses", () => {
+    const draft = (domain: string) => ({ ...emptyDraft(), form: { ...EMPTY_FORM, domain, discovery: "best bakery" }, base: typed });
+    for (const same of ["example.com", "https://www.Example.com/about", " EXAMPLE.com "]) expect(draftFor(draft(same), "www.example.com").form.discovery).toBe("best bakery");
+    expect(draftFor(draft("bäckerei.example"), "xn--bckerei-5wa.example").form.discovery).toBe("best bakery");
+    expect(draftFor(draft("other.example"), "example.com")).toEqual({ ...emptyDraft(), form: { ...EMPTY_FORM, domain: "example.com" } });
+    expect(draftFor(draft(""), "example.com").form).toMatchObject({ domain: "example.com", discovery: "best bakery" });
   });
 
   it("gives new questions unused ids and drops what was cleared", () => {

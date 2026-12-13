@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { startDashboardServer, type DashboardServer } from "../src/server.js";
 import { channelViews, readVisibilityReport, resumableCalls } from "../src/dashboard/visibility-view.js";
+import { askEngine } from "../src/visibility/engines.js";
 import { EngineError } from "../src/visibility/errors.js";
 import { runVisibility, type VisibilityOptions } from "../src/visibility/run.js";
 import type { VisibilityHistoryEntry, VisibilityPlan, VisibilityProgress, VisibilityRun } from "../src/dashboard/contract.js";
@@ -242,6 +243,14 @@ describe("visibility API", () => {
     expect([asked, granted]).toEqual([1, false]);
   });
 
+  it("checks the stop right before the next request of a split answer", async () => {
+    let sent = 0, stopped = false;
+    const fetchImpl = (async () => { sent++; return new Response(JSON.stringify({ model: "m", stop_reason: "pause_turn", content: [] })); }) as typeof fetch;
+    const ask = askEngine("anthropic", { prompt: "q", model: "m", apiKey: "x", fetchImpl, stopped: () => stopped, reserveContinuation: async () => { stopped = true; return true; } });
+    await expect(ask).rejects.toMatchObject({ partialBilling: true });
+    expect(sent).toBe(1);
+  });
+
   it("starts no call after a synchronous stop without a store", async () => {
     const { readVisibilityConfig } = await import("../src/visibility/config.js");
     const stop = new AbortController();
@@ -274,6 +283,29 @@ describe("visibility API", () => {
     await events(id);
     expect(asked).toEqual(["openai", "perplexity"]);
     expect((await json<VisibilityRun>(call("GET", `/${id}`))).report.counts).toMatchObject({ planned: 2, completed: 2 });
+  });
+
+  it("resumes next to a finished CLI engine whose version could not be read the first time", async () => {
+    let probe: string | undefined;
+    const asked: EngineId[] = [];
+    let release = () => {};
+    const held = new Promise<void>((ok) => { release = ok; });
+    dash = await startDashboardServer({
+      port: 0, historyDir: join(dir, "history"), webDir: join(dir, "web"),
+      visibility: { ready: () => true, run: (o) => runVisibility({
+        ...o, concurrency: 1, engines: o.engines.map((e) => (e.id === "codex" && !("cliVersion" in e) ? { ...e, cliVersion: probe } : e)),
+        ask: async (e, a) => { asked.push(e); if (asked.length === 1) await held; return recallOnly(e, a); },
+      }) },
+    });
+    const { id } = await json<{ id: string }>(startPlan(await planOf(["codex", "openai"], 1, { ...config, prompts: [config.prompts[0]] })));
+    while (!asked.length) await new Promise((r) => setTimeout(r, 5));
+    await call("POST", `/${id}/stop`);
+    release();
+    await events(id);
+    probe = "9.0.0";
+    expect((await call("POST", `/${id}/resume`, { confirmCalls: 1 })).status).toBe(202);
+    expect((await events(id)).at(-1)?.event).toBe("done");
+    expect(asked).toEqual(["codex", "openai"]);
   });
 
   it("starts no call when the stop arrives while the question is being filed", async () => {
@@ -400,6 +432,13 @@ describe("visibility imports and comparisons", () => {
     expect([rate("api"), rate("cli")]).toEqual([1, 0]);
     expect(legacy.comparison?.changes.map((c) => c.scope)).toEqual(["openai"]);
     expect(legacy.comparison).toMatchObject({ gained: [], lost: [] });
+
+    // A single channel: its baseline may still have mixed both, and 0.2.x allowed competitors without a name.
+    const competitors = [...summary.competitors, { name: "", mentionRate: 1, citationRate: 1, shareOfVoice: 0 }];
+    const apiOnly = readVisibilityReport(JSON.parse(JSON.stringify({ ...legacy, engines: [r.engines[0]], results: [r.results[0]], summary: { ...summary, competitors },
+      comparison: { baselineDate: "2026-11-01T10:00:00.000Z", changes: [{ ...change, scope: "overall" }], gained: [], lost: ["best bakery in Riverside"] } })));
+    expect(apiOnly.comparison).toBeUndefined();
+    expect(channelViews(apiOnly)[0].named.map((n) => n.name)).not.toContain("");
   });
 
   it("reads reports without channels, kinds or counts (before 0.3.0)", async () => {

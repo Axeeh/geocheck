@@ -77,7 +77,7 @@ interface Run extends LiveRun<VisibilityProgress> {
 }
 
 /** Versions of the CLI engines that are not asked again, as the first part of the run saw them. */
-type CliVersions = Partial<Record<EngineId, string>>;
+type CliVersions = Map<EngineId, string | undefined>;
 
 const modelFor = (config: VisibilityConfig, id: EngineId) => config.models?.[id] ?? ENGINES[id].defaultModel;
 
@@ -177,7 +177,7 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
     try {
       const report = await run({
         config, runs,
-        engines: engines.map((id) => ({ id, apiKey: engineKey(id) ?? "", model: modelFor(config, id), cliVersion: cliVersions[id] })),
+        engines: engines.map((id) => ({ id, apiKey: engineKey(id) ?? "", model: modelFor(config, id), ...(cliVersions.has(id) ? { cliVersion: cliVersions.get(id) } : {}) })),
         dir: store.storeDir(current.id),
         version: options.version,
         // Never more requests than the confirmation showed.
@@ -214,7 +214,7 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
     current.listeners.clear();
   }
 
-  function start(id: string, settings: Settings, maxCalls: number, cliVersions: CliVersions = {}): void {
+  function start(id: string, settings: Settings, maxCalls: number, cliVersions: CliVersions = new Map()): void {
     // Finished runs are read back from disk. A failed one stays until the next start, so its error can still be read.
     for (const [key, r] of live) if (r.status !== "running") live.delete(key);
     const current: Run = {
@@ -326,8 +326,7 @@ export function createVisibilityApi(options: VisibilityApiOptions): VisibilityAp
     const open = missingByEngine(saved.report);
     const unready = engines.filter((e) => open.has(e) && !ready(e));
     if (unready.length) { sendError(res, 400, "bad-request", unready.map((e) => `${e}: ${engineMissing(e)}.`).join(" ")); return; }
-    const cliVersions: CliVersions = {};
-    for (const e of saved.report.engines) if (!open.has(e.id) && e.cliVersion) cliVersions[e.id] = e.cliVersion;
+    const cliVersions: CliVersions = new Map(saved.report.engines.filter((e) => !open.has(e.id)).map((e) => [e.id, e.cliVersion]));
     if (!confirmed(res, calls, (body.value as { confirmCalls?: unknown } | null)?.confirmCalls) || busy(res)) return;
     start(id, { config: saved.config!, engines, runs: saved.runs ?? saved.report.runs }, resumableRequests(saved.report), cliVersions);
     sendJson(res, 202, { id });

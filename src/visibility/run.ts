@@ -10,7 +10,7 @@ import type {
 
 export interface VisibilityOptions {
   config: VisibilityConfig;
-  /** Engines to ask, each with its API key. */
+  /** Engines to ask, each with its API key. A `cliVersion` that is present is trusted, even when undefined: the CLI is not probed. */
   engines: { id: EngineId; apiKey: string; model?: string; cliVersion?: string }[];
   /** How many times each question is asked per engine (answers vary between runs). */
   runs?: number;
@@ -154,7 +154,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
 
   const cliVersions = new Map<EngineId, string | undefined>();
   for (const e of o.engines) {
-    if (e.cliVersion !== undefined) {
+    if ("cliVersion" in e) {
       cliVersions.set(e.id, e.cliVersion);
     } else if (ENGINES[e.id].kind === "cli" && (!o.ask || o.spawnCli)) {
       cliVersions.set(e.id, await detectCliVersion(e.id as "codex" | "claude-code", o.spawnCli));
@@ -371,6 +371,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
                 timeoutMs: o.timeoutMs,
                 spawnCli: o.spawnCli,
                 reserveContinuation,
+                stopped: () => Boolean(o.signal?.aborted),
               });
 
               if (!answer.text || !answer.text.trim()) {

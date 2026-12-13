@@ -3,6 +3,7 @@
 
 import { engineName, getMeasurement, resumeMeasurement } from "../visibility-api.js";
 import { configToForm } from "../visibility-config.js";
+import { saveDraft } from "../visibility-draft.js";
 import { formatDate, formatPct, t } from "../i18n.js";
 import { el, clear, downloadJson, iconSvg, safeHttpUrl } from "../dom.js";
 
@@ -68,6 +69,7 @@ export function renderVisibilityReportView(container, id, ctx) {
     const asked = report.runs === 1 ? t(lang, "visRunsMetaOne") : t(lang, "visRunsMeta", { count: report.runs });
     const repeat = () => {
       state.visibilityDraft = { form: configToForm(run.config), base: run.config, engines: report.engines.map((e) => e.id), runs: report.runs };
+      saveDraft(state.visibilityDraft);
       navigate("#/visibility");
     };
     return el(

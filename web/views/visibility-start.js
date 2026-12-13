@@ -1,54 +1,27 @@
 // AI visibility start (#/visibility): the questions, the engines, the call count to confirm, past measurements.
 
 import { deleteMeasurement, engineName, getEngines, getMeasurements, getRunning, importReport, planMeasurement, startMeasurement } from "../visibility-api.js";
-import { configToForm, EMPTY_FORM, formToConfig, questionCount } from "../visibility-config.js";
-import { isMockMode } from "../api.js";
+import { configToForm, formToConfig, questionCount } from "../visibility-config.js";
+import { draftFor, emptyDraft, MAX_RUNS, readDraft, saveDraft } from "../visibility-draft.js";
 import { formatDate, formatPct, t } from "../i18n.js";
 import { el, clear, iconSvg } from "../dom.js";
 import { modeNav } from "./mode-nav.js";
 
-const MAX_RUNS = 10;
 const REQUIRED = { brand: "visErrBrand", domain: "visErrDomain", discovery: "visErrQuestions" };
-
-const DRAFT_KEY = "geocheck.visibility.draft";
-/** `from` is the audited site the form was opened for, when there is one. */
-const emptyDraft = () => ({ form: { ...EMPTY_FORM }, base: null, engines: null, runs: 1, from: null });
-
-/** The questions take time to write: they outlive the tab, also after a run that got no answer. */
-function savedDraft() {
-  if (isMockMode()) return null;
-  try {
-    const saved = JSON.parse(localStorage.getItem(DRAFT_KEY));
-    if (!saved?.form) return null;
-    const form = Object.fromEntries(Object.keys(EMPTY_FORM).map((key) => [key, typeof saved.form[key] === "string" ? saved.form[key] : ""]));
-    const runs = Number.isInteger(saved.runs) ? Math.min(MAX_RUNS, Math.max(1, saved.runs)) : 1;
-    return { form, base: saved.base ?? null, engines: Array.isArray(saved.engines) ? saved.engines : null, runs, from: typeof saved.from === "string" ? saved.from : null };
-  } catch {
-    return null;
-  }
-}
-
-function saveDraft({ form, base, engines, runs, from }) {
-  if (isMockMode()) return;
-  try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ form, base, engines, runs, from }));
-  } catch {
-    // Storage can be full or blocked: the draft then lasts as long as the page.
-  }
-}
 
 export function renderVisibilityStartView(container, route, ctx) {
   const { lang, navigate, state, announce } = ctx;
   clear(container);
 
   // The draft survives a language switch, a look at a report and a failed start.
-  const draft = (state.visibilityDraft ??= savedDraft() ?? emptyDraft());
-  // Coming from the audit of another site: the questions in the form were about a different business.
-  if (route.domain && draft.from !== route.domain) {
-    if (draft.form.domain.trim() && draft.form.domain.trim() !== route.domain) Object.assign(draft, emptyDraft());
-    draft.form.domain = route.domain;
-    draft.from = route.domain;
+  state.visibilityDraft ??= readDraft() ?? emptyDraft();
+  if (route.domain) {
+    state.visibilityDraft = draftFor(state.visibilityDraft, route.domain);
+    saveDraft(state.visibilityDraft);
+    // The link opens the form once: drawing the page again must not undo what is typed next.
+    window.history.replaceState(null, "", "#/visibility");
   }
+  const draft = state.visibilityDraft;
 
   let active = true;
   let engines = null;
@@ -449,7 +422,7 @@ export function renderVisibilityStartView(container, route, ctx) {
       type: "button",
       className: "btn btn-ghost btn-sm",
       onClick: () => {
-        Object.assign(draft, emptyDraft(), { from: draft.from });
+        Object.assign(draft, emptyDraft());
         saveDraft(draft);
         renderVisibilityStartViewAgain(t(lang, "visCleared"));
       }

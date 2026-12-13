@@ -60,6 +60,8 @@ export interface AskOptions {
    * or the run is stopping.
    */
   reserveContinuation?: () => boolean | Promise<boolean>;
+  /** True once the run was stopped: checked right before a continuation is sent. */
+  stopped?: () => boolean;
 }
 
 type Json = Record<string, unknown>;
@@ -285,7 +287,7 @@ async function askAnthropic(o: AskOptions): Promise<EngineAnswer> {
 
   // Server-side search can pause a long turn: append each paused response unchanged in order.
   for (let attempt = 0; attempt < ANTHROPIC_MAX_TURNS; attempt++) {
-    if (attempt > 0 && o.reserveContinuation && !(await o.reserveContinuation())) {
+    if (attempt > 0 && ((o.reserveContinuation && !(await o.reserveContinuation())) || o.stopped?.())) {
       throw new EngineError("stopped before Anthropic pause_turn continuation", false, {
         code: "budget",
         partialBilling: true,

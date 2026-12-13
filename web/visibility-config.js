@@ -25,10 +25,13 @@ export function lines(text) {
   return [...new Set(String(text || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean))];
 }
 
-// The form has one question per line: a line break inside a question is shown as this sign.
-const BREAK = "\u21b5";
-const toLine = (text) => text.trim().replace(/\s*(?:\r\n|\r|\n)\s*/g, ` ${BREAK} `);
-const fromLine = (line) => line.replace(new RegExp(`\\s*${BREAK}\\s*`, "g"), "\n");
+// The form has one question per line, so a line break inside a question is shown as a sign (\u21b5, or \u240d for a
+// carriage return). A question that really contains a sign gets a backslash before it, and backslashes right before
+// either are doubled: two different questions never look the same.
+const toLine = (text) => text.trim().replace(/(\\*)([\n\r\u21b5\u240d])/g, (_, slashes, c) =>
+  slashes + slashes + (c === "\n" ? "\u21b5" : c === "\r" ? "\u240d" : `\\${c}`));
+const fromLine = (line) => line.replace(/(\\*)([\u21b5\u240d])/g, (_, slashes, c) =>
+  "\\".repeat(slashes.length >> 1) + (slashes.length % 2 ? c : c === "\u21b5" ? "\n" : "\r"));
 
 /** "Name, site.example" -> name and domain. A comma inside a name is kept. */
 export function parseCompetitor(line) {
@@ -74,9 +77,7 @@ export function formToConfig(form, base = null) {
   }
   if (Object.keys(location).length) config.location = location;
 
-  // Questions of the loaded config keep their exact text, line breaks included.
-  const exact = new Map(textsOf(base).map((text) => [toLine(text), text]));
-  const questions = (field) => lines(form[field]).map((line) => exact.get(line) ?? fromLine(line));
+  const questions = (field) => lines(form[field]).map(fromLine);
 
   const plain = isPlainPanel(base) && !lines(form.control).length && !lines(form.brandQuestions).length;
   if (plain) {
@@ -110,12 +111,6 @@ function panelOf(config) {
   if (!config) return [];
   if (Array.isArray(config.panel)) return config.panel;
   return (Array.isArray(config.prompts) ? config.prompts : []).filter((p) => p && typeof p === "object");
-}
-
-/** Question texts of a config, typed or plain. */
-function textsOf(config) {
-  const typed = panelOf(config).map((p) => p.text);
-  return (typed.length ? typed : config?.prompts ?? []).filter((text) => typeof text === "string");
 }
 
 /** A config whose questions are plain strings. They have no kind, and their ids come from the text. */
