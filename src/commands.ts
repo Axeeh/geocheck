@@ -348,10 +348,11 @@ function loadLabels(path: string, report: VisibilityReport): VisibilityLabels {
  * system, because "linked/.." is the parent of the real folder on POSIX and of the link on Windows.
  */
 function realFile(path: string): string {
+  const onlyFolder = process.platform === "win32" ? /(^|[\\/])\.{0,2}$/ : /(^|\/)\.{0,2}$/;
   let file = path;
   for (let hops = 0; hops <= 40; hops++) {
     // A missing folder, or a path that can only be a folder: left as it is, for the system to refuse.
-    if (!existsSync(dirname(file)) || /(^|[\\/])\.{0,2}$/.test(file)) return file;
+    if (!existsSync(dirname(file)) || onlyFolder.test(file)) return file;
     file = join(realpathSync.native(dirname(file)), basename(file));
     let next: string;
     try { next = readlinkSync(file); } catch { return file; }
