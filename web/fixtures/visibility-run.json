@@ -1,0 +1,4246 @@
+{
+ "run": {
+  "id": "20261207-093000-abcd",
+  "source": "run",
+  "report": {
+   "tool": "geocheck",
+   "kind": "visibility",
+   "version": "0.3.0",
+   "createdAt": "2026-12-07T09:30:00.000Z",
+   "brand": "Riverside Bakery",
+   "domain": "riverside-bakery.example",
+   "language": "en-US",
+   "panelHash": "d920b0c76ee763df299b76781761d83653cfb20079c0826c6ff9ee83420e69e2",
+   "panel": [
+    {
+     "id": "d1",
+     "text": "best bakery in Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "d2",
+     "text": "where can I buy sourdough bread in Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "d3",
+     "text": "birthday cakes made to order in Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "d4",
+     "text": "gluten free bakery near Riverside station",
+     "kind": "discovery"
+    },
+    {
+     "id": "d5",
+     "text": "who sells fresh croissants in Riverside on Sunday",
+     "kind": "discovery"
+    },
+    {
+     "id": "d6",
+     "text": "bakery with outdoor seating in Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "d7",
+     "text": "best breakfast spot in Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "d8",
+     "text": "vegan pastries in Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "d9",
+     "text": "where to order a wedding cake in Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "d10",
+     "text": "rye bread bakery Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "c1",
+     "text": "best hardware store in Riverside",
+     "kind": "control"
+    },
+    {
+     "id": "b1",
+     "text": "what do people say about Riverside Bakery",
+     "kind": "brand"
+    },
+    {
+     "id": "b2",
+     "text": "is Riverside Bakery open on Sunday",
+     "kind": "brand"
+    }
+   ],
+   "runs": 1,
+   "location": {
+    "country": "US",
+    "city": "Riverside"
+   },
+   "engines": [
+    {
+     "id": "openai",
+     "model": "gpt-6.2-astra",
+     "requestedModel": "gpt-6.2-astra",
+     "locationMode": "api"
+    },
+    {
+     "id": "perplexity",
+     "model": "fast",
+     "requestedModel": "fast",
+     "locationMode": "api"
+    },
+    {
+     "id": "codex",
+     "model": "gpt-6.1-terra",
+     "requestedModel": "gpt-6.1-terra",
+     "locationMode": "prompt_only",
+     "note": "The Codex CLI has no location setting: put the city in the question."
+    }
+   ],
+   "prompts": [
+    "best bakery in Riverside",
+    "where can I buy sourdough bread in Riverside",
+    "birthday cakes made to order in Riverside",
+    "gluten free bakery near Riverside station",
+    "who sells fresh croissants in Riverside on Sunday",
+    "bakery with outdoor seating in Riverside",
+    "best breakfast spot in Riverside",
+    "vegan pastries in Riverside",
+    "where to order a wedding cake in Riverside",
+    "rye bread bakery Riverside",
+    "best hardware store in Riverside",
+    "what do people say about Riverside Bakery",
+    "is Riverside Bakery open on Sunday"
+   ],
+   "counts": {
+    "planned": 39,
+    "attempted": 39,
+    "completed": 39,
+    "failed": 0,
+    "rateLimited": 0,
+    "pending": 0,
+    "skippedByCap": 0,
+    "deferredByRateLimit": 0,
+    "httpCalls": 39,
+    "stoppedByCap": false,
+    "hasStore": true
+   },
+   "results": [
+    {
+     "prompt": "best bakery in Riverside",
+     "promptId": "d1",
+     "promptKind": "discovery",
+     "engine": "openai",
+     "model": "gpt-6.2-astra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: bakes every morning and sells out early.\n2. The Corner Oven: has a small seating area.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": true,
+      "position": null,
+      "competitorsMentioned": [
+       "Mill & Stone",
+       "The Corner Oven"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "best bakery in Riverside",
+     "promptId": "d1",
+     "promptKind": "discovery",
+     "engine": "perplexity",
+     "model": "fast",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: bakes every morning and sells out early.\n2. The Corner Oven: has a small seating area.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": true,
+      "position": null,
+      "competitorsMentioned": [
+       "Mill & Stone",
+       "The Corner Oven"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "best bakery in Riverside",
+     "promptId": "d1",
+     "promptKind": "discovery",
+     "engine": "codex",
+     "model": "gpt-6.1-terra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Riverside Bakery: bakes every morning and sells out early.\n2. Mill & Stone: has a small seating area.\n3. The Corner Oven: takes orders by phone two days ahead.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": false,
+      "sourced": true,
+      "position": 1,
+      "competitorsMentioned": [
+       "Mill & Stone",
+       "The Corner Oven"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example"
+      ]
+     }
+    },
+    {
+     "prompt": "where can I buy sourdough bread in Riverside",
+     "promptId": "d2",
+     "promptKind": "discovery",
+     "engine": "openai",
+     "model": "gpt-6.2-astra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: bakes every morning and sells out early.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": true,
+      "position": null,
+      "competitorsMentioned": [
+       "Mill & Stone"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "where can I buy sourdough bread in Riverside",
+     "promptId": "d2",
+     "promptKind": "discovery",
+     "engine": "perplexity",
+     "model": "fast",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Riverside Bakery: bakes every morning and sells out early.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 1,
+      "competitorsMentioned": [],
+      "competitorsCited": [],
+      "citedDomains": [
+       "cityguide.example",
+       "riverside-bakery.example"
+      ]
+     }
+    },
+    {
+     "prompt": "where can I buy sourdough bread in Riverside",
+     "promptId": "d2",
+     "promptKind": "discovery",
+     "engine": "codex",
+     "model": "gpt-6.1-terra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: bakes every morning and sells out early.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": true,
+      "position": null,
+      "competitorsMentioned": [
+       "Mill & Stone"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "birthday cakes made to order in Riverside",
+     "promptId": "d3",
+     "promptKind": "discovery",
+     "engine": "openai",
+     "model": "gpt-6.2-astra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Riverside Bakery: has a small seating area.\n2. Mill & Stone: takes orders by phone two days ahead.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 1,
+      "competitorsMentioned": [
+       "Mill & Stone"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "riverside-bakery.example"
+      ]
+     }
+    },
+    {
+     "prompt": "birthday cakes made to order in Riverside",
+     "promptId": "d3",
+     "promptKind": "discovery",
+     "engine": "perplexity",
+     "model": "fast",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: has a small seating area.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": true,
+      "position": null,
+      "competitorsMentioned": [
+       "Mill & Stone"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "birthday cakes made to order in Riverside",
+     "promptId": "d3",
+     "promptKind": "discovery",
+     "engine": "codex",
+     "model": "gpt-6.1-terra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "I could not find a place in Riverside that clearly matches. Try a local guide for an up to date list.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      }
+     ],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": false,
+      "position": null,
+      "competitorsMentioned": [],
+      "competitorsCited": [],
+      "citedDomains": [
+       "cityguide.example"
+      ]
+     }
+    },
+    {
+     "prompt": "gluten free bakery near Riverside station",
+     "promptId": "d4",
+     "promptKind": "discovery",
+     "engine": "openai",
+     "model": "gpt-6.2-astra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: has a small seating area.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": true,
+      "position": null,
+      "competitorsMentioned": [
+       "Mill & Stone"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "gluten free bakery near Riverside station",
+     "promptId": "d4",
+     "promptKind": "discovery",
+     "engine": "perplexity",
+     "model": "fast",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: has a small seating area.\n2. Riverside Bakery: takes orders by phone two days ahead.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 2,
+      "competitorsMentioned": [
+       "Mill & Stone"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "riverside-bakery.example"
+      ]
+     }
+    },
+    {
+     "prompt": "gluten free bakery near Riverside station",
+     "promptId": "d4",
+     "promptKind": "discovery",
+     "engine": "codex",
+     "model": "gpt-6.1-terra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: has a small seating area.\n2. Riverside Bakery: takes orders by phone two days ahead.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 2,
+      "competitorsMentioned": [
+       "Mill & Stone"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "riverside-bakery.example"
+      ]
+     }
+    },
+    {
+     "prompt": "who sells fresh croissants in Riverside on Sunday",
+     "promptId": "d5",
+     "promptKind": "discovery",
+     "engine": "openai",
+     "model": "gpt-6.2-astra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Riverside Bakery: has a small seating area.\n2. Mill & Stone: takes orders by phone two days ahead.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 1,
+      "competitorsMentioned": [
+       "Mill & Stone"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "riverside-bakery.example"
+      ]
+     }
+    },
+    {
+     "prompt": "who sells fresh croissants in Riverside on Sunday",
+     "promptId": "d5",
+     "promptKind": "discovery",
+     "engine": "perplexity",
+     "model": "fast",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: has a small seating area.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": true,
+      "position": null,
+      "competitorsMentioned": [
+       "Mill & Stone"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "who sells fresh croissants in Riverside on Sunday",
+     "promptId": "d5",
+     "promptKind": "discovery",
+     "engine": "codex",
+     "model": "gpt-6.1-terra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: has a small seating area.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": true,
+      "position": null,
+      "competitorsMentioned": [
+       "Mill & Stone"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "bakery with outdoor seating in Riverside",
+     "promptId": "d6",
+     "promptKind": "discovery",
+     "engine": "openai",
+     "model": "gpt-6.2-astra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: bakes every morning and sells out early.\n2. Riverside Bakery: has a small seating area.\n3. Daily Loaf: takes orders by phone two days ahead.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 2,
+      "competitorsMentioned": [
+       "Mill & Stone",
+       "Daily Loaf"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "riverside-bakery.example"
+      ]
+     }
+    },
+    {
+     "prompt": "bakery with outdoor seating in Riverside",
+     "promptId": "d6",
+     "promptKind": "discovery",
+     "engine": "perplexity",
+     "model": "fast",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: bakes every morning and sells out early.\n2. Riverside Bakery: has a small seating area.\n3. Daily Loaf: takes orders by phone two days ahead.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 2,
+      "competitorsMentioned": [
+       "Mill & Stone",
+       "Daily Loaf"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "riverside-bakery.example"
+      ]
+     }
+    },
+    {
+     "prompt": "bakery with outdoor seating in Riverside",
+     "promptId": "d6",
+     "promptKind": "discovery",
+     "engine": "codex",
+     "model": "gpt-6.1-terra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: bakes every morning and sells out early.\n2. Riverside Bakery: has a small seating area.\n3. Daily Loaf: takes orders by phone two days ahead.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 2,
+      "competitorsMentioned": [
+       "Mill & Stone",
+       "Daily Loaf"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "riverside-bakery.example"
+      ]
+     }
+    },
+    {
+     "prompt": "best breakfast spot in Riverside",
+     "promptId": "d7",
+     "promptKind": "discovery",
+     "engine": "openai",
+     "model": "gpt-6.2-astra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. The Corner Oven: bakes every morning and sells out early.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": true,
+      "position": null,
+      "competitorsMentioned": [
+       "The Corner Oven"
+      ],
+      "competitorsCited": [],
+      "citedDomains": [
+       "cityguide.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "best breakfast spot in Riverside",
+     "promptId": "d7",
+     "promptKind": "discovery",
+     "engine": "perplexity",
+     "model": "fast",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: bakes every morning and sells out early.\n2. Riverside Bakery: has a small seating area.\n3. The Corner Oven: takes orders by phone two days ahead.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 2,
+      "competitorsMentioned": [
+       "Mill & Stone",
+       "The Corner Oven"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "riverside-bakery.example"
+      ]
+     }
+    },
+    {
+     "prompt": "best breakfast spot in Riverside",
+     "promptId": "d7",
+     "promptKind": "discovery",
+     "engine": "codex",
+     "model": "gpt-6.1-terra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: bakes every morning and sells out early.\n2. The Corner Oven: has a small seating area.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": true,
+      "position": null,
+      "competitorsMentioned": [
+       "Mill & Stone",
+       "The Corner Oven"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "vegan pastries in Riverside",
+     "promptId": "d8",
+     "promptKind": "discovery",
+     "engine": "openai",
+     "model": "gpt-6.2-astra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: is popular with people who live nearby.\n2. The Corner Oven: bakes every morning and sells out early.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": true,
+      "position": null,
+      "competitorsMentioned": [
+       "Mill & Stone",
+       "The Corner Oven"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "vegan pastries in Riverside",
+     "promptId": "d8",
+     "promptKind": "discovery",
+     "engine": "perplexity",
+     "model": "fast",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Riverside Bakery: is popular with people who live nearby.\n2. The Corner Oven: bakes every morning and sells out early.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": false,
+      "sourced": true,
+      "position": 1,
+      "competitorsMentioned": [
+       "The Corner Oven"
+      ],
+      "competitorsCited": [],
+      "citedDomains": [
+       "cityguide.example"
+      ]
+     }
+    },
+    {
+     "prompt": "vegan pastries in Riverside",
+     "promptId": "d8",
+     "promptKind": "discovery",
+     "engine": "codex",
+     "model": "gpt-6.1-terra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: is popular with people who live nearby.\n2. The Corner Oven: bakes every morning and sells out early.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": true,
+      "position": null,
+      "competitorsMentioned": [
+       "Mill & Stone",
+       "The Corner Oven"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "where to order a wedding cake in Riverside",
+     "promptId": "d9",
+     "promptKind": "discovery",
+     "engine": "openai",
+     "model": "gpt-6.2-astra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Riverside Bakery: takes orders by phone two days ahead.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 1,
+      "competitorsMentioned": [],
+      "competitorsCited": [],
+      "citedDomains": [
+       "cityguide.example",
+       "riverside-bakery.example"
+      ]
+     }
+    },
+    {
+     "prompt": "where to order a wedding cake in Riverside",
+     "promptId": "d9",
+     "promptKind": "discovery",
+     "engine": "perplexity",
+     "model": "fast",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: takes orders by phone two days ahead.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": true,
+      "position": null,
+      "competitorsMentioned": [
+       "Mill & Stone"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "where to order a wedding cake in Riverside",
+     "promptId": "d9",
+     "promptKind": "discovery",
+     "engine": "codex",
+     "model": "gpt-6.1-terra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Riverside Bakery: takes orders by phone two days ahead.\n2. Mill & Stone: is popular with people who live nearby.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 1,
+      "competitorsMentioned": [
+       "Mill & Stone"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "riverside-bakery.example"
+      ]
+     }
+    },
+    {
+     "prompt": "rye bread bakery Riverside",
+     "promptId": "d10",
+     "promptKind": "discovery",
+     "engine": "openai",
+     "model": "gpt-6.2-astra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: takes orders by phone two days ahead.\n2. Riverside Bakery: is popular with people who live nearby.\n3. The Corner Oven: bakes every morning and sells out early.\n4. Daily Loaf: has a small seating area.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 2,
+      "competitorsMentioned": [
+       "Mill & Stone",
+       "The Corner Oven",
+       "Daily Loaf"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "riverside-bakery.example"
+      ]
+     }
+    },
+    {
+     "prompt": "rye bread bakery Riverside",
+     "promptId": "d10",
+     "promptKind": "discovery",
+     "engine": "perplexity",
+     "model": "fast",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Mill & Stone: takes orders by phone two days ahead.\n2. Riverside Bakery: is popular with people who live nearby.\n3. The Corner Oven: bakes every morning and sells out early.\n4. Daily Loaf: has a small seating area.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 2,
+      "competitorsMentioned": [
+       "Mill & Stone",
+       "The Corner Oven",
+       "Daily Loaf"
+      ],
+      "competitorsCited": [
+       "Mill & Stone"
+      ],
+      "citedDomains": [
+       "cityguide.example",
+       "millandstone.example",
+       "riverside-bakery.example"
+      ]
+     }
+    },
+    {
+     "prompt": "rye bread bakery Riverside",
+     "promptId": "d10",
+     "promptKind": "discovery",
+     "engine": "codex",
+     "model": "gpt-6.1-terra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Here are the places people mention most:\n\n1. Riverside Bakery: takes orders by phone two days ahead.\n2. The Corner Oven: is popular with people who live nearby.\n3. Daily Loaf: bakes every morning and sells out early.",
+     "citations": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://cityguide.example/riverside/bakeries",
+       "title": "The best bakeries in Riverside"
+      },
+      {
+       "url": "https://millandstone.example/menu",
+       "title": "Mill & Stone menu"
+      },
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 1,
+      "competitorsMentioned": [
+       "The Corner Oven",
+       "Daily Loaf"
+      ],
+      "competitorsCited": [],
+      "citedDomains": [
+       "cityguide.example",
+       "riverside-bakery.example"
+      ]
+     }
+    },
+    {
+     "prompt": "best hardware store in Riverside",
+     "promptId": "c1",
+     "promptKind": "control",
+     "engine": "openai",
+     "model": "gpt-6.2-astra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Riverside Tools on Main Street is the store most visitors recommend for hardware.",
+     "citations": [
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": false,
+      "position": null,
+      "competitorsMentioned": [],
+      "competitorsCited": [],
+      "citedDomains": [
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "best hardware store in Riverside",
+     "promptId": "c1",
+     "promptKind": "control",
+     "engine": "perplexity",
+     "model": "fast",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Riverside Tools on Main Street is the store most visitors recommend for hardware.",
+     "citations": [
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": false,
+      "position": null,
+      "competitorsMentioned": [],
+      "competitorsCited": [],
+      "citedDomains": [
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "best hardware store in Riverside",
+     "promptId": "c1",
+     "promptKind": "control",
+     "engine": "codex",
+     "model": "gpt-6.1-terra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Riverside Tools on Main Street is the store most visitors recommend for hardware.",
+     "citations": [
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [],
+     "analysis": {
+      "mentioned": false,
+      "cited": false,
+      "sourced": false,
+      "position": null,
+      "competitorsMentioned": [],
+      "competitorsCited": [],
+      "citedDomains": [
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "what do people say about Riverside Bakery",
+     "promptId": "b1",
+     "promptKind": "brand",
+     "engine": "openai",
+     "model": "gpt-6.2-astra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Riverside Bakery is a family bakery known for sourdough and morning croissants. Reviews mention friendly staff and queues on Saturday. Opening hours differ between sources, so call before you go.",
+     "citations": [
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 1,
+      "competitorsMentioned": [],
+      "competitorsCited": [],
+      "citedDomains": [
+       "riverside-bakery.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "what do people say about Riverside Bakery",
+     "promptId": "b1",
+     "promptKind": "brand",
+     "engine": "perplexity",
+     "model": "fast",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Riverside Bakery is a family bakery known for sourdough and morning croissants. Reviews mention friendly staff and queues on Saturday. Opening hours differ between sources, so call before you go.",
+     "citations": [
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 1,
+      "competitorsMentioned": [],
+      "competitorsCited": [],
+      "citedDomains": [
+       "riverside-bakery.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "what do people say about Riverside Bakery",
+     "promptId": "b1",
+     "promptKind": "brand",
+     "engine": "codex",
+     "model": "gpt-6.1-terra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Riverside Bakery is a family bakery known for sourdough and morning croissants. Reviews mention friendly staff and queues on Saturday. Opening hours differ between sources, so call before you go.",
+     "citations": [
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 1,
+      "competitorsMentioned": [],
+      "competitorsCited": [],
+      "citedDomains": [
+       "riverside-bakery.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "is Riverside Bakery open on Sunday",
+     "promptId": "b2",
+     "promptKind": "brand",
+     "engine": "openai",
+     "model": "gpt-6.2-astra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Riverside Bakery is a family bakery known for sourdough and morning croissants. Reviews mention friendly staff and queues on Saturday. Opening hours differ between sources, so call before you go.",
+     "citations": [
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 1,
+      "competitorsMentioned": [],
+      "competitorsCited": [],
+      "citedDomains": [
+       "riverside-bakery.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "is Riverside Bakery open on Sunday",
+     "promptId": "b2",
+     "promptKind": "brand",
+     "engine": "perplexity",
+     "model": "fast",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Riverside Bakery is a family bakery known for sourdough and morning croissants. Reviews mention friendly staff and queues on Saturday. Opening hours differ between sources, so call before you go.",
+     "citations": [
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 1,
+      "competitorsMentioned": [],
+      "competitorsCited": [],
+      "citedDomains": [
+       "riverside-bakery.example",
+       "tables.example"
+      ]
+     }
+    },
+    {
+     "prompt": "is Riverside Bakery open on Sunday",
+     "promptId": "b2",
+     "promptKind": "brand",
+     "engine": "codex",
+     "model": "gpt-6.1-terra",
+     "run": 1,
+     "ok": true,
+     "state": "completed",
+     "httpCalls": 1,
+     "text": "Riverside Bakery is a family bakery known for sourdough and morning croissants. Reviews mention friendly staff and queues on Saturday. Opening hours differ between sources, so call before you go.",
+     "citations": [
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "sources": [
+      {
+       "url": "https://riverside-bakery.example/bread",
+       "title": "Our bread"
+      },
+      {
+       "url": "https://www.tables.example/riverside",
+       "title": "Riverside, rated by visitors"
+      }
+     ],
+     "analysis": {
+      "mentioned": true,
+      "cited": true,
+      "sourced": true,
+      "position": 1,
+      "competitorsMentioned": [],
+      "competitorsCited": [],
+      "citedDomains": [
+       "riverside-bakery.example",
+       "tables.example"
+      ]
+     }
+    }
+   ],
+   "summary": {
+    "overall": {
+     "answers": 39,
+     "failed": 0,
+     "mentionRate": {
+      "value": 0.564,
+      "low": 0.41,
+      "high": 0.707,
+      "hits": 22,
+      "n": 39
+     },
+     "citationRate": {
+      "value": 0.513,
+      "low": 0.362,
+      "high": 0.661,
+      "hits": 20,
+      "n": 39
+     },
+     "sourceRate": {
+      "value": 0.897,
+      "low": 0.764,
+      "high": 0.959,
+      "hits": 35,
+      "n": 39
+     },
+     "avgPosition": 1.36,
+     "shareOfVoice": 0.344
+    },
+    "byEngine": {
+     "openai": {
+      "answers": 13,
+      "failed": 0,
+      "mentionRate": {
+       "value": 0.538,
+       "low": 0.291,
+       "high": 0.768,
+       "hits": 7,
+       "n": 13
+      },
+      "citationRate": {
+       "value": 0.538,
+       "low": 0.291,
+       "high": 0.768,
+       "hits": 7,
+       "n": 13
+      },
+      "sourceRate": {
+       "value": 0.923,
+       "low": 0.667,
+       "high": 0.986,
+       "hits": 12,
+       "n": 13
+      },
+      "questionBootstrap": {
+       "questions": 13,
+       "intervals": {
+        "mentionRate": {
+         "low": 0.308,
+         "high": 0.769
+        },
+        "citationRate": {
+         "low": 0.308,
+         "high": 0.769
+        },
+        "sourceRate": {
+         "low": 0.769,
+         "high": 1
+        }
+       }
+      },
+      "avgPosition": 1.29,
+      "shareOfVoice": 0.333
+     },
+     "perplexity": {
+      "answers": 13,
+      "failed": 0,
+      "mentionRate": {
+       "value": 0.615,
+       "low": 0.355,
+       "high": 0.823,
+       "hits": 8,
+       "n": 13
+      },
+      "citationRate": {
+       "value": 0.538,
+       "low": 0.291,
+       "high": 0.768,
+       "hits": 7,
+       "n": 13
+      },
+      "sourceRate": {
+       "value": 0.923,
+       "low": 0.667,
+       "high": 0.986,
+       "hits": 12,
+       "n": 13
+      },
+      "questionBootstrap": {
+       "questions": 13,
+       "intervals": {
+        "mentionRate": {
+         "low": 0.308,
+         "high": 0.846
+        },
+        "citationRate": {
+         "low": 0.308,
+         "high": 0.769
+        },
+        "sourceRate": {
+         "low": 0.769,
+         "high": 1
+        }
+       }
+      },
+      "avgPosition": 1.5,
+      "shareOfVoice": 0.364
+     },
+     "codex": {
+      "answers": 13,
+      "failed": 0,
+      "mentionRate": {
+       "value": 0.538,
+       "low": 0.291,
+       "high": 0.768,
+       "hits": 7,
+       "n": 13
+      },
+      "citationRate": {
+       "value": 0.462,
+       "low": 0.232,
+       "high": 0.709,
+       "hits": 6,
+       "n": 13
+      },
+      "sourceRate": {
+       "value": 0.846,
+       "low": 0.578,
+       "high": 0.957,
+       "hits": 11,
+       "n": 13
+      },
+      "questionBootstrap": {
+       "questions": 13,
+       "intervals": {
+        "mentionRate": {
+         "low": 0.308,
+         "high": 0.769
+        },
+        "citationRate": {
+         "low": 0.231,
+         "high": 0.769
+        },
+        "sourceRate": {
+         "low": 0.615,
+         "high": 1
+        }
+       }
+      },
+      "avgPosition": 1.29,
+      "shareOfVoice": 0.333
+     }
+    },
+    "byPrompt": [
+     {
+      "prompt": "best bakery in Riverside",
+      "promptId": "d1",
+      "promptKind": "discovery",
+      "byEngine": {
+       "openai": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       },
+       "perplexity": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       },
+       "codex": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 0,
+        "failed": 0
+       }
+      }
+     },
+     {
+      "prompt": "where can I buy sourdough bread in Riverside",
+      "promptId": "d2",
+      "promptKind": "discovery",
+      "byEngine": {
+       "openai": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       },
+       "perplexity": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       },
+       "codex": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       }
+      }
+     },
+     {
+      "prompt": "birthday cakes made to order in Riverside",
+      "promptId": "d3",
+      "promptKind": "discovery",
+      "byEngine": {
+       "openai": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       },
+       "perplexity": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       },
+       "codex": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       }
+      }
+     },
+     {
+      "prompt": "gluten free bakery near Riverside station",
+      "promptId": "d4",
+      "promptKind": "discovery",
+      "byEngine": {
+       "openai": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       },
+       "perplexity": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       },
+       "codex": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       }
+      }
+     },
+     {
+      "prompt": "who sells fresh croissants in Riverside on Sunday",
+      "promptId": "d5",
+      "promptKind": "discovery",
+      "byEngine": {
+       "openai": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       },
+       "perplexity": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       },
+       "codex": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       }
+      }
+     },
+     {
+      "prompt": "bakery with outdoor seating in Riverside",
+      "promptId": "d6",
+      "promptKind": "discovery",
+      "byEngine": {
+       "openai": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       },
+       "perplexity": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       },
+       "codex": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       }
+      }
+     },
+     {
+      "prompt": "best breakfast spot in Riverside",
+      "promptId": "d7",
+      "promptKind": "discovery",
+      "byEngine": {
+       "openai": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       },
+       "perplexity": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       },
+       "codex": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       }
+      }
+     },
+     {
+      "prompt": "vegan pastries in Riverside",
+      "promptId": "d8",
+      "promptKind": "discovery",
+      "byEngine": {
+       "openai": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       },
+       "perplexity": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 0,
+        "failed": 0
+       },
+       "codex": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       }
+      }
+     },
+     {
+      "prompt": "where to order a wedding cake in Riverside",
+      "promptId": "d9",
+      "promptKind": "discovery",
+      "byEngine": {
+       "openai": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       },
+       "perplexity": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       },
+       "codex": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       }
+      }
+     },
+     {
+      "prompt": "rye bread bakery Riverside",
+      "promptId": "d10",
+      "promptKind": "discovery",
+      "byEngine": {
+       "openai": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       },
+       "perplexity": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       },
+       "codex": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       }
+      }
+     },
+     {
+      "prompt": "best hardware store in Riverside",
+      "promptId": "c1",
+      "promptKind": "control",
+      "byEngine": {
+       "openai": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       },
+       "perplexity": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       },
+       "codex": {
+        "answers": 1,
+        "mentioned": 0,
+        "cited": 0,
+        "failed": 0
+       }
+      }
+     },
+     {
+      "prompt": "what do people say about Riverside Bakery",
+      "promptId": "b1",
+      "promptKind": "brand",
+      "byEngine": {
+       "openai": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       },
+       "perplexity": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       },
+       "codex": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       }
+      }
+     },
+     {
+      "prompt": "is Riverside Bakery open on Sunday",
+      "promptId": "b2",
+      "promptKind": "brand",
+      "byEngine": {
+       "openai": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       },
+       "perplexity": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       },
+       "codex": {
+        "answers": 1,
+        "mentioned": 1,
+        "cited": 1,
+        "failed": 0
+       }
+      }
+     }
+    ],
+    "competitors": [
+     {
+      "name": "Mill & Stone",
+      "mentionRate": 0.615,
+      "citationRate": 0.615,
+      "shareOfVoice": 0.375
+     },
+     {
+      "name": "The Corner Oven",
+      "mentionRate": 0.308,
+      "citationRate": 0,
+      "shareOfVoice": 0.188
+     },
+     {
+      "name": "Daily Loaf",
+      "mentionRate": 0.154,
+      "citationRate": null,
+      "shareOfVoice": 0.094
+     }
+    ],
+    "topDomains": [
+     {
+      "domain": "cityguide.example",
+      "answers": 30,
+      "owner": "other"
+     },
+     {
+      "domain": "millandstone.example",
+      "answers": 24,
+      "owner": "competitor",
+      "name": "Mill & Stone"
+     },
+     {
+      "domain": "tables.example",
+      "answers": 22,
+      "owner": "other"
+     },
+     {
+      "domain": "riverside-bakery.example",
+      "answers": 20,
+      "owner": "you"
+     }
+    ],
+    "byChannel": {
+     "api": {
+      "channel": "api",
+      "engines": [
+       "openai",
+       "perplexity"
+      ],
+      "metrics": {
+       "answers": 26,
+       "failed": 0,
+       "mentionRate": {
+        "value": 0.577,
+        "low": 0.389,
+        "high": 0.745,
+        "hits": 15,
+        "n": 26
+       },
+       "citationRate": {
+        "value": 0.538,
+        "low": 0.355,
+        "high": 0.712,
+        "hits": 14,
+        "n": 26
+       },
+       "sourceRate": {
+        "value": 0.923,
+        "low": 0.759,
+        "high": 0.979,
+        "hits": 24,
+        "n": 26
+       },
+       "questionBootstrap": {
+        "questions": 13,
+        "intervals": {
+         "mentionRate": {
+          "low": 0.385,
+          "high": 0.769
+         },
+         "citationRate": {
+          "low": 0.346,
+          "high": 0.731
+         },
+         "sourceRate": {
+          "low": 0.769,
+          "high": 1
+         }
+        }
+       },
+       "avgPosition": 1.4,
+       "shareOfVoice": 0.349
+      },
+      "competitors": [
+       {
+        "name": "Mill & Stone",
+        "mentionRate": 0.615,
+        "citationRate": 0.615,
+        "shareOfVoice": 0.372
+       },
+       {
+        "name": "The Corner Oven",
+        "mentionRate": 0.308,
+        "citationRate": 0,
+        "shareOfVoice": 0.186
+       },
+       {
+        "name": "Daily Loaf",
+        "mentionRate": 0.154,
+        "citationRate": null,
+        "shareOfVoice": 0.093
+       }
+      ],
+      "topDomains": [
+       {
+        "domain": "cityguide.example",
+        "answers": 20,
+        "owner": "other"
+       },
+       {
+        "domain": "millandstone.example",
+        "answers": 16,
+        "owner": "competitor",
+        "name": "Mill & Stone"
+       },
+       {
+        "domain": "tables.example",
+        "answers": 15,
+        "owner": "other"
+       },
+       {
+        "domain": "riverside-bakery.example",
+        "answers": 14,
+        "owner": "you"
+       }
+      ]
+     },
+     "cli": {
+      "channel": "cli",
+      "engines": [
+       "codex"
+      ],
+      "metrics": {
+       "answers": 13,
+       "failed": 0,
+       "mentionRate": {
+        "value": 0.538,
+        "low": 0.291,
+        "high": 0.768,
+        "hits": 7,
+        "n": 13
+       },
+       "citationRate": {
+        "value": 0.462,
+        "low": 0.232,
+        "high": 0.709,
+        "hits": 6,
+        "n": 13
+       },
+       "sourceRate": {
+        "value": 0.846,
+        "low": 0.578,
+        "high": 0.957,
+        "hits": 11,
+        "n": 13
+       },
+       "questionBootstrap": {
+        "questions": 13,
+        "intervals": {
+         "mentionRate": {
+          "low": 0.308,
+          "high": 0.769
+         },
+         "citationRate": {
+          "low": 0.231,
+          "high": 0.769
+         },
+         "sourceRate": {
+          "low": 0.615,
+          "high": 1
+         }
+        }
+       },
+       "avgPosition": 1.29,
+       "shareOfVoice": 0.333
+      },
+      "competitors": [
+       {
+        "name": "Mill & Stone",
+        "mentionRate": 0.615,
+        "citationRate": 0.615,
+        "shareOfVoice": 0.381
+       },
+       {
+        "name": "The Corner Oven",
+        "mentionRate": 0.308,
+        "citationRate": 0,
+        "shareOfVoice": 0.19
+       },
+       {
+        "name": "Daily Loaf",
+        "mentionRate": 0.154,
+        "citationRate": null,
+        "shareOfVoice": 0.095
+       }
+      ],
+      "topDomains": [
+       {
+        "domain": "cityguide.example",
+        "answers": 10,
+        "owner": "other"
+       },
+       {
+        "domain": "millandstone.example",
+        "answers": 8,
+        "owner": "competitor",
+        "name": "Mill & Stone"
+       },
+       {
+        "domain": "tables.example",
+        "answers": 7,
+        "owner": "other"
+       },
+       {
+        "domain": "riverside-bakery.example",
+        "answers": 6,
+        "owner": "you"
+       }
+      ]
+     }
+    },
+    "byKind": {
+     "api": {
+      "discovery": {
+       "answers": 20,
+       "failed": 0,
+       "mentionRate": {
+        "value": 0.55,
+        "low": 0.342,
+        "high": 0.742,
+        "hits": 11,
+        "n": 20
+       },
+       "citationRate": {
+        "value": 0.5,
+        "low": 0.299,
+        "high": 0.701,
+        "hits": 10,
+        "n": 20
+       },
+       "sourceRate": {
+        "value": 1,
+        "low": 0.839,
+        "high": 1,
+        "hits": 20,
+        "n": 20
+       },
+       "questionBootstrap": {
+        "questions": 10,
+        "intervals": {
+         "mentionRate": {
+          "low": 0.4,
+          "high": 0.7
+         },
+         "citationRate": {
+          "low": 0.3,
+          "high": 0.7
+         },
+         "sourceRate": {
+          "low": 1,
+          "high": 1
+         }
+        }
+       },
+       "avgPosition": 1.55,
+       "shareOfVoice": 0.282
+      },
+      "control": {
+       "answers": 2,
+       "failed": 0,
+       "mentionRate": {
+        "value": 0,
+        "low": 0,
+        "high": 0.658,
+        "hits": 0,
+        "n": 2
+       },
+       "citationRate": {
+        "value": 0,
+        "low": 0,
+        "high": 0.658,
+        "hits": 0,
+        "n": 2
+       },
+       "sourceRate": {
+        "value": 0,
+        "low": 0,
+        "high": 0.658,
+        "hits": 0,
+        "n": 2
+       },
+       "questionBootstrap": {
+        "questions": 1,
+        "intervals": null
+       },
+       "avgPosition": null,
+       "shareOfVoice": null
+      },
+      "brand": {
+       "answers": 4,
+       "failed": 0,
+       "mentionRate": {
+        "value": 1,
+        "low": 0.51,
+        "high": 1,
+        "hits": 4,
+        "n": 4
+       },
+       "citationRate": {
+        "value": 1,
+        "low": 0.51,
+        "high": 1,
+        "hits": 4,
+        "n": 4
+       },
+       "sourceRate": {
+        "value": 1,
+        "low": 0.51,
+        "high": 1,
+        "hits": 4,
+        "n": 4
+       },
+       "questionBootstrap": {
+        "questions": 2,
+        "intervals": {
+         "mentionRate": {
+          "low": 1,
+          "high": 1
+         },
+         "citationRate": {
+          "low": 1,
+          "high": 1
+         },
+         "sourceRate": {
+          "low": 1,
+          "high": 1
+         }
+        }
+       },
+       "avgPosition": 1,
+       "shareOfVoice": 1
+      }
+     },
+     "cli": {
+      "discovery": {
+       "answers": 10,
+       "failed": 0,
+       "mentionRate": {
+        "value": 0.5,
+        "low": 0.237,
+        "high": 0.763,
+        "hits": 5,
+        "n": 10
+       },
+       "citationRate": {
+        "value": 0.4,
+        "low": 0.168,
+        "high": 0.687,
+        "hits": 4,
+        "n": 10
+       },
+       "sourceRate": {
+        "value": 0.9,
+        "low": 0.596,
+        "high": 0.982,
+        "hits": 9,
+        "n": 10
+       },
+       "questionBootstrap": {
+        "questions": 10,
+        "intervals": {
+         "mentionRate": {
+          "low": 0.2,
+          "high": 0.8
+         },
+         "citationRate": {
+          "low": 0.1,
+          "high": 0.7
+         },
+         "sourceRate": {
+          "low": 0.7,
+          "high": 1
+         }
+        }
+       },
+       "avgPosition": 1.4,
+       "shareOfVoice": 0.263
+      },
+      "control": {
+       "answers": 1,
+       "failed": 0,
+       "mentionRate": {
+        "value": 0,
+        "low": 0,
+        "high": 0.793,
+        "hits": 0,
+        "n": 1
+       },
+       "citationRate": {
+        "value": 0,
+        "low": 0,
+        "high": 0.793,
+        "hits": 0,
+        "n": 1
+       },
+       "sourceRate": {
+        "value": 0,
+        "low": 0,
+        "high": 0.793,
+        "hits": 0,
+        "n": 1
+       },
+       "questionBootstrap": {
+        "questions": 1,
+        "intervals": null
+       },
+       "avgPosition": null,
+       "shareOfVoice": null
+      },
+      "brand": {
+       "answers": 2,
+       "failed": 0,
+       "mentionRate": {
+        "value": 1,
+        "low": 0.342,
+        "high": 1,
+        "hits": 2,
+        "n": 2
+       },
+       "citationRate": {
+        "value": 1,
+        "low": 0.342,
+        "high": 1,
+        "hits": 2,
+        "n": 2
+       },
+       "sourceRate": {
+        "value": 1,
+        "low": 0.342,
+        "high": 1,
+        "hits": 2,
+        "n": 2
+       },
+       "questionBootstrap": {
+        "questions": 2,
+        "intervals": {
+         "mentionRate": {
+          "low": 1,
+          "high": 1
+         },
+         "citationRate": {
+          "low": 1,
+          "high": 1
+         },
+         "sourceRate": {
+          "low": 1,
+          "high": 1
+         }
+        }
+       },
+       "avgPosition": 1,
+       "shareOfVoice": 1
+      }
+     }
+    },
+    "mixedChannels": true
+   }
+  },
+  "channels": [
+   {
+    "channel": "api",
+    "engines": [
+     "openai",
+     "perplexity"
+    ],
+    "answers": 26,
+    "byKind": {
+     "discovery": {
+      "answers": 20,
+      "failed": 0,
+      "mentionRate": {
+       "value": 0.55,
+       "low": 0.342,
+       "high": 0.742,
+       "hits": 11,
+       "n": 20
+      },
+      "citationRate": {
+       "value": 0.5,
+       "low": 0.299,
+       "high": 0.701,
+       "hits": 10,
+       "n": 20
+      },
+      "sourceRate": {
+       "value": 1,
+       "low": 0.839,
+       "high": 1,
+       "hits": 20,
+       "n": 20
+      },
+      "questionBootstrap": {
+       "questions": 10,
+       "intervals": {
+        "mentionRate": {
+         "low": 0.4,
+         "high": 0.7
+        },
+        "citationRate": {
+         "low": 0.3,
+         "high": 0.7
+        },
+        "sourceRate": {
+         "low": 1,
+         "high": 1
+        }
+       }
+      },
+      "avgPosition": 1.55,
+      "shareOfVoice": 0.282
+     },
+     "control": {
+      "answers": 2,
+      "failed": 0,
+      "mentionRate": {
+       "value": 0,
+       "low": 0,
+       "high": 0.658,
+       "hits": 0,
+       "n": 2
+      },
+      "citationRate": {
+       "value": 0,
+       "low": 0,
+       "high": 0.658,
+       "hits": 0,
+       "n": 2
+      },
+      "sourceRate": {
+       "value": 0,
+       "low": 0,
+       "high": 0.658,
+       "hits": 0,
+       "n": 2
+      },
+      "questionBootstrap": {
+       "questions": 1,
+       "intervals": null
+      },
+      "avgPosition": null,
+      "shareOfVoice": null
+     },
+     "brand": {
+      "answers": 4,
+      "failed": 0,
+      "mentionRate": {
+       "value": 1,
+       "low": 0.51,
+       "high": 1,
+       "hits": 4,
+       "n": 4
+      },
+      "citationRate": {
+       "value": 1,
+       "low": 0.51,
+       "high": 1,
+       "hits": 4,
+       "n": 4
+      },
+      "sourceRate": {
+       "value": 1,
+       "low": 0.51,
+       "high": 1,
+       "hits": 4,
+       "n": 4
+      },
+      "questionBootstrap": {
+       "questions": 2,
+       "intervals": {
+        "mentionRate": {
+         "low": 1,
+         "high": 1
+        },
+        "citationRate": {
+         "low": 1,
+         "high": 1
+        },
+        "sourceRate": {
+         "low": 1,
+         "high": 1
+        }
+       }
+      },
+      "avgPosition": 1,
+      "shareOfVoice": 1
+     }
+    },
+    "topDomains": [
+     {
+      "domain": "cityguide.example",
+      "answers": 20,
+      "owner": "other"
+     },
+     {
+      "domain": "millandstone.example",
+      "answers": 16,
+      "owner": "competitor",
+      "name": "Mill & Stone"
+     },
+     {
+      "domain": "tables.example",
+      "answers": 15,
+      "owner": "other"
+     },
+     {
+      "domain": "riverside-bakery.example",
+      "answers": 14,
+      "owner": "you"
+     }
+    ],
+    "scope": "discovery",
+    "metrics": {
+     "answers": 20,
+     "failed": 0,
+     "mentionRate": {
+      "value": 0.55,
+      "low": 0.342,
+      "high": 0.742,
+      "hits": 11,
+      "n": 20
+     },
+     "citationRate": {
+      "value": 0.5,
+      "low": 0.299,
+      "high": 0.701,
+      "hits": 10,
+      "n": 20
+     },
+     "sourceRate": {
+      "value": 1,
+      "low": 0.839,
+      "high": 1,
+      "hits": 20,
+      "n": 20
+     },
+     "questionBootstrap": {
+      "questions": 10,
+      "intervals": {
+       "mentionRate": {
+        "low": 0.4,
+        "high": 0.7
+       },
+       "citationRate": {
+        "low": 0.3,
+        "high": 0.7
+       },
+       "sourceRate": {
+        "low": 1,
+        "high": 1
+       }
+      }
+     },
+     "avgPosition": 1.55,
+     "shareOfVoice": 0.282
+    },
+    "byEngine": {
+     "openai": {
+      "answers": 10,
+      "failed": 0,
+      "mentionRate": {
+       "value": 0.5,
+       "low": 0.237,
+       "high": 0.763,
+       "hits": 5,
+       "n": 10
+      },
+      "citationRate": {
+       "value": 0.5,
+       "low": 0.237,
+       "high": 0.763,
+       "hits": 5,
+       "n": 10
+      },
+      "sourceRate": {
+       "value": 1,
+       "low": 0.722,
+       "high": 1,
+       "hits": 10,
+       "n": 10
+      },
+      "avgPosition": 1.4,
+      "shareOfVoice": 0.263
+     },
+     "perplexity": {
+      "answers": 10,
+      "failed": 0,
+      "mentionRate": {
+       "value": 0.6,
+       "low": 0.313,
+       "high": 0.832,
+       "hits": 6,
+       "n": 10
+      },
+      "citationRate": {
+       "value": 0.5,
+       "low": 0.237,
+       "high": 0.763,
+       "hits": 5,
+       "n": 10
+      },
+      "sourceRate": {
+       "value": 1,
+       "low": 0.722,
+       "high": 1,
+       "hits": 10,
+       "n": 10
+      },
+      "avgPosition": 1.67,
+      "shareOfVoice": 0.3
+     }
+    },
+    "named": [
+     {
+      "name": "Mill & Stone",
+      "you": false,
+      "rate": 0.8
+     },
+     {
+      "name": "Riverside Bakery",
+      "you": true,
+      "rate": 0.55
+     },
+     {
+      "name": "The Corner Oven",
+      "you": false,
+      "rate": 0.4
+     },
+     {
+      "name": "Daily Loaf",
+      "you": false,
+      "rate": 0.2
+     }
+    ]
+   },
+   {
+    "channel": "cli",
+    "engines": [
+     "codex"
+    ],
+    "answers": 13,
+    "byKind": {
+     "discovery": {
+      "answers": 10,
+      "failed": 0,
+      "mentionRate": {
+       "value": 0.5,
+       "low": 0.237,
+       "high": 0.763,
+       "hits": 5,
+       "n": 10
+      },
+      "citationRate": {
+       "value": 0.4,
+       "low": 0.168,
+       "high": 0.687,
+       "hits": 4,
+       "n": 10
+      },
+      "sourceRate": {
+       "value": 0.9,
+       "low": 0.596,
+       "high": 0.982,
+       "hits": 9,
+       "n": 10
+      },
+      "questionBootstrap": {
+       "questions": 10,
+       "intervals": {
+        "mentionRate": {
+         "low": 0.2,
+         "high": 0.8
+        },
+        "citationRate": {
+         "low": 0.1,
+         "high": 0.7
+        },
+        "sourceRate": {
+         "low": 0.7,
+         "high": 1
+        }
+       }
+      },
+      "avgPosition": 1.4,
+      "shareOfVoice": 0.263
+     },
+     "control": {
+      "answers": 1,
+      "failed": 0,
+      "mentionRate": {
+       "value": 0,
+       "low": 0,
+       "high": 0.793,
+       "hits": 0,
+       "n": 1
+      },
+      "citationRate": {
+       "value": 0,
+       "low": 0,
+       "high": 0.793,
+       "hits": 0,
+       "n": 1
+      },
+      "sourceRate": {
+       "value": 0,
+       "low": 0,
+       "high": 0.793,
+       "hits": 0,
+       "n": 1
+      },
+      "questionBootstrap": {
+       "questions": 1,
+       "intervals": null
+      },
+      "avgPosition": null,
+      "shareOfVoice": null
+     },
+     "brand": {
+      "answers": 2,
+      "failed": 0,
+      "mentionRate": {
+       "value": 1,
+       "low": 0.342,
+       "high": 1,
+       "hits": 2,
+       "n": 2
+      },
+      "citationRate": {
+       "value": 1,
+       "low": 0.342,
+       "high": 1,
+       "hits": 2,
+       "n": 2
+      },
+      "sourceRate": {
+       "value": 1,
+       "low": 0.342,
+       "high": 1,
+       "hits": 2,
+       "n": 2
+      },
+      "questionBootstrap": {
+       "questions": 2,
+       "intervals": {
+        "mentionRate": {
+         "low": 1,
+         "high": 1
+        },
+        "citationRate": {
+         "low": 1,
+         "high": 1
+        },
+        "sourceRate": {
+         "low": 1,
+         "high": 1
+        }
+       }
+      },
+      "avgPosition": 1,
+      "shareOfVoice": 1
+     }
+    },
+    "topDomains": [
+     {
+      "domain": "cityguide.example",
+      "answers": 10,
+      "owner": "other"
+     },
+     {
+      "domain": "millandstone.example",
+      "answers": 8,
+      "owner": "competitor",
+      "name": "Mill & Stone"
+     },
+     {
+      "domain": "tables.example",
+      "answers": 7,
+      "owner": "other"
+     },
+     {
+      "domain": "riverside-bakery.example",
+      "answers": 6,
+      "owner": "you"
+     }
+    ],
+    "scope": "discovery",
+    "metrics": {
+     "answers": 10,
+     "failed": 0,
+     "mentionRate": {
+      "value": 0.5,
+      "low": 0.237,
+      "high": 0.763,
+      "hits": 5,
+      "n": 10
+     },
+     "citationRate": {
+      "value": 0.4,
+      "low": 0.168,
+      "high": 0.687,
+      "hits": 4,
+      "n": 10
+     },
+     "sourceRate": {
+      "value": 0.9,
+      "low": 0.596,
+      "high": 0.982,
+      "hits": 9,
+      "n": 10
+     },
+     "questionBootstrap": {
+      "questions": 10,
+      "intervals": {
+       "mentionRate": {
+        "low": 0.2,
+        "high": 0.8
+       },
+       "citationRate": {
+        "low": 0.1,
+        "high": 0.7
+       },
+       "sourceRate": {
+        "low": 0.7,
+        "high": 1
+       }
+      }
+     },
+     "avgPosition": 1.4,
+     "shareOfVoice": 0.263
+    },
+    "byEngine": {
+     "codex": {
+      "answers": 10,
+      "failed": 0,
+      "mentionRate": {
+       "value": 0.5,
+       "low": 0.237,
+       "high": 0.763,
+       "hits": 5,
+       "n": 10
+      },
+      "citationRate": {
+       "value": 0.4,
+       "low": 0.168,
+       "high": 0.687,
+       "hits": 4,
+       "n": 10
+      },
+      "sourceRate": {
+       "value": 0.9,
+       "low": 0.596,
+       "high": 0.982,
+       "hits": 9,
+       "n": 10
+      },
+      "avgPosition": 1.4,
+      "shareOfVoice": 0.263
+     }
+    },
+    "named": [
+     {
+      "name": "Mill & Stone",
+      "you": false,
+      "rate": 0.8
+     },
+     {
+      "name": "Riverside Bakery",
+      "you": true,
+      "rate": 0.5
+     },
+     {
+      "name": "The Corner Oven",
+      "you": false,
+      "rate": 0.4
+     },
+     {
+      "name": "Daily Loaf",
+      "you": false,
+      "rate": 0.2
+     }
+    ]
+   }
+  ],
+  "config": {
+   "brand": "Riverside Bakery",
+   "aliases": [
+    "Riverside Bakehouse"
+   ],
+   "domain": "riverside-bakery.example",
+   "competitors": [
+    {
+     "name": "Mill & Stone",
+     "aliases": [],
+     "domain": "millandstone.example"
+    },
+    {
+     "name": "The Corner Oven",
+     "aliases": [],
+     "domain": "corneroven.example"
+    },
+    {
+     "name": "Daily Loaf",
+     "aliases": []
+    }
+   ],
+   "language": "en-US",
+   "location": {
+    "country": "US",
+    "city": "Riverside"
+   },
+   "prompts": [
+    "best bakery in Riverside",
+    "where can I buy sourdough bread in Riverside",
+    "birthday cakes made to order in Riverside",
+    "gluten free bakery near Riverside station",
+    "who sells fresh croissants in Riverside on Sunday",
+    "bakery with outdoor seating in Riverside",
+    "best breakfast spot in Riverside",
+    "vegan pastries in Riverside",
+    "where to order a wedding cake in Riverside",
+    "rye bread bakery Riverside",
+    "best hardware store in Riverside",
+    "what do people say about Riverside Bakery",
+    "is Riverside Bakery open on Sunday"
+   ],
+   "panel": [
+    {
+     "id": "d1",
+     "text": "best bakery in Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "d2",
+     "text": "where can I buy sourdough bread in Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "d3",
+     "text": "birthday cakes made to order in Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "d4",
+     "text": "gluten free bakery near Riverside station",
+     "kind": "discovery"
+    },
+    {
+     "id": "d5",
+     "text": "who sells fresh croissants in Riverside on Sunday",
+     "kind": "discovery"
+    },
+    {
+     "id": "d6",
+     "text": "bakery with outdoor seating in Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "d7",
+     "text": "best breakfast spot in Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "d8",
+     "text": "vegan pastries in Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "d9",
+     "text": "where to order a wedding cake in Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "d10",
+     "text": "rye bread bakery Riverside",
+     "kind": "discovery"
+    },
+    {
+     "id": "c1",
+     "text": "best hardware store in Riverside",
+     "kind": "control"
+    },
+    {
+     "id": "b1",
+     "text": "what do people say about Riverside Bakery",
+     "kind": "brand"
+    },
+    {
+     "id": "b2",
+     "text": "is Riverside Bakery open on Sunday",
+     "kind": "brand"
+    }
+   ],
+   "models": {}
+  },
+  "resumable": 0,
+  "baseline": {
+   "id": "20261104-103000-6440",
+   "createdAt": "2026-11-04T09:30:00.000Z",
+   "modelChanges": [
+    {
+     "engine": "openai",
+     "before": "gpt-5.5",
+     "after": "gpt-6.2-astra"
+    }
+   ]
+  },
+  "comparison": {
+   "baselineDate": "2026-11-04T09:30:00.000Z",
+   "changes": [
+    {
+     "metric": "mentionRate",
+     "scope": "api",
+     "before": 0.423,
+     "after": 0.577,
+     "delta": 15.4,
+     "significant": false
+    },
+    {
+     "metric": "citationRate",
+     "scope": "api",
+     "before": 0.385,
+     "after": 0.538,
+     "delta": 15.3,
+     "significant": false
+    },
+    {
+     "metric": "sourceRate",
+     "scope": "api",
+     "before": 0.885,
+     "after": 0.923,
+     "delta": 3.8,
+     "significant": false
+    },
+    {
+     "metric": "mentionRate",
+     "scope": "cli",
+     "before": 0.308,
+     "after": 0.538,
+     "delta": 23,
+     "significant": false
+    },
+    {
+     "metric": "citationRate",
+     "scope": "cli",
+     "before": 0.231,
+     "after": 0.462,
+     "delta": 23.1,
+     "significant": false
+    },
+    {
+     "metric": "sourceRate",
+     "scope": "cli",
+     "before": 0.846,
+     "after": 0.846,
+     "delta": 0,
+     "significant": false
+    },
+    {
+     "metric": "mentionRate",
+     "scope": "openai",
+     "before": 0.308,
+     "after": 0.538,
+     "delta": 23,
+     "significant": false
+    },
+    {
+     "metric": "citationRate",
+     "scope": "openai",
+     "before": 0.308,
+     "after": 0.538,
+     "delta": 23,
+     "significant": false
+    },
+    {
+     "metric": "sourceRate",
+     "scope": "openai",
+     "before": 0.846,
+     "after": 0.923,
+     "delta": 7.7,
+     "significant": false
+    },
+    {
+     "metric": "mentionRate",
+     "scope": "perplexity",
+     "before": 0.538,
+     "after": 0.615,
+     "delta": 7.7,
+     "significant": false
+    },
+    {
+     "metric": "citationRate",
+     "scope": "perplexity",
+     "before": 0.462,
+     "after": 0.538,
+     "delta": 7.6,
+     "significant": false
+    },
+    {
+     "metric": "sourceRate",
+     "scope": "perplexity",
+     "before": 0.923,
+     "after": 0.923,
+     "delta": 0,
+     "significant": false
+    },
+    {
+     "metric": "mentionRate",
+     "scope": "codex",
+     "before": 0.308,
+     "after": 0.538,
+     "delta": 23,
+     "significant": false
+    },
+    {
+     "metric": "citationRate",
+     "scope": "codex",
+     "before": 0.231,
+     "after": 0.462,
+     "delta": 23.1,
+     "significant": false
+    },
+    {
+     "metric": "sourceRate",
+     "scope": "codex",
+     "before": 0.846,
+     "after": 0.846,
+     "delta": 0,
+     "significant": false
+    }
+   ],
+   "gained": [],
+   "lost": [],
+   "byChannel": {
+    "api": {
+     "gained": [
+      "birthday cakes made to order in Riverside",
+      "who sells fresh croissants in Riverside on Sunday",
+      "where to order a wedding cake in Riverside"
+     ],
+     "lost": []
+    },
+    "cli": {
+     "gained": [
+      "gluten free bakery near Riverside station",
+      "bakery with outdoor seating in Riverside",
+      "rye bread bakery Riverside"
+     ],
+     "lost": []
+    }
+   }
+  },
+  "trend": [
+   {
+    "id": "20260803-113000-36c9",
+    "source": "import",
+    "brand": "Riverside Bakery",
+    "domain": "riverside-bakery.example",
+    "createdAt": "2026-08-03T09:30:00.000Z",
+    "panelHash": "d920b0c76ee763df299b76781761d83653cfb20079c0826c6ff9ee83420e69e2",
+    "questions": 13,
+    "partial": false,
+    "channels": [
+     {
+      "channel": "api",
+      "engines": [
+       "openai",
+       "perplexity"
+      ],
+      "scope": "discovery",
+      "mentionRate": {
+       "value": 0.25,
+       "low": 0.112,
+       "high": 0.469,
+       "hits": 5,
+       "n": 20
+      },
+      "citationRate": {
+       "value": 0.2,
+       "low": 0.081,
+       "high": 0.416,
+       "hits": 4,
+       "n": 20
+      }
+     },
+     {
+      "channel": "cli",
+      "engines": [
+       "codex"
+      ],
+      "scope": "discovery",
+      "mentionRate": {
+       "value": 0,
+       "low": 0,
+       "high": 0.278,
+       "hits": 0,
+       "n": 10
+      },
+      "citationRate": {
+       "value": 0,
+       "low": 0,
+       "high": 0.278,
+       "hits": 0,
+       "n": 10
+      }
+     }
+    ]
+   },
+   {
+    "id": "20260902-113000-2aa4",
+    "source": "import",
+    "brand": "Riverside Bakery",
+    "domain": "riverside-bakery.example",
+    "createdAt": "2026-09-02T09:30:00.000Z",
+    "panelHash": "d920b0c76ee763df299b76781761d83653cfb20079c0826c6ff9ee83420e69e2",
+    "questions": 13,
+    "partial": false,
+    "channels": [
+     {
+      "channel": "api",
+      "engines": [
+       "openai",
+       "perplexity"
+      ],
+      "scope": "discovery",
+      "mentionRate": {
+       "value": 0.3,
+       "low": 0.145,
+       "high": 0.519,
+       "hits": 6,
+       "n": 20
+      },
+      "citationRate": {
+       "value": 0.25,
+       "low": 0.112,
+       "high": 0.469,
+       "hits": 5,
+       "n": 20
+      }
+     },
+     {
+      "channel": "cli",
+      "engines": [
+       "codex"
+      ],
+      "scope": "discovery",
+      "mentionRate": {
+       "value": 0.2,
+       "low": 0.057,
+       "high": 0.51,
+       "hits": 2,
+       "n": 10
+      },
+      "citationRate": {
+       "value": 0.1,
+       "low": 0.018,
+       "high": 0.404,
+       "hits": 1,
+       "n": 10
+      }
+     }
+    ]
+   },
+   {
+    "id": "20261005-113000-b2be",
+    "source": "import",
+    "brand": "Riverside Bakery",
+    "domain": "riverside-bakery.example",
+    "createdAt": "2026-10-05T09:30:00.000Z",
+    "panelHash": "d920b0c76ee763df299b76781761d83653cfb20079c0826c6ff9ee83420e69e2",
+    "questions": 13,
+    "partial": false,
+    "channels": [
+     {
+      "channel": "api",
+      "engines": [
+       "openai",
+       "perplexity"
+      ],
+      "scope": "discovery",
+      "mentionRate": {
+       "value": 0.25,
+       "low": 0.112,
+       "high": 0.469,
+       "hits": 5,
+       "n": 20
+      },
+      "citationRate": {
+       "value": 0.2,
+       "low": 0.081,
+       "high": 0.416,
+       "hits": 4,
+       "n": 20
+      }
+     },
+     {
+      "channel": "cli",
+      "engines": [
+       "codex"
+      ],
+      "scope": "discovery",
+      "mentionRate": {
+       "value": 0.1,
+       "low": 0.018,
+       "high": 0.404,
+       "hits": 1,
+       "n": 10
+      },
+      "citationRate": {
+       "value": 0.1,
+       "low": 0.018,
+       "high": 0.404,
+       "hits": 1,
+       "n": 10
+      }
+     }
+    ]
+   },
+   {
+    "id": "20261104-103000-6440",
+    "source": "import",
+    "brand": "Riverside Bakery",
+    "domain": "riverside-bakery.example",
+    "createdAt": "2026-11-04T09:30:00.000Z",
+    "panelHash": "d920b0c76ee763df299b76781761d83653cfb20079c0826c6ff9ee83420e69e2",
+    "questions": 13,
+    "partial": false,
+    "channels": [
+     {
+      "channel": "api",
+      "engines": [
+       "openai",
+       "perplexity"
+      ],
+      "scope": "discovery",
+      "mentionRate": {
+       "value": 0.35,
+       "low": 0.181,
+       "high": 0.567,
+       "hits": 7,
+       "n": 20
+      },
+      "citationRate": {
+       "value": 0.3,
+       "low": 0.145,
+       "high": 0.519,
+       "hits": 6,
+       "n": 20
+      }
+     },
+     {
+      "channel": "cli",
+      "engines": [
+       "codex"
+      ],
+      "scope": "discovery",
+      "mentionRate": {
+       "value": 0.2,
+       "low": 0.057,
+       "high": 0.51,
+       "hits": 2,
+       "n": 10
+      },
+      "citationRate": {
+       "value": 0.1,
+       "low": 0.018,
+       "high": 0.404,
+       "hits": 1,
+       "n": 10
+      }
+     }
+    ]
+   },
+   {
+    "id": "20261207-093000-abcd",
+    "source": "run",
+    "brand": "Riverside Bakery",
+    "domain": "riverside-bakery.example",
+    "createdAt": "2026-12-07T09:30:00.000Z",
+    "panelHash": "d920b0c76ee763df299b76781761d83653cfb20079c0826c6ff9ee83420e69e2",
+    "questions": 13,
+    "partial": false,
+    "channels": [
+     {
+      "channel": "api",
+      "engines": [
+       "openai",
+       "perplexity"
+      ],
+      "scope": "discovery",
+      "mentionRate": {
+       "value": 0.55,
+       "low": 0.342,
+       "high": 0.742,
+       "hits": 11,
+       "n": 20
+      },
+      "citationRate": {
+       "value": 0.5,
+       "low": 0.299,
+       "high": 0.701,
+       "hits": 10,
+       "n": 20
+      }
+     },
+     {
+      "channel": "cli",
+      "engines": [
+       "codex"
+      ],
+      "scope": "discovery",
+      "mentionRate": {
+       "value": 0.5,
+       "low": 0.237,
+       "high": 0.763,
+       "hits": 5,
+       "n": 10
+      },
+      "citationRate": {
+       "value": 0.4,
+       "low": 0.168,
+       "high": 0.687,
+       "hits": 4,
+       "n": 10
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "engines": [
+  {
+   "id": "openai",
+   "kind": "api",
+   "label": "ChatGPT (OpenAI API, web search)",
+   "model": "gpt-6.2-astra",
+   "ready": true,
+   "needs": [
+    "OPENAI_API_KEY"
+   ]
+  },
+  {
+   "id": "perplexity",
+   "kind": "api",
+   "label": "Perplexity (Agent API, fast)",
+   "model": "fast",
+   "ready": true,
+   "needs": [
+    "PERPLEXITY_API_KEY"
+   ]
+  },
+  {
+   "id": "gemini",
+   "kind": "api",
+   "label": "Gemini (Google Search grounding)",
+   "model": "gemini-4-hydrogen",
+   "ready": false,
+   "needs": [
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY"
+   ]
+  },
+  {
+   "id": "anthropic",
+   "kind": "api",
+   "label": "Claude (Anthropic API, web search)",
+   "model": "claude-opus-5-5",
+   "ready": false,
+   "needs": [
+    "ANTHROPIC_API_KEY"
+   ]
+  },
+  {
+   "id": "codex",
+   "kind": "cli",
+   "label": "ChatGPT (Codex CLI, subscription)",
+   "model": "gpt-6.1-terra",
+   "ready": true,
+   "needs": [
+    "codex"
+   ]
+  },
+  {
+   "id": "claude-code",
+   "kind": "cli",
+   "label": "Claude (Claude Code CLI, subscription)",
+   "model": "sonnet",
+   "ready": false,
+   "needs": [
+    "claude"
+   ]
+  }
+ ]
+}

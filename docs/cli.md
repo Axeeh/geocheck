@@ -114,7 +114,7 @@ apply to the whole current report, independently.
 |---|---|---|
 | `--port <n>` | `4747` | Port; `0` picks a free one |
 | `--no-open` | | Print the URL without opening the browser |
-| `--history-dir <dir>` | `~/.geocheck/history` | Where reports are kept |
+| `--history-dir <dir>` | `~/.geocheck/history` | Where audits and AI visibility measurements are kept |
 
 See [dashboard.md](dashboard.md).
 

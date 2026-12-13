@@ -31,7 +31,10 @@ links, it does not repeat option tables or formulas.
   and HTTP contract). `dashboard/report.ts`, `dual-score.ts` (SEO and GEO
   scores), `advice.ts` (per-rule advice, English and Italian), `server.ts`
   (loopback API, SSE, history in `~/.geocheck/history`), `static-server.ts`,
-  `target.ts` (URL or folder). `web/`: plain HTML/CSS/ES modules, no build
+  `target.ts` (URL or folder). AI visibility section: `dashboard/visibility.ts`
+  (API and storage in `~/.geocheck/history/visibility`, never pruned; calls
+  confirmed by number), `visibility-view.ts` (pure report view), `http.ts`
+  (shared JSON and SSE helpers). `web/`: plain HTML/CSS/ES modules, no build
   step; `web/?mock=1` runs on `web/fixtures/`.
 - **Outcome**: `src/ai-agents.ts` (list of AI user agents and assistant
   referrers used by `logs` and `ga4`; `robots.ts` keeps its own crawler list),
@@ -42,7 +45,8 @@ links, it does not repeat option tables or formulas.
   `detectCliVersion`), `bootstrap.ts` (question-cluster percentile intervals),
   `analyze.ts` (Unicode/IDN matching, Wilson rates,
   `channelSummaries`, comparisons), `store.ts` (atomic resumable `--dir` store, `.lock`,
-  `manifest.json`), `run.ts` (orchestrator, `--max-calls`, resume),
+  `manifest.json`), `run.ts` (orchestrator, `--max-calls`, resume, `signal`),
+  `ready.ts` (can this machine ask an engine),
   `report.ts`.
 - **Tests**: `tests/` (vitest, in-memory fake site in `tests/helpers.ts`, CLI
   tests on a temporary loopback server).

@@ -35,6 +35,11 @@ export interface VisibilityOptions {
   /** Re-run previously failed or interrupted (`error` / `pending`) slots when resuming `--dir`. */
   retryErrors?: boolean;
   now?: () => Date;
+  /**
+   * Stop asking: no new call starts after an abort, calls already sent finish and
+   * are kept. The report covers the answers collected so far.
+   */
+  signal?: AbortSignal;
 }
 
 /** Thrown when not a single answer could be collected: nothing was measured. */
@@ -245,7 +250,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
 
     const tryAcquirePendingCall = async (engine: EngineId): Promise<"acquired" | "cap" | "stopped" | "paused"> => {
       while (true) {
-        if (fatalError) return "stopped";
+        if (fatalError || o.signal?.aborted) return "stopped";
         if (pausedEngines.has(engine)) return "paused";
         if (reservePendingCall()) return "acquired";
         // Wait while another worker's unstarted reservation might still be released before capping this slot.
@@ -283,7 +288,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
     };
 
     async function worker(): Promise<void> {
-      while (!fatalError) {
+      while (!fatalError && !o.signal?.aborted) {
         const index = next++;
         if (index >= jobs.length) break;
         const job = jobs[index];
@@ -410,7 +415,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
                 if (retryStatus === "acquired") {
                   jobCalls++;
                   await sleep(retryDelay * (attempt + 1) ** 2);
-                  if (!fatalError && !pausedEngines.has(job.engine)) {
+                  if (!fatalError && !o.signal?.aborted && !pausedEngines.has(job.engine)) {
                     commitPendingCall();
                     continue;
                   }
@@ -504,6 +509,7 @@ export async function runVisibility(o: VisibilityOptions): Promise<VisibilityRep
       if (counts.rateLimited) reasons.push(`${counts.rateLimited} rate-limited`);
       if (counts.pending) reasons.push(`${counts.pending} pending`);
       if (counts.stoppedByCap) reasons.push(`stopped by --max-calls`);
+      if (o.signal?.aborted) reasons.push("stopped on request");
       const detail = [...new Set(results.map((r) => `${r.engine}: ${r.error}`))].slice(0, 4).join("; ");
       const prefix = reasons.length ? ` (${reasons.join(", ")})` : "";
       throw new NothingMeasuredError(`No engine answered, so nothing was measured${prefix}. ${detail}`.trim());

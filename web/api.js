@@ -25,6 +25,25 @@ async function parseJsonSafe(res) {
   }
 }
 
+/** A JSON request to the local server. Returns { status, data }, throws ApiClientError on any error answer. */
+export async function request(method, path, body) {
+  const res = await fetch(path, {
+    method,
+    cache: "no-store",
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const data = await parseJsonSafe(res);
+  if (!res.ok) {
+    throw new ApiClientError(
+      (data && data.error) || `Request failed (${res.status})`,
+      (data && data.code) || (res.status === 404 ? "not-found" : "internal"),
+      res.status
+    );
+  }
+  return { status: res.status, data };
+}
+
 /* ------------------------------------------------------------------ */
 /* Mock mode store (used only when ?mock=1 is in the URL)             */
 /* ------------------------------------------------------------------ */
@@ -339,8 +358,16 @@ export function subscribeAuditEvents(id, { onProgress, onDone, onError }) {
     };
   }
 
+  return followEvents(`/api/audits/${encodeURIComponent(id)}/events`, id, () => getAudit(id), { onProgress, onDone, onError });
+}
+
+/**
+ * Follows the server-sent events of a run. `check` reads the run itself when the
+ * connection drops, to tell a finished run from a lost server.
+ */
+export function followEvents(url, id, check, { onProgress, onDone, onError }) {
   let closed = false;
-  const source = new EventSource(`/api/audits/${encodeURIComponent(id)}/events`);
+  const source = new EventSource(url);
 
   source.addEventListener("progress", (ev) => {
     if (closed) return;
@@ -379,7 +406,7 @@ export function subscribeAuditEvents(id, { onProgress, onDone, onError }) {
     // Native network disconnect: check whether the run actually finished or failed.
     closed = true;
     source.close();
-    getAudit(id)
+    check()
       .then((result) => {
         if (result.status === "ready") {
           onDone({ id });

@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- AI visibility in the dashboard (`geocheck serve`): write the questions in a
+  form or load a `visibility.json`, confirm the number of calls, follow the
+  answers live, stop and resume. The report shows rates with their intervals,
+  who gets named, the most cited sites and every answer, with API engines and
+  CLI agents apart. Repeated panels get a trend and a comparison with the
+  previous measurement, and JSON reports written by the CLI can be imported.
+- `runVisibility` accepts an `AbortSignal` (`signal`) that stops new calls and
+  keeps the answers already requested.
+
 ### Changed
 
 - Documentation rewritten: the README is now a short overview, with the full
@@ -15,6 +26,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The dashboard's skip link moved to the start page instead of the content.
 - Docs said the SEO and GEO scores scale a page-scoped rule up to its full
   weight. Like the overall score, they scale it from half to twice its
   weight, depending on the share of pages affected.

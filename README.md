@@ -159,6 +159,10 @@ many points it costs, why it matters and how to fix it, with a snippet to
 copy. Tick findings as fixed to see the scores you would get, filter for
 quick wins and compare with the previous run. English and Italian, light and
 dark themes, works offline. The server listens on loopback only.
+
+Its AI visibility section runs the measurement described below from a form:
+write the questions, confirm the number of calls, read who gets named and
+follow the trend over time.
 [docs/dashboard.md](docs/dashboard.md)
 
 ## Measure AI visibility (experimental)
@@ -214,7 +218,7 @@ the steps for an "AI assistants" channel in Google Analytics.
 - [x] Bootstrap intervals clustered by question
 - [ ] Manual answer labels to validate the matching (`label` and `eval`
       commands)
-- [ ] Visibility history in the dashboard
+- [x] Visibility measurements, history and trend in the dashboard
 - [ ] `hreflang` and multi-language checks
 - [ ] Verify AI crawler IPs against the operators' published ranges
 

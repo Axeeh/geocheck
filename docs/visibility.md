@@ -33,7 +33,9 @@ geocheck visibility visibility.json --runs 3 --dir runs/2027-01 --baseline 2026-
 4. Next month, run the same panel with `--baseline` to see what changed and
    whether the change is larger than sampling noise.
 
-All options: [cli.md](cli.md#geocheck-visibility).
+All options: [cli.md](cli.md#geocheck-visibility). Prefer a page to a config
+file? `geocheck serve` has the same measurement under
+[AI visibility](dashboard.md#ai-visibility), with the trend over time.
 
 ### Engines
 

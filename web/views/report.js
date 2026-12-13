@@ -14,7 +14,7 @@ import {
   maxFindingGain,
   totalFindingGain
 } from "../score.js";
-import { el, clear, safeHttpUrl, renderGaugeSvg, iconSvg } from "../dom.js";
+import { el, clear, safeHttpUrl, renderGaugeSvg, iconSvg, downloadJson } from "../dom.js";
 
 const SEVERITY_ORDER = { high: 0, medium: 1, low: 2, info: 3 };
 
@@ -38,18 +38,6 @@ function copyText(text) {
       reject(err);
     }
   });
-}
-
-function downloadJson(report) {
-  const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `geocheck-${report.id || "report"}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function renderReportView(container, reportId, ctx) {
@@ -164,7 +152,7 @@ export function renderReportView(container, reportId, ctx) {
             {
               type: "button",
               className: "btn btn-secondary btn-sm",
-              onClick: () => downloadJson(report)
+              onClick: () => downloadJson(report, `geocheck-${report.id || "report"}.json`)
             },
             iconSvg("download", 16),
             t(lang, "reportExportJson")
@@ -1670,6 +1658,17 @@ export function renderReportView(container, reportId, ctx) {
     if (notesBanner) container.appendChild(notesBanner);
     container.appendChild(simBannerHost);
     container.appendChild(scoreboardHost);
+    if (safeTargetUrl) {
+      container.appendChild(
+        el(
+          "p",
+          { className: "visibility-callout" },
+          t(lang, "visCalloutText"),
+          " ",
+          el("a", { href: `#/visibility?domain=${encodeURIComponent(new URL(safeTargetUrl).hostname)}` }, t(lang, "visCalloutLink"))
+        )
+      );
+    }
     container.appendChild(tabsBar);
     container.appendChild(panelImprove);
     container.appendChild(panelPages);
