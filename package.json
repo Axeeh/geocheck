@@ -1,6 +1,6 @@
 {
   "name": "@axeeh/geocheck",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "How findable is a website on Google and in AI answer engines (ChatGPT, Perplexity, Claude, AI Overviews)? A zero-dependency SEO + GEO audit CLI.",
   "type": "module",
   "bin": {
@@ -61,9 +61,9 @@
   "bugs": "https://github.com/Axeeh/geocheck/issues",
   "packageManager": "pnpm@10.33.2",
   "devDependencies": {
-    "@types/node": "^22.20.4",
-    "tsx": "^4.23.15",
-    "typescript": "^5.9.3",
-    "vitest": "^3.2.7"
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
   }
 }

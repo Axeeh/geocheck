@@ -10,7 +10,7 @@ import { formatText } from "./report/text.js";
 import { formatHtml } from "./report/html.js";
 import { compareAudits, readBaseline } from "./compare.js";
 import { normalizeUrl } from "./target.js";
-import { ga4Command, logsCommand, visibilityCommand } from "./commands.js";
+import { evalCommand, ga4Command, labelCommand, logsCommand, visibilityCommand } from "./commands.js";
 import type { AuditResult, Severity } from "./types.js";
 
 const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
@@ -26,6 +26,9 @@ Usage
   geocheck serve [--port 4747] [--no-open]   Open the interactive dashboard
   geocheck visibility <config.json>          Ask AI engines your customers' questions:
                                              are you named, cited, or someone else?
+  geocheck label <report.json>               Read the answers and say who they name
+  geocheck eval <report.json>                How often the matching agrees with
+                                             your labels
   geocheck logs <access.log...>              AI crawlers, live-answer fetches and
                                              visits from AI assistants in server logs
   geocheck ga4                               GA4 channel for visits from AI assistants
@@ -58,7 +61,8 @@ Dashboard (geocheck serve)
   --no-open                 Do not open the browser
   --history-dir <dir>       Where reports are kept (default: ~/.geocheck/history)
 
-Run geocheck <command> --help for the options of visibility, logs and ga4.
+Run geocheck <command> --help for the options of visibility, label, eval,
+logs and ga4.
 
 Examples
   geocheck serve
@@ -86,6 +90,8 @@ function render(result: AuditResult, format: string, color: boolean): string {
 export async function main(argv: string[]): Promise<number> {
   if (argv[0] === "serve") return serve(argv.slice(1));
   if (argv[0] === "visibility") return visibilityCommand(argv.slice(1), version);
+  if (argv[0] === "label") return labelCommand(argv.slice(1));
+  if (argv[0] === "eval") return evalCommand(argv.slice(1), version);
   if (argv[0] === "logs") return logsCommand(argv.slice(1));
   if (argv[0] === "ga4") return ga4Command(argv.slice(1));
   let args;

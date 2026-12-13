@@ -331,3 +331,99 @@ export interface VisibilityComparison {
   /** Caveats when partial coverage or incompatible channels restricted or suppressed comparisons. */
   warnings?: string[];
 }
+
+/** What a person says about one answer. */
+export interface AnswerLabel {
+  /** Hash of the engine, the question, the run and the answer text. */
+  id: string;
+  engine: EngineId;
+  prompt: string;
+  promptId?: string;
+  run: number;
+  /** Whether the answer names the brand. null: not labelled yet. "unsure": read, and left out of the brand's rates. */
+  mentioned: boolean | "unsure" | null;
+  /** Competitor name to whether the answer names it. null: asked and skipped. A missing name was never asked. Neither counts. */
+  competitors: Record<string, boolean | null>;
+  labeledAt?: string;
+  /** The answer text, only in files written by `geocheck label --template`. */
+  answer?: string;
+}
+
+/** The file `geocheck label` writes. */
+export interface VisibilityLabels {
+  tool: "geocheck";
+  kind: "visibility-labels";
+  schemaVersion: 1;
+  brand: string;
+  domain: string;
+  createdAt: string;
+  updatedAt: string;
+  labels: AnswerLabel[];
+}
+
+/** How the matching compares with the labels, for one name. Rates are null when nothing can be divided. */
+export interface MatchScore {
+  labeled: number;
+  truePositives: number;
+  falsePositives: number;
+  falseNegatives: number;
+  trueNegatives: number;
+  /** Of the answers the matching counted, how many really name it. */
+  precision: Rate | null;
+  /** Of the answers that really name it, how many the matching counted. */
+  recall: Rate | null;
+  agreement: Rate | null;
+  /** Mention rate over the labelled answers, according to the matching and to the labels. */
+  toolRate: Rate | null;
+  labelRate: Rate | null;
+}
+
+export interface LabelDisagreement {
+  id: string;
+  engine: EngineId;
+  prompt: string;
+  run: number;
+  name: string;
+  entity: "brand" | "competitor";
+  /** "false-match": counted, but the label says no. "missed": the label says yes, but not counted. */
+  error: "false-match" | "missed";
+  excerpt: string;
+}
+
+export interface LabelChannelScore {
+  channel: EngineKind;
+  brand: MatchScore;
+  /** The brand score of each engine. */
+  byEngine: Partial<Record<EngineId, MatchScore>>;
+  competitors: (MatchScore & { name: string })[];
+}
+
+/** What `geocheck eval --format json` writes. */
+export interface LabelEvaluation {
+  tool: "geocheck";
+  kind: "visibility-eval";
+  version: string;
+  createdAt: string;
+  /** The brand the labels are about. */
+  brand: string;
+  domain: string;
+  reportDate: string;
+  reportVersion: string;
+  /** "report": the verdicts saved in the report. "config": the answers matched again with a config. */
+  matching: "report" | "config";
+  /** The brand name in the config, which may differ from `brand` when other names are being tried. */
+  configBrand?: string;
+  counts: {
+    /** Measured answers in the report. */
+    answers: number;
+    labeled: number;
+    unsure: number;
+    /** Labels of answers that are not in this report. */
+    unmatched: number;
+  };
+  /** Labelled competitors the config does not have, under that exact name: they could not be compared. */
+  ignoredNames: string[];
+  /** One entry per channel with labelled answers, never pooled. */
+  channels: LabelChannelScore[];
+  disagreements: LabelDisagreement[];
+}

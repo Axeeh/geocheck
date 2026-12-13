@@ -293,6 +293,48 @@ Anthropic `pause_turn`) included, but not local CLI `--version` probes.
 If a run crashed without removing `.lock`, check that the PID recorded in it
 has exited before deleting the file by hand.
 
+### Checking the matching by hand
+
+Mentions are found by matching text, and text can mislead. `geocheck label`
+shows the saved answers one at a time and asks who each one really names;
+`geocheck eval` compares your labels with what the matching counted. Neither
+calls an AI engine, so both are free to repeat.
+
+```bash
+geocheck label 2026-12.json                              # y, n, u (unsure), s, b, q
+geocheck eval 2026-12.json
+geocheck eval 2026-12.json --config visibility-v2.json   # try other names and aliases
+```
+
+The report is one saved with `--format json`, or downloaded from the
+dashboard. Labels go to `2026-12.labels.json`, saved after every answer, so
+you can stop and go on later. The verdict of the matching is never shown
+while you label. Answers come in a fixed shuffled order, so the first ones
+are a fair sample of the rest, unless you skip answers because they are
+hard: use `u` (unsure) for those, and the result says how many there were. An
+unsure answer is left out of your rates, and still counts for the
+competitors you marked. To label in an editor instead, `--template` writes
+every answer with empty labels.
+
+| In the result | Meaning |
+|---|---|
+| **Precision** | Of the answers the matching counted, how many really name you. Low: a common word is being counted |
+| **Recall** | Of the answers that really name you, how many were counted. Low: an alias or a spelling is missing |
+| **Named (matching)**, **Named (labels)** | The mention rate over the labelled answers, as counted and as labelled |
+| **Where they differ** | Every false match and every missed one, with the text around the name |
+
+Competitors get the same rates, and API engines and CLI agents stay apart.
+Rates carry 95% Wilson intervals: ten labels say little, 50 or more answers
+from different questions say much more.
+
+`--config` matches the saved answers again with another config for the same
+domain, so a new alias can be tested before the next paid run. A competitor
+is compared only under the exact name it had when you labelled.
+
+Labels identify an answer by its engine, question, run and text. A labels
+file can hold answers of several reports about the same brand and domain, and
+`eval` uses those that belong to the report you pass.
+
 ### Rules it follows
 
 - A failed, rate-limited or pending call is **not measured**, never "not
@@ -305,9 +347,9 @@ has exited before deleting the file by hand.
 ### Current limits
 
 - Matching is text matching, so it cannot tell a brand made of common words
-  from the words themselves. Give such brands a more specific alias.
-- There is no manual labelling yet to measure how often the matching is
-  wrong (planned as `label` and `eval` commands).
+  from the words themselves: a brand called "Linear" also matches "linear
+  regression". Control questions show the problem, and
+  [`label` and `eval`](#checking-the-matching-by-hand) measure it.
 
 ### How brand matching works
 

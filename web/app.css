@@ -70,45 +70,48 @@
   --space: 1.5rem;
 }
 
-[data-theme="dark"] {
-  color-scheme: dark;
-  --paper: #101714;
-  --surface: #16201c;
-  --panel: #1d2924;
-  --panel-strong: #25342e;
-  --ink: #edf2ee;
-  --muted: #9eb0a5;
-  --line: #2d3e37;
-  --line-strong: #486056;
+/* Screen only: on paper the light theme applies, whatever the theme in use. */
+@media screen {
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #101714;
+    --surface: #16201c;
+    --panel: #1d2924;
+    --panel-strong: #25342e;
+    --ink: #edf2ee;
+    --muted: #9eb0a5;
+    --line: #2d3e37;
+    --line-strong: #486056;
 
-  --accent: #5ac292;
-  --accent-hover: #76d3a7;
-  --accent-ink: #0b1e15;
-  --accent-soft: #1a3328;
+    --accent: #5ac292;
+    --accent-hover: #76d3a7;
+    --accent-ink: #0b1e15;
+    --accent-soft: #1a3328;
 
-  --geo-accent: #68b8db;
-  --geo-soft: #17303c;
+    --geo-accent: #68b8db;
+    --geo-soft: #17303c;
 
-  --band-excellent: #5ac292;
-  --band-excellent-bg: #183428;
-  --band-good: #6ec69e;
-  --band-good-bg: #1a3329;
-  --band-fair: #e2ae4b;
-  --band-fair-bg: #332713;
-  --band-poor: #ee8282;
-  --band-poor-bg: #361c1d;
+    --band-excellent: #5ac292;
+    --band-excellent-bg: #183428;
+    --band-good: #6ec69e;
+    --band-good-bg: #1a3329;
+    --band-fair: #e2ae4b;
+    --band-fair-bg: #332713;
+    --band-poor: #ee8282;
+    --band-poor-bg: #361c1d;
 
-  --high: #f28b8b;
-  --high-bg: #361c1d;
-  --medium: #e6b456;
-  --medium-bg: #332713;
-  --low: #78bee8;
-  --low-bg: #172d3c;
-  --info: #a8bab0;
-  --info-bg: #1f2d27;
+    --high: #f28b8b;
+    --high-bg: #361c1d;
+    --medium: #e6b456;
+    --medium-bg: #332713;
+    --low: #78bee8;
+    --low-bg: #172d3c;
+    --info: #a8bab0;
+    --info-bg: #1f2d27;
 
-  --code-bg: #0c120f;
-  --code-ink: #e7efe9;
+    --code-bg: #0c120f;
+    --code-ink: #e7efe9;
+  }
 }
 
 *,
@@ -2815,8 +2818,7 @@ select {
 
 /* Print stylesheet (Print / Save as PDF) */
 @media print {
-  :root,
-  [data-theme="dark"] {
+  :root {
     --paper: #ffffff;
     --surface: #ffffff;
     --panel: #f5f5f5;

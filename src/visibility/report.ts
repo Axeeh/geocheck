@@ -13,14 +13,14 @@ import type {
   VisibilityReport,
 } from "./types.js";
 
-const SHORT: Record<EngineId, string> = { openai: "ChatGPT", perplexity: "Perplexity", gemini: "Gemini", anthropic: "Claude", codex: "Codex CLI", "claude-code": "Claude Code" };
+export const SHORT: Record<EngineId, string> = { openai: "ChatGPT", perplexity: "Perplexity", gemini: "Gemini", anthropic: "Claude", codex: "Codex CLI", "claude-code": "Claude Code" };
 const CHANNEL_ORDER: readonly EngineKind[] = ["api", "cli"];
 export const CHANNEL_LABEL: Record<EngineKind, string> = { api: "API engines", cli: "CLI agents" };
 const CHANNEL_ALL_LABEL: Record<EngineKind, string> = { api: "All API engines", cli: "All CLI agents" };
 const METRIC_LABEL = { mentionRate: "mentioned", citationRate: "cited", sourceRate: "in sources" } as const;
 
 const pct = (x: number | null | undefined) => (x === null || x === undefined ? "n/a" : `${Math.round(x * 100)}%`);
-const rate = (r: Rate | null) => (r ? `${pct(r.value)} (${pct(r.low)}-${pct(r.high)})` : "n/a");
+export const rate = (r: Rate | null) => (r ? `${pct(r.value)} (${pct(r.low)}-${pct(r.high)})` : "n/a");
 
 function domainsLabel(r: VisibilityReport): string {
   return [r.domain, ...(r.domains ?? [])].join(", ");
