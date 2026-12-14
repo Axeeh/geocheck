@@ -1,6 +1,8 @@
 # Library
 
-geocheck is an ES module with TypeScript types and no runtime dependencies.
+Everything the command line does is also available from TypeScript or JavaScript.
+The package is an ES module for Node.js 20 or later, has its own types and needs
+no other package at runtime.
 
 ```bash
 npm install @axeeh/geocheck
@@ -13,48 +15,79 @@ import { runAudit, computeDualScore, formatMarkdown, UnreachableError } from "@a
 
 try {
   const result = await runAudit({ url: "https://example.com", maxPages: 50 });
-  console.log(result.scores?.seo, result.scores?.geo, result.score.overall);
-  console.log(result.issues.filter((i) => i.severity === "high"));
 
-  const { scores, findings } = computeDualScore(result);   // pillars and per-finding impact
+  console.log(result.scores?.seo, result.scores?.geo);
+  console.log(result.issues.filter((issue) => issue.severity === "high"));
+
+  const { scores, findings } = computeDualScore(result); // pillars, and what each finding costs
   const markdown = formatMarkdown(result);
-} catch (e) {
-  if (e instanceof UnreachableError) console.error("Nothing was measured:", e.message);
-  else throw e;
+} catch (error) {
+  if (error instanceof UnreachableError) console.error("Nothing was measured:", error.message);
+  else throw error;
 }
 ```
 
-`runAudit(options)` takes:
+`runAudit` throws `UnreachableError` when the home page does not answer, and
+`BlockedError`, a subclass, when bot protection hid everything. In both cases
+nothing was measured, so there is no result to read.
+
+### Options
 
 | Option | Default | |
 |---|---|---|
 | `url` | required | Site, section or dev server to audit |
-| `maxPages` | `30` | Pages to parse |
-| `maxCheck` | `200` | Sitemap URLs to status-check |
-| `phonePrefix` | | Country calling code for local phone numbers, such as `"+1"` |
+| `maxPages` | `30` | Pages to read |
+| `maxCheck` | `200` | Sitemap URLs whose status is checked |
+| `phonePrefix` | | Country code for local phone numbers, such as `"+1"` |
 | `pageSpeed`, `pageSpeedKey` | | Add PageSpeed Insights mobile scores for the home page |
-| `timeoutMs` | `15000` | Per-request timeout |
-| `userAgent` | `DEFAULT_USER_AGENT` | User agent sent with every request |
-| `fetch` | `globalThis.fetch` | Injected fetch, for tests |
+| `timeoutMs` | `15000` | Time limit for each request |
+| `userAgent` | `DEFAULT_USER_AGENT` | User agent of every request |
+| `fetch` | `globalThis.fetch` | Your own fetch, for example in tests |
 | `onProgress` | | Called with short progress messages |
 
-It resolves to an `AuditResult`, the same object `--format json` writes:
+### The result
+
+`runAudit` returns an `AuditResult`, the same object that `--format json` writes:
 
 | Field | Contents |
 |---|---|
-| `site` | Redirects, robots rules per crawler, sitemap, coverage, contacts, AI measures |
+| `site` | Redirects, robots.txt rules for each crawler, sitemap, coverage, contacts, AI measures |
 | `pages` | Everything measured on each page |
-| `issues` | Findings with `id`, `severity`, `category`, `scope`, `message` and `where` |
-| `score` | Legacy overall score and per-category scores |
-| `scores` | `seo` and `geo` values (`null` when not measured) |
-| `comparison` | Present when compared with a baseline |
+| `issues` | Findings, with `id`, `severity`, `category`, `scope`, `message` and `where` |
+| `scores` | The `seo` and `geo` scores, `null` when not measured |
+| `score` | The overall score that `--min-score` uses, and one score for each category |
+| `comparison` | Only in a comparison with a baseline |
 
-It throws `UnreachableError` when the home page does not answer, and
-`BlockedError` (a subclass) when bot protection hid everything. In both cases
-nothing was measured. See [scores.md](scores.md) for how the scores are
-computed and [checks.md](checks.md) for every issue id.
+[Checks](checks.md) lists every issue id. [Scores](scores.md) explains the numbers.
 
-## Exports
+## Measure AI visibility
+
+```ts
+import { readFile } from "node:fs/promises";
+import { readVisibilityConfig, runVisibility, formatVisibilityMarkdown } from "@axeeh/geocheck";
+
+const config = readVisibilityConfig(JSON.parse(await readFile("visibility.json", "utf8")));
+const report = await runVisibility({
+  config,
+  engines: [{ id: "openai", apiKey: process.env.OPENAI_API_KEY! }],
+  runs: 3,
+  dir: "runs/january",
+});
+
+console.log(formatVisibilityMarkdown(report));
+```
+
+- Calls can cost money. `plannedCalls(config, engines, runs)` tells you how many a
+  run needs, and `runVisibility` never repeats a failed call unless you set
+  `retries`.
+- Pass an `AbortSignal` as `signal` to stop early. No new request starts, and the
+  answers already requested are waited for and kept.
+- When a run mixes API engines and CLI agents, read `report.summary.byChannel`
+  or `channelSummaries(report)`, not `summary.overall`, which pools them.
+
+[AI visibility](visibility.md) explains the config and the measures.
+
+## All exports
 
 **Audit**
 
@@ -63,10 +96,10 @@ computed and [checks.md](checks.md) for every issue id.
 | `runAudit` | Run an audit |
 | `UnreachableError`, `BlockedError` | Nothing could be measured |
 | `DEFAULT_USER_AGENT` | The user agent geocheck sends |
-| `computeScore`, `SEVERITY_WEIGHT`, `CATEGORY_WEIGHT` | Legacy overall score |
+| `computeScore`, `SEVERITY_WEIGHT`, `CATEGORY_WEIGHT` | Overall score and its weights |
 | `computeDualScore` | SEO and GEO scores, pillars, per-finding impact, per-page scores |
 | `toDashboardReport` | Turn an `AuditResult` into the dashboard's `DashboardReport` |
-| `parsePage`, `normPhone` | HTML reading and phone normalization |
+| `parsePage`, `normPhone` | Read a page's HTML, and normalize a phone number |
 | `parseRobots`, `evaluateRobots`, `BOTS` | robots.txt parsing, verdicts and the crawler list |
 
 **Reports and comparisons**
@@ -98,7 +131,7 @@ computed and [checks.md](checks.md) for every issue id.
 |---|---|
 | `labelQueue`, `answerId` | The answers of a report in labelling order, and their ids |
 | `createLabels`, `labelTemplate`, `mergeLabels`, `readLabels` | Start, pre-fill, update and validate a labels file |
-| `labelAnswers(report, labels, io, options)` | The labelling session behind `geocheck label`, with injected input and output |
+| `labelAnswers(report, labels, io, options)` | The session behind `geocheck label`, with your own input and output |
 | `evaluateLabels(report, labels, { config })` | Precision, recall and disagreements per channel, engine and competitor |
 | `formatEvaluationText`, `formatEvaluationMarkdown` | Render a `LabelEvaluation` |
 
@@ -111,27 +144,5 @@ computed and [checks.md](checks.md) for every issue id.
 | `AI_AGENTS`, `AI_REFERRERS`, `classifyUserAgent`, `classifyReferrer` | AI user agents and assistant referrers |
 | `ga4SourceRegex` | The regex `geocheck ga4` prints |
 
-Types for the audit, the dashboard contract (`src/dashboard/contract.ts`),
-visibility, logs and agents are exported too.
-
-## Run a visibility measurement
-
-```ts
-import { readFile } from "node:fs/promises";
-import { readVisibilityConfig, runVisibility, formatVisibilityMarkdown } from "@axeeh/geocheck";
-
-const config = readVisibilityConfig(JSON.parse(await readFile("visibility.json", "utf8")));
-const report = await runVisibility({
-  config,
-  engines: [{ id: "openai", apiKey: process.env.OPENAI_API_KEY! }],
-  runs: 3,
-  dir: "runs/2026-12",
-});
-console.log(formatVisibilityMarkdown(report));
-```
-
-`runVisibility` never retries a billable call on its own (`retries`
-defaults to `0`). Pass an `AbortSignal` as `signal` to stop early: no new
-request starts, and the requests already sent are waited for and kept. For mixed runs, read `report.summary.byChannel` or
-`channelSummaries(report)`, not the pooled `summary.overall`. See
-[visibility.md](visibility.md).
+The types of the audit, the dashboard API, AI visibility, logs and agents are
+exported too.

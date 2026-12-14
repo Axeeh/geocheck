@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Documentation rewritten. New pages: `docs/getting-started.md`, from the first
+  audit to the first AI visibility measurement, and
+  `docs/logs-and-analytics.md`, for `geocheck logs` and `geocheck ga4`.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added
