@@ -58,7 +58,7 @@ links, it does not repeat option tables or formulas.
   `.github/workflows/ci.yml` (push to `main` and PRs: typecheck, test, build
   and `node dist/cli.js --help` on Node 20/22/24),
   `.github/workflows/publish.yml` (see Release).
-- **Docs**: `README.md`, `docs/*.md`, `CONTRIBUTING.md`, `CHANGELOG.md`,
+- **Docs**: `README.md`, `docs/*.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`,
   `DESIGN.md`. The `docs/` pages ship in the npm package.
 
 ## Commands
