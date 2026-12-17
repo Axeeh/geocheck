@@ -174,14 +174,14 @@ export function normPhone(s: string, prefix?: string): string {
   raw = asciiDigits(raw.replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)));
   // ";phone-context=" from a tel: URI, or the "@context" this function wrote before.
   let context = raw.match(/;\s*phone-context=([^;]+)/i)?.[1].trim();
-  const marked = raw.match(/^([^+@]*\d[^@]*)@(\S+)$/);
+  const marked = raw.trim().match(/^(\d+)@(\S+)$/);
   if (!context && marked) [raw, context] = [marked[1], marked[2]];
   raw = raw.split(/[;,#]|(?<![A-Za-z])(?:ext|extn|extension|x)\.?\s*(?=\d)/i)[0];
-  raw = raw.slice(Math.max(0, raw.search(/[+\d]/)));
+  raw = raw.slice(Math.max(0, raw.search(/\(?[+\d]/)));
   if (/^\+?[\d\s().\-/]*\d[-.][A-Z][A-Z\d.\-]*$/.test(raw.trim())) {
     raw = raw.replace(/[A-Z]/g, (c) => KEYPAD[c.charCodeAt(0) - 65]);
   }
-  let d = raw.replace(/[^\d+()]/g, "");
+  let d = raw.replace(/[^\d+()]/g, "").replace(/^\((\+\d{1,3})\)/, "$1");
   if (d.startsWith("00")) d = "+" + d.slice(2);
   if (d.startsWith("+")) {
     const body = d.slice(1);

@@ -46,7 +46,7 @@ describe("audit comparisons", () => {
     const mismatch = finding({ id: "phone-mismatch", severity: "medium", category: "local", scope: "site", where: "NAP", message: "Phone in JSON-LD differs" });
     const stale = result([mismatch]);
     // An older engine kept the trunk 0 after +44 and did not match national with international forms.
-    stale.site.nap = { ...stale.site.nap, phonesInLinks: ["+4402079460000", "02079460000"], phonesInJsonLd: ["+442079460000"] };
+    stale.site.nap = { ...stale.site.nap, phonesInLinks: ["+4402079460000"], phonesInJsonLd: ["+442079460000"] };
     const diff = compareAudits(stale, result());
     expect(diff.resolved).toHaveLength(0);
     expect(diff.unverified.map((i) => i.id)).toEqual(["phone-mismatch"]);

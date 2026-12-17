@@ -102,6 +102,8 @@ describe("normPhone", () => {
     expect(normPhone("0041 (0) 44 123 45 67")).toBe("+41441234567");
     expect(normPhone("+39 (0)2 1234 5678")).toBe("+390212345678");
     expect(normPhone("+44 20 7946 (0)000")).toBe("+442079460000");
+    expect(normPhone("(+44) (0)20 7946 0000")).toBe("+442079460000");
+    expect(normPhone("+44 ( 0 )20 7946 0000")).toBe("+442079460000");
   });
 
   it("leaves out extensions, URI parameters and labels", () => {
@@ -119,6 +121,8 @@ describe("normPhone", () => {
     expect(normPhone("555-0100;phone-context=Example.COM")).toBe("5550100@example.com");
     expect(normPhone(normPhone("555-0100;phone-context=+1-202"))).toBe("5550100@+1202");
     expect(normPhone("555-0100;phone-context=+1-202", "+1")).toBe("5550100@+1202");
+    expect(normPhone("020 7946 0000 @office")).toBe("02079460000");
+    expect(samePhone("020 7946 0000 @office", "+44 20 7946 0000")).toBe(true);
   });
 
   it("reads vanity numbers on the keypad", () => {
