@@ -94,9 +94,44 @@ export function isHomePath(url: string, lang?: string | null): boolean {
   }
 }
 
+/** Calling codes whose national leading 0 is also dialled from abroad (Italy, San Marino, Vatican City). */
+const KEEPS_ZERO = /^(?:39|378|379)/;
+
 /**
- * Normalizes a phone number for comparison. "00" becomes "+"; a number without
- * a country code gets `prefix` when one is given (e.g. "+39").
+ * National (trunk) prefixes dropped when a calling code is prepended, by calling
+ * code. Any other code drops one leading "0", the most common trunk prefix. The
+ * length lookaheads keep +1 and +7 from eating the first digit of a number
+ * written without its trunk prefix, such as a Russian 800 number.
+ */
+const TRUNK: Record<string, RegExp | null> = {
+  "39": null, "378": null, "379": null,
+  "1": /^1(?=\d{10}$)/, // NANP: 1 555 010 0100
+  "7": /^8(?=\d{10}$)/, // Russia, Kazakhstan: 8 495 123 45 67
+  "36": /^06/, // Hungary: 06 1 234 5678
+  "370": /^[08]/, // Lithuania: 8, replaced by 0 from 2025
+  "375": /^80/, // Belarus: 8 017 123 45 67
+};
+
+/** Any Unicode decimal digit (Arabic-Indic, Devanagari, fullwidth, ...) as its ASCII digit. */
+function asciiDigits(s: string): string {
+  return s.replace(/\p{Nd}/gu, (ch) => {
+    const cp = ch.codePointAt(0) as number;
+    if (cp < 0x80) return ch;
+    // Unicode encodes every decimal digit set as a contiguous 0-9 run, so the
+    // offset from the start of the run, modulo 10, is the digit's value.
+    let start = cp;
+    while (/\p{Nd}/u.test(String.fromCodePoint(start - 1))) start--;
+    return String((cp - start) % 10);
+  });
+}
+
+/**
+ * Normalizes a phone number for comparison. Any script's digits become ASCII,
+ * "00" becomes "+", and an international "(0)" is dropped (kept as "0" where
+ * the country dials it from abroad). A number without a country code gets
+ * `prefix` when one is given (e.g. "+44"), minus that country's national
+ * trunk prefix: "+44" and "020 7946 0000" give "+442079460000", while "+39"
+ * keeps the Italian leading 0.
  */
 export function normPhone(s: string, prefix?: string): string {
   let raw = s;
@@ -105,10 +140,35 @@ export function normPhone(s: string, prefix?: string): string {
   } catch {
     // keep the raw value
   }
-  let d = raw.replace(/[^\d+]/g, "");
+  raw = asciiDigits(raw.normalize("NFKC"));
+  let d = raw.replace(/[^\d+()]/g, "");
   if (d.startsWith("00")) d = "+" + d.slice(2);
-  if (!d.startsWith("+") && prefix && d.length >= 6) d = prefix + d;
+  if (d.startsWith("+")) d = d.replace(/\(0\)/g, KEEPS_ZERO.test(d.slice(1)) ? "0" : "");
+  d = d.replace(/[()]/g, "");
+  if (!d.startsWith("+") && prefix && d.length >= 6) {
+    const code = prefix.replace(/\D/g, "");
+    const trunk = code in TRUNK ? TRUNK[code] : /^0/;
+    d = prefix + (trunk ? d.replace(trunk, "") : d);
+  }
   return d;
+}
+
+/**
+ * True when two normalized numbers (from `normPhone`) are the same line. A
+ * national number written without a country code matches an international one
+ * when some calling code of the latter, applied to the former with its trunk
+ * rules, gives the same number, so "020 7946 0000" matches "+442079460000"
+ * even when no prefix was configured.
+ */
+export function samePhone(a: string, b: string): boolean {
+  if (a === b) return true;
+  const intl = a.startsWith("+") ? a : b.startsWith("+") ? b : null;
+  const local = intl === a ? b : a;
+  if (!intl || local.startsWith("+")) return false;
+  for (let k = 1; k <= 3; k++) {
+    if (normPhone(local, intl.slice(0, 1 + k)) === intl) return true;
+  }
+  return false;
 }
 
 const ASSET = /\.(pdf|jpe?g|png|webp|avif|gif|svg|zip|mp4|webm|mp3)$/i;

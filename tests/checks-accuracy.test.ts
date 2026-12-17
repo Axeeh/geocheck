@@ -271,4 +271,19 @@ describe("local business detection and local-category rules", () => {
     expect(issues.map((i) => i.id)).toContain("phone-mismatch");
     expect(issues.map((i) => i.id)).not.toContain("no-click-to-call");
   });
+
+  it("does not report phone-mismatch for the national and international forms of one number", () => {
+    const page = (ld: string, tel: string) => [
+      makePage("/", doc({
+        head: jsonLd({ "@type": "Organization", telephone: ld }),
+        body: `<main><h1>Example Corp</h1><p>${prose}</p><a href="tel:${tel}">Call</a></main>`,
+      })),
+    ];
+    const ids = (pages: ReturnType<typeof page>, prefix?: string) =>
+      checkSiteWide(pages, { ...summarize(pages, prefix), llmsTxt: { status: 200, present: true } }, origin).map((i) => i.id);
+    expect(ids(page("+44 20 7946 0000", "020 7946 0000"))).not.toContain("phone-mismatch");
+    expect(ids(page("+44 (0)20 7946 0000", "+442079460000"))).not.toContain("phone-mismatch");
+    expect(ids(page("020 7946 0000", "+44-20-7946-0000"), "+44")).not.toContain("phone-mismatch");
+    expect(ids(page("+44 20 7946 0001", "020 7946 0000"))).toContain("phone-mismatch");
+  });
 });

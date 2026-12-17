@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `phone-mismatch` reported one number as two when it was written in its
+  national and international forms, such as `020 7946 0000` in a link and
+  `+44 20 7946 0000` in the JSON-LD. A national number now matches its
+  international form even without `--phone-prefix`.
+- `--phone-prefix` kept the national trunk prefix: with `+44`, `020 7946 0000`
+  became `+44020...`. It is now dropped by the country's rule (`0` in most
+  countries, `1` for `+1`, `8` for `+7`, `06` for `+36`), and kept where it is
+  dialled from abroad, as the Italian leading `0`.
+- Phone numbers written as `+44 (0)20 ...`, or with non-Latin digits
+  (Arabic-Indic, Persian, Devanagari, fullwidth), were misread.
+- The dashboard's Evidence tab compared phone numbers on its own and could
+  disagree with the `phone-mismatch` finding. It follows the finding now.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added

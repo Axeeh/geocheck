@@ -89,7 +89,7 @@ crawler.
 
 | Id | Severity | Scope | What and why |
 |---|---|---|---|
-| `phone-mismatch` | medium | site | The JSON-LD phone differs from the clickable ones. Use `--phone-prefix` to prepend a country code to local numbers without `+` (it does not strip a national leading `0`). |
+| `phone-mismatch` | medium | site | The JSON-LD phone differs from the clickable ones. Numbers are compared after normalization: digits of any script, `00` as `+`, an international `(0)` dropped. A national number written without a country code still matches its international form on the site (`020 7946 0000` and `+44 20 7946 0000`). `--phone-prefix` also turns national numbers into international ones in the report. |
 | `no-click-to-call` | medium | site | No `tel:` or WhatsApp link on the audited pages. Applies only to sites detected as a local business via JSON-LD (`site.nap.localBusiness`): a schema.org LocalBusiness type or subtype, or an organization with a postal `address` plus `telephone` or opening hours. A web shop (`OnlineStore`, `OnlineBusiness`) counts only with that address, even when it also names a store subtype. |
 
 ## Interpretation and sources

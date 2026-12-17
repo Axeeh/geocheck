@@ -5,7 +5,7 @@
  */
 import { CLASSIC_SEARCH, evaluateRobots } from "./robots.js";
 import type { Robots } from "./robots.js";
-import { blocksSnippets, isHomePath, normPhone } from "./html.js";
+import { blocksSnippets, isHomePath, normPhone, samePhone } from "./html.js";
 import type { BotVerdict, CanonicalTarget, Category, Hop, Issue, JsonLdItem, PageResult, PageSpeed, Scope, Severity, SiteData } from "./types.js";
 
 type OkPage = Extract<PageResult, { ok: true }>;
@@ -307,7 +307,7 @@ export function checkSiteWide(pages: OkPage[], site: Pick<SiteData, "nap" | "geo
   const { nap, geo } = site;
   const linked = new Set(nap.phonesInLinks);
   for (const ph of nap.phonesInJsonLd) {
-    if (linked.size && !linked.has(ph)) {
+    if (linked.size && ![...linked].some((l) => samePhone(l, ph))) {
       out.push(issue("phone-mismatch", "medium", "local", "site", `Phone in JSON-LD (${ph}) differs from the clickable ones on the site (${[...linked].join(", ")})`, "NAP"));
     }
   }

@@ -1519,8 +1519,9 @@ export function renderReportView(container, reportId, ctx) {
       const phonesLinks = nap.phonesInLinks || [];
       const phonesJsonLd = nap.phonesInJsonLd || [];
       const hasPhoneBoth = phonesLinks.length > 0 && phonesJsonLd.length > 0;
+      // Follow the engine's verdict: it matches national and international forms of a number.
       const phoneMismatch =
-        hasPhoneBoth && phonesJsonLd.some((p) => !phonesLinks.includes(p));
+        hasPhoneBoth && (report.findings || []).some((f) => f.rule === "phone-mismatch");
 
       const geoStats = site.geo || { questionHeadings: 0, answerBlocks: 0, nearAnswerBlocks: 0, blocksMeasured: 0 };
 

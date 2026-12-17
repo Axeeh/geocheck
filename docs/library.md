@@ -31,7 +31,7 @@ try {
 | `url` | required | Site, section or dev server to audit |
 | `maxPages` | `30` | Pages to parse |
 | `maxCheck` | `200` | Sitemap URLs to status-check |
-| `phonePrefix` | | Country calling code for local phone numbers, such as `"+1"` |
+| `phonePrefix` | | Country calling code for local phone numbers, such as `"+1"`; the national trunk prefix is dropped |
 | `pageSpeed`, `pageSpeedKey` | | Add PageSpeed Insights mobile scores for the home page |
 | `timeoutMs` | `15000` | Per-request timeout |
 | `userAgent` | `DEFAULT_USER_AGENT` | User agent sent with every request |
