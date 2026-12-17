@@ -12,6 +12,28 @@ All notable changes to this project are documented here. The format follows
   audit to the first AI visibility measurement, and
   `docs/logs-and-analytics.md`, for `geocheck logs` and `geocheck ga4`.
 
+### Fixed
+
+- `phone-mismatch` reported one number as two when it was written in its
+  national and international forms, such as `020 7946 0000` in a link and
+  `+44 20 7946 0000` in the JSON-LD. A national number now matches its
+  international form even without `--phone-prefix`.
+- `--phone-prefix` kept the national trunk prefix: with `+44`,
+  `020 7946 0000` became `+44020...`. It is now dropped by the country's rule
+  (`0` in most countries, `1` for `+1`, `8` for `+7`, `06` for `+36`, with
+  length checks), and kept where the leading `0` is part of the number (Italy,
+  San Marino, Vatican City, Cote d'Ivoire, Benin, Republic of the Congo).
+- Phone numbers were misread when written as `+44 (0)20 ...`, with a label,
+  an extension or `;ext=`, as vanity numbers (`1-800-FLOWERS`), or with
+  non-Latin digits (Arabic-Indic, Persian, Devanagari, fullwidth). A local
+  `tel:` number keeps its `;phone-context=`, so lines in different contexts
+  stay different.
+- Comparing with a baseline no longer counts a `phone-mismatch` as resolved
+  when today's matching finds no mismatch in the baseline's own numbers: the
+  rule changed, not the site. It is listed as unverified.
+- The dashboard's Evidence tab compared phone numbers on its own and could
+  disagree with the `phone-mismatch` finding. It follows the finding now.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added

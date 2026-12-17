@@ -38,7 +38,7 @@ nothing was measured, so there is no result to read.
 | `url` | required | Site, section or dev server to audit |
 | `maxPages` | `30` | Pages to read |
 | `maxCheck` | `200` | Sitemap URLs whose status is checked |
-| `phonePrefix` | | Country code for local phone numbers, such as `"+1"` |
+| `phonePrefix` | | Country code for local phone numbers, such as `"+1"`. The national trunk prefix is dropped |
 | `pageSpeed`, `pageSpeedKey` | | Add PageSpeed Insights mobile scores for the home page |
 | `timeoutMs` | `15000` | Time limit for each request |
 | `userAgent` | `DEFAULT_USER_AGENT` | User agent of every request |

@@ -30,7 +30,7 @@ that section. To audit a folder on disk, use the [dashboard](dashboard.md).
 |---|---|---|
 | `--max-pages <n>` | `30` | Pages to read |
 | `--max-check <n>` | `200` | Sitemap URLs whose status is checked |
-| `--phone-prefix <+cc>` | | Country code for local phone numbers written without `+`, such as `+1` or `+39`. It is added as it is: a leading `0` stays |
+| `--phone-prefix <+cc>` | | Country code for local phone numbers written without `+`, such as `+44` or `+39`. The national trunk prefix is dropped: `0` in most countries (`020 7946 0000` becomes `+442079460000`), `1` for `+1` and `8` for `+7` on 11-digit numbers, `06` for `+36`, `8` or `0` for `+370`, `8 0` or `0` for `+375`. The leading `0` stays for `+39`, `+378`, `+379`, `+225`, `+229` and `+242`, where it is part of the number |
 | `--pagespeed` | | Add PageSpeed Insights mobile scores for the home page. Reads `PAGESPEED_API_KEY` if set |
 | `--timeout <ms>` | `15000` | Time limit for each request |
 

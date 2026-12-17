@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decode, isHomePath, mainHtml, normPhone, parsePage } from "../src/html.js";
+import { callingCode, decode, isHomePath, mainHtml, normPhone, parsePage, samePhone } from "../src/html.js";
 
 const origin = "https://example.com";
 const answer = "A sourdough loaf takes about twenty hours from the first mix to the moment it leaves the oven, and most of that time it simply rests. " +
@@ -68,6 +68,108 @@ describe("normPhone", () => {
     expect(normPhone("0123-456789")).toBe("0123456789");
     expect(normPhone("0123-456789", "+39")).toBe("+390123456789");
     expect(normPhone("%2B39%20333%201234567")).toBe("+393331234567");
+  });
+
+  it("drops the national trunk prefix of the configured country", () => {
+    expect(normPhone("020 7946 0000", "+44")).toBe("+442079460000");
+    expect(normPhone("030 123456", "+49")).toBe("+4930123456");
+    expect(normPhone("03-1234-5678", "+81")).toBe("+81312345678");
+    expect(normPhone("0412 345 678", "+61")).toBe("+61412345678");
+    expect(normPhone("1-202-555-0100", "+1")).toBe("+12025550100");
+    expect(normPhone("(202) 555-0100", "+1")).toBe("+12025550100");
+    expect(normPhone("8 (495) 123-45-67", "+7")).toBe("+74951234567");
+    expect(normPhone("800 100 0000", "+7")).toBe("+78001000000");
+    expect(normPhone("06 1 234 5678", "+36")).toBe("+3612345678");
+    expect(normPhone("8 017 123-45-67", "+375")).toBe("+375171234567");
+    expect(normPhone("017 1234567", "+375")).toBe("+375171234567");
+    expect(normPhone("8 5 123 4567", "+370")).toBe("+37051234567");
+    expect(normPhone("800 12345", "+370")).toBe("+37080012345");
+  });
+
+  it("keeps the leading 0 where it is part of the number", () => {
+    expect(normPhone("02 1234 5678", "+39")).toBe("+390212345678");
+    expect(normPhone("0549 123456", "+378")).toBe("+3780549123456");
+    expect(normPhone("01 23 45 67 89", "+225")).toBe("+2250123456789");
+    expect(normPhone("+225 01 23 45 67 89")).toBe("+2250123456789");
+    expect(normPhone("+225 (0)1 23 45 67 89")).toBe("+2250123456789");
+    expect(normPhone("+229 01 97 12 34 56")).toBe("+2290197123456");
+    expect(normPhone("01 97 12 34 56", "+229")).toBe("+2290197123456");
+  });
+
+  it("drops a national (0) right after the calling code and keeps any other 0", () => {
+    expect(normPhone("+44 (0)20 7946 0000")).toBe("+442079460000");
+    expect(normPhone("+44 020 7946 0000")).toBe("+4402079460000");
+    expect(normPhone("0041 (0) 44 123 45 67")).toBe("+41441234567");
+    expect(normPhone("+39 (0)2 1234 5678")).toBe("+390212345678");
+    expect(normPhone("+44 20 7946 (0)000")).toBe("+442079460000");
+    expect(normPhone("(+44) (0)20 7946 0000")).toBe("+442079460000");
+    expect(normPhone("+44 ( 0 )20 7946 0000")).toBe("+442079460000");
+  });
+
+  it("leaves out extensions, URI parameters and labels", () => {
+    expect(normPhone("+1-202-555-0100;ext=12")).toBe("+12025550100");
+    expect(normPhone("+1 202 555 0100 ext. 12")).toBe("+12025550100");
+    expect(normPhone("+1 202 555 0100x12")).toBe("+12025550100");
+    expect(normPhone("Tel. 020 7946 0000", "+44")).toBe("+442079460000");
+    expect(normPhone("Tel: +1 202 555 0100 office")).toBe("+12025550100");
+    expect(normPhone("Тел.: +7 495 123-45-67")).toBe("+74951234567");
+    expect(normPhone("هاتف: +971 4 123 4567")).toBe("+97141234567");
+  });
+
+  it("keeps the phone-context of a local tel: number", () => {
+    expect(normPhone("555-0100;phone-context=+1-202")).toBe("5550100@+1202");
+    expect(normPhone("555-0100;phone-context=Example.COM")).toBe("5550100@example.com");
+    expect(normPhone(normPhone("555-0100;phone-context=+1-202"))).toBe("5550100@+1202");
+    expect(normPhone("555-0100;phone-context=+1-202", "+1")).toBe("5550100@+1202");
+    expect(normPhone("020 7946 0000 @office")).toBe("02079460000");
+    expect(samePhone("020 7946 0000 @office", "+44 20 7946 0000")).toBe(true);
+  });
+
+  it("reads vanity numbers on the keypad", () => {
+    expect(normPhone("1-800-FLOWERS")).toBe("18003569377");
+    expect(normPhone("1-800-PLUMBER")).not.toBe(normPhone("1-800-FLOWERS"));
+    expect(normPhone("020 7946 0000 (office)")).toBe("02079460000");
+  });
+
+  it("reads digits of any script", () => {
+    expect(normPhone("+٩٧١ ٤ ١٢٣ ٤٥٦٧")).toBe("+97141234567");
+    expect(normPhone("۰۲۱ ۱۲۳۴ ۵۶۷۸", "+98")).toBe("+982112345678");
+    expect(normPhone("०२२ १२३४ ५६७८", "+91")).toBe("+912212345678");
+    expect(normPhone("＋８１ ３ １２３４ ５６７８")).toBe("+81312345678");
+    expect(normPhone("21455501⑩")).toBe("21455501");
+  });
+});
+
+describe("callingCode", () => {
+  it("reads one, two or three digit codes", () => {
+    expect(callingCode("12025550100")).toBe("1");
+    expect(callingCode("74951234567")).toBe("7");
+    expect(callingCode("442079460000")).toBe("44");
+    expect(callingCode("390212345678")).toBe("39");
+    expect(callingCode("2250123456789")).toBe("225");
+    expect(callingCode("3780549123456")).toBe("378");
+  });
+});
+
+describe("samePhone", () => {
+  it("matches a national number with its international form without a configured prefix", () => {
+    expect(samePhone("020 7946 0000", "+44 20 7946 0000")).toBe(true);
+    expect(samePhone("+39 02 1234 5678", "02 1234 5678")).toBe(true);
+    expect(samePhone("(202) 555-0100", "+1 202 555 0100")).toBe(true);
+    expect(samePhone("01 23 45 67 89", "+225 01 23 45 67 89")).toBe(true);
+    expect(samePhone("555-0100;phone-context=+1-202", "555-0100;phone-context=+1-202")).toBe(true);
+  });
+
+  it("tells different lines apart", () => {
+    expect(samePhone("020 7946 0001", "+44 20 7946 0000")).toBe(false);
+    expect(samePhone("+44 20 7946 0000", "+49 20 7946 0000")).toBe(false);
+    expect(samePhone("020 7946 0000", "020 7946 0001")).toBe(false);
+    expect(samePhone("25550100", "+12025550100")).toBe(false);
+    expect(samePhone("+229 01 97 12 34 56", "+229 1 97 12 34 56")).toBe(false);
+    expect(samePhone("+44 020 7946 0000", "+44 20 7946 0000")).toBe(false);
+    expect(samePhone("555-0100;phone-context=+1-202", "555-0100;phone-context=+1-415")).toBe(false);
+    expect(samePhone("555-0100;phone-context=+1-202", "+12025550100")).toBe(false);
+    expect(samePhone("12345", "+4412345")).toBe(false);
   });
 });
 

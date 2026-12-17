@@ -186,7 +186,7 @@ export interface AuditOptions {
   maxPages?: number;
   /** Sitemap URLs to status-check (default 200). */
   maxCheck?: number;
-  /** Country prefix for local phone numbers, e.g. "+39". Without it numbers are compared as written. */
+  /** Country prefix for local phone numbers, e.g. "+44"; the national trunk prefix is dropped. Without it, national numbers stay national and still match their international form. */
   phonePrefix?: string;
   /** Add PageSpeed Insights mobile scores for the home page. */
   pageSpeed?: boolean;
