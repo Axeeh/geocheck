@@ -25,7 +25,7 @@ A path limits the audit to that section.
 | `-o, --output <file>` | | Write the report to a file; a short summary still prints |
 | `--max-pages <n>` | `30` | Pages to parse |
 | `--max-check <n>` | `200` | Sitemap URLs to status-check |
-| `--phone-prefix <+cc>` | | Country calling code for local numbers written without `+` (for example `+44` or `+39`). The country's national trunk prefix is dropped (`020 7946 0000` becomes `+442079460000`), except where it is dialled from abroad, as the Italian leading `0` |
+| `--phone-prefix <+cc>` | | Country calling code for local numbers written without `+` (for example `+44` or `+39`). The national trunk prefix is dropped: `0` in most countries (`020 7946 0000` becomes `+442079460000`), `1` for `+1` and `8` for `+7` on 11-digit numbers, `06` for `+36`, `8` or `0` for `+370`, `8 0` or `0` for `+375`. The leading `0` stays for `+39`, `+378`, `+379`, `+225` and `+242`, where it is part of the number |
 | `--fail-on <level>` | `never` | Exit 1 if an issue at `high`, `medium` or `low` or above exists |
 | `--min-score <n>` | | Exit 1 if the overall score (`result.score.overall`) is below `n` |
 | `--baseline <file>` | | Compare with a previous `--format json` audit of the same origin |

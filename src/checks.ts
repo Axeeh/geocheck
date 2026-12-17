@@ -273,6 +273,12 @@ export function summarize(pages: OkPage[], phonePrefix?: string): Pick<SiteData,
   };
 }
 
+/** JSON-LD phone numbers that match none of the clickable ones; empty when either side has none. */
+export function mismatchedPhones(nap: Pick<SiteData["nap"], "phonesInLinks" | "phonesInJsonLd">): string[] {
+  if (!nap.phonesInLinks.length) return [];
+  return nap.phonesInJsonLd.filter((ph) => !nap.phonesInLinks.some((l) => samePhone(l, ph)));
+}
+
 export function checkSiteWide(pages: OkPage[], site: Pick<SiteData, "nap" | "geo" | "llmsTxt">, origin: string, homeUrl = pages[0]?.url): Issue[] {
   const out: Issue[] = [];
   const dup = (field: "title" | "description") => {
@@ -306,10 +312,8 @@ export function checkSiteWide(pages: OkPage[], site: Pick<SiteData, "nap" | "geo
 
   const { nap, geo } = site;
   const linked = new Set(nap.phonesInLinks);
-  for (const ph of nap.phonesInJsonLd) {
-    if (linked.size && ![...linked].some((l) => samePhone(l, ph))) {
-      out.push(issue("phone-mismatch", "medium", "local", "site", `Phone in JSON-LD (${ph}) differs from the clickable ones on the site (${[...linked].join(", ")})`, "NAP"));
-    }
+  for (const ph of mismatchedPhones(nap)) {
+    out.push(issue("phone-mismatch", "medium", "local", "site", `Phone in JSON-LD (${ph}) differs from the clickable ones on the site (${[...linked].join(", ")})`, "NAP"));
   }
   if (pages.length && nap.localBusiness && !linked.size && !nap.whatsapp) out.push(issue("no-click-to-call", "medium", "local", "site", "No clickable tel: or WhatsApp link on the audited pages", "contacts"));
 

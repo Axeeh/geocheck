@@ -1,6 +1,6 @@
 import type { AuditComparison, AuditResult, Category, Issue } from "./types.js";
 import { CATEGORIES } from "./score.js";
-import { isBusinessType, isContentPage, llmsMeasured, pathOf, sitemapReadUnavailable } from "./checks.js";
+import { isBusinessType, isContentPage, llmsMeasured, mismatchedPhones, pathOf, sitemapReadUnavailable } from "./checks.js";
 
 const key = (issue: Issue) => JSON.stringify([
   issue.id, issue.category, issue.scope, issue.where ?? "",
@@ -31,6 +31,9 @@ export function compareAudits(before: AuditResult, after: AuditResult): AuditCom
     if (i.id.startsWith("canonical-target-") && after.issues.some((j) => j.id === "canonical-target-unverified" && j.where === i.where)) return false;
     if (i.id.startsWith("pagespeed-") && after.site.pageSpeed?.performance === undefined) return false;
     if (i.id === "llms-txt-missing" && !llmsMeasured(after.site.llmsTxt)) return false;
+    // Phone matching improved over versions: if today's matching finds no mismatch in the
+    // baseline's own numbers either, the rule changed, not the site.
+    if (i.id === "phone-mismatch" && !(before.site.nap && mismatchedPhones(before.site.nap).length)) return false;
     if (i.id === "no-author" && !parsedAfter.some((p) => pathOf(p.url) === i.where && p.contentSignals?.article)) return false;
     if (i.id === "citation-url-invalid" && !parsedAfter.some((p) => pathOf(p.url) === i.where && p.contentSignals?.citationLinks)) return false;
     if (i.id === "no-dates" && !parsedAfter.some((p) => isContentPage(p) && p.contentSignals)) return false;
