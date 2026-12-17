@@ -54,6 +54,10 @@ describe("audit comparisons", () => {
     const real = result([mismatch]);
     real.site.nap = { ...real.site.nap, phonesInLinks: ["02079460000"], phonesInJsonLd: ["+442079460001"] };
     expect(compareAudits(real, result()).resolved.map((i) => i.id)).toEqual(["phone-mismatch"]);
+
+    const partial = result([mismatch]);
+    partial.site.nap = { phonesInLinks: ["02079460000"] } as unknown as AuditResult["site"]["nap"];
+    expect(compareAudits(partial, result()).unverified.map((i) => i.id)).toEqual(["phone-mismatch"]);
   });
   it("does not discard findings that share a stable id and location", () => {
     const google = finding({ id: "search-bot-blocked", scope: "site", where: "robots.txt", message: "Googlebot is blocked" });

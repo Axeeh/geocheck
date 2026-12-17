@@ -16,11 +16,12 @@ All notable changes to this project are documented here. The format follows
   `020 7946 0000` became `+44020...`. It is now dropped by the country's rule
   (`0` in most countries, `1` for `+1`, `8` for `+7`, `06` for `+36`, with
   length checks), and kept where the leading `0` is part of the number (Italy,
-  San Marino, Vatican City, Cote d'Ivoire, Republic of the Congo).
-- Phone numbers were misread when written as `+44 (0)20 ...` or `+44 020 ...`,
-  with an extension or `tel:` URI parameters (`;ext=12`, `;phone-context=`),
-  as vanity numbers (`1-800-FLOWERS`), or with non-Latin digits (Arabic-Indic,
-  Persian, Devanagari, fullwidth).
+  San Marino, Vatican City, Cote d'Ivoire, Benin, Republic of the Congo).
+- Phone numbers were misread when written as `+44 (0)20 ...`, with a label,
+  an extension or `;ext=`, as vanity numbers (`1-800-FLOWERS`), or with
+  non-Latin digits (Arabic-Indic, Persian, Devanagari, fullwidth). A local
+  `tel:` number keeps its `;phone-context=`, so lines in different contexts
+  stay different.
 - Comparing with a baseline no longer counts a `phone-mismatch` as resolved
   when today's matching finds no mismatch in the baseline's own numbers: the
   rule changed, not the site. It is listed as unverified.

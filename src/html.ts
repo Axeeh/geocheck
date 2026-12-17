@@ -120,13 +120,16 @@ export function callingCode(digits: string): string {
  */
 const TRUNK: Record<string, RegExp | null> = {
   "39": null, "378": null, "379": null, // Italy, San Marino, Vatican City: 02 1234 5678 is +39 02 1234 5678
-  "225": null, "242": null, // Cote d'Ivoire, Republic of the Congo: 10 and 9 digit numbers starting with 0
+  "225": null, "229": null, "242": null, // Cote d'Ivoire, Benin, Republic of the Congo: numbers starting with 0
   "1": /^1(?=\d{10}$)/, // NANP: 1 202 555 0100
   "7": /^8(?=\d{10}$)/, // Russia, Kazakhstan: 8 495 123 45 67
   "36": /^06(?=\d{8,9}$)/, // Hungary: 06 1 234 5678
   "370": /^[08](?=\d{8}$)/, // Lithuania: 8, replaced by 0 from 2025
   "375": /^8?0(?=\d{9}$)/, // Belarus: 8 017 123 45 67, also written 017 123 45 67
 };
+
+/** True when a calling code's leading 0 is part of the number, dialled from abroad too (+39, +225, ...). */
+export const keepsLeadingZero = (code: string): boolean => TRUNK[code] === null;
 
 /** Any Unicode decimal digit (Arabic-Indic, Devanagari, fullwidth, ...) as its ASCII digit. */
 function asciiDigits(s: string): string {
@@ -147,15 +150,19 @@ const KEYPAD = "22233344455566677778889999";
 /**
  * Normalizes a phone number for comparison, keeping only the line itself:
  * - any script's digits become ASCII and fullwidth "＋" becomes "+";
- * - an extension, a pause or a tel: URI parameter (";ext=", ";phone-context=")
- *   is left out, and a label before the number is ignored;
- * - a vanity number ending in letters (1-800-FLOWERS) is read on the keypad;
- * - "00" becomes "+", and a national "0" right after the calling code, often
- *   written "+44 (0)20" or "+44 020", is dropped where the country does not
- *   dial it from abroad (Italy does: "+39 02" stays);
+ * - an extension, a pause or a tel: URI parameter (";ext=") is left out, and a
+ *   label before the number is ignored; a local number keeps its
+ *   ";phone-context=" as "@context", so lines in different contexts differ;
+ * - a vanity number ending in capitals after a hyphen or dot (1-800-FLOWERS)
+ *   is read on the keypad;
+ * - "00" becomes "+", and "(0)" right after the calling code ("+44 (0)20") is
+ *   the national prefix, dropped where the country does not dial it from
+ *   abroad (Italy does: "+39 (0)2" is "+39 02"). Any other 0 is a digit, so a
+ *   wrongly written "+44 020" stays different from "+44 20";
  * - a number without a country code gets `prefix` when one is given (e.g.
  *   "+44"), minus that country's trunk prefix: "+44" and "020 7946 0000" give
- *   "+442079460000", "+39" and "02 1234 5678" give "+390212345678".
+ *   "+442079460000", "+39" and "02 1234 5678" give "+390212345678". A calling
+ *   code without its own rule drops one leading 0, the most common trunk prefix.
  */
 export function normPhone(s: string, prefix?: string): string {
   let raw = s;
@@ -165,23 +172,27 @@ export function normPhone(s: string, prefix?: string): string {
     // keep the raw value
   }
   raw = asciiDigits(raw.replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)));
+  // ";phone-context=" from a tel: URI, or the "@context" this function wrote before.
+  let context = raw.match(/;\s*phone-context=([^;]+)/i)?.[1].trim();
+  const marked = raw.match(/^([^+@]*\d[^@]*)@(\S+)$/);
+  if (!context && marked) [raw, context] = [marked[1], marked[2]];
   raw = raw.split(/[;,#]|(?<![A-Za-z])(?:ext|extn|extension|x)\.?\s*(?=\d)/i)[0];
   raw = raw.slice(Math.max(0, raw.search(/[+\d]/)));
-  if (/^\+?[\d\s().\-/]*\d[\d\s().\-/]*[A-Za-z][A-Za-z\d.\-]*$/.test(raw.trim())) {
-    raw = raw.replace(/[A-Za-z]/g, (c) => KEYPAD[c.toUpperCase().charCodeAt(0) - 65]);
+  if (/^\+?[\d\s().\-/]*\d[-.][A-Z][A-Z\d.\-]*$/.test(raw.trim())) {
+    raw = raw.replace(/[A-Z]/g, (c) => KEYPAD[c.charCodeAt(0) - 65]);
   }
   let d = raw.replace(/[^\d+()]/g, "");
   if (d.startsWith("00")) d = "+" + d.slice(2);
   if (d.startsWith("+")) {
-    const rest = d.slice(1).replace(/[()]/g, "");
-    const code = callingCode(rest);
-    // A "0" right after the code ("+44 (0)20", "+44 020") is the national prefix,
-    // unless the country dials it from abroad. A "(0)" further on is a digit.
-    let national = rest.slice(code.length);
-    if (national.startsWith("0") && TRUNK[code] !== null) national = national.slice(1);
-    return "+" + code + national;
+    const body = d.slice(1);
+    const code = callingCode(body.replace(/[()]/g, ""));
+    // "(0)" right after the code is the national prefix, unless the country
+    // dials it from abroad. A "0" written without brackets is part of the number.
+    if (body.startsWith(code + "(0)")) return "+" + code + (TRUNK[code] === null ? "0" : "") + body.slice(code.length + 3).replace(/[()]/g, "");
+    return "+" + body.replace(/[()]/g, "");
   }
   d = d.replace(/[()]/g, "");
+  if (context) return `${d}@${context.startsWith("+") ? "+" + context.replace(/\D/g, "") : context.toLowerCase()}`;
   if (prefix && d.length >= 6) {
     const code = prefix.replace(/\D/g, "");
     const trunk = code in TRUNK ? TRUNK[code] : /^0/;
@@ -202,7 +213,7 @@ export function samePhone(a: string, b: string): boolean {
   if (x === y) return true;
   const intl = x.startsWith("+") ? x : y.startsWith("+") ? y : null;
   const local = intl === x ? y : x;
-  if (!intl || local.startsWith("+")) return false;
+  if (!intl || local.startsWith("+") || local.includes("@")) return false;
   return normPhone(local, "+" + callingCode(intl.slice(1))) === intl;
 }
 

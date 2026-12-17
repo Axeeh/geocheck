@@ -1,12 +1,27 @@
 import type { AuditComparison, AuditResult, Category, Issue } from "./types.js";
 import { CATEGORIES } from "./score.js";
 import { isBusinessType, isContentPage, llmsMeasured, mismatchedPhones, pathOf, sitemapReadUnavailable } from "./checks.js";
+import { callingCode, keepsLeadingZero } from "./html.js";
 
 const key = (issue: Issue) => JSON.stringify([
   issue.id, issue.category, issue.scope, issue.where ?? "",
   // This legacy id is shared by Googlebot and Bingbot, including in 0.1.0 JSON.
   issue.id === "search-bot-blocked" ? issue.message.match(/^(Googlebot|Bingbot)\b/)?.[1] ?? "" : "",
 ]);
+/**
+ * Up to 0.4.0, --phone-prefix kept the trunk 0 ("+44" and "020..." gave "+44020...").
+ * Reading a baseline number without it tells an engine change from a site fix.
+ */
+const withoutLegacyTrunk = (phone: string): string => {
+  if (!phone.startsWith("+")) return phone;
+  const code = callingCode(phone.slice(1));
+  return phone[1 + code.length] === "0" && !keepsLeadingZero(code) ? `+${code}${phone.slice(2 + code.length)}` : phone;
+};
+/** True when today's matching still finds a phone mismatch in a baseline's own numbers. */
+const baselinePhoneMismatch = (nap: Partial<AuditResult["site"]["nap"]> | undefined): boolean => {
+  if (!Array.isArray(nap?.phonesInLinks) || !Array.isArray(nap?.phonesInJsonLd)) return false;
+  return mismatchedPhones({ phonesInLinks: nap.phonesInLinks.map(withoutLegacyTrunk), phonesInJsonLd: nap.phonesInJsonLd.map(withoutLegacyTrunk) }).length > 0;
+};
 const pagePaths = (result: AuditResult) => new Set(result.pages.filter((p) => p.ok).map((p) => pathOf(p.url)));
 const sameSet = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((v) => b.has(v));
 
@@ -33,7 +48,7 @@ export function compareAudits(before: AuditResult, after: AuditResult): AuditCom
     if (i.id === "llms-txt-missing" && !llmsMeasured(after.site.llmsTxt)) return false;
     // Phone matching improved over versions: if today's matching finds no mismatch in the
     // baseline's own numbers either, the rule changed, not the site.
-    if (i.id === "phone-mismatch" && !(before.site.nap && mismatchedPhones(before.site.nap).length)) return false;
+    if (i.id === "phone-mismatch" && !baselinePhoneMismatch(before.site.nap)) return false;
     if (i.id === "no-author" && !parsedAfter.some((p) => pathOf(p.url) === i.where && p.contentSignals?.article)) return false;
     if (i.id === "citation-url-invalid" && !parsedAfter.some((p) => pathOf(p.url) === i.where && p.contentSignals?.citationLinks)) return false;
     if (i.id === "no-dates" && !parsedAfter.some((p) => isContentPage(p) && p.contentSignals)) return false;

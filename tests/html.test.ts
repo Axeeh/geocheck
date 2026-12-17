@@ -92,11 +92,13 @@ describe("normPhone", () => {
     expect(normPhone("01 23 45 67 89", "+225")).toBe("+2250123456789");
     expect(normPhone("+225 01 23 45 67 89")).toBe("+2250123456789");
     expect(normPhone("+225 (0)1 23 45 67 89")).toBe("+2250123456789");
+    expect(normPhone("+229 01 97 12 34 56")).toBe("+2290197123456");
+    expect(normPhone("01 97 12 34 56", "+229")).toBe("+2290197123456");
   });
 
-  it("drops a national 0 written right after the calling code", () => {
+  it("drops a national (0) right after the calling code and keeps any other 0", () => {
     expect(normPhone("+44 (0)20 7946 0000")).toBe("+442079460000");
-    expect(normPhone("+44 020 7946 0000")).toBe("+442079460000");
+    expect(normPhone("+44 020 7946 0000")).toBe("+4402079460000");
     expect(normPhone("0041 (0) 44 123 45 67")).toBe("+41441234567");
     expect(normPhone("+39 (0)2 1234 5678")).toBe("+390212345678");
     expect(normPhone("+44 20 7946 (0)000")).toBe("+442079460000");
@@ -106,8 +108,17 @@ describe("normPhone", () => {
     expect(normPhone("+1-202-555-0100;ext=12")).toBe("+12025550100");
     expect(normPhone("+1 202 555 0100 ext. 12")).toBe("+12025550100");
     expect(normPhone("+1 202 555 0100x12")).toBe("+12025550100");
-    expect(normPhone("555-0100;phone-context=+1-202")).toBe("5550100");
     expect(normPhone("Tel. 020 7946 0000", "+44")).toBe("+442079460000");
+    expect(normPhone("Tel: +1 202 555 0100 office")).toBe("+12025550100");
+    expect(normPhone("Тел.: +7 495 123-45-67")).toBe("+74951234567");
+    expect(normPhone("هاتف: +971 4 123 4567")).toBe("+97141234567");
+  });
+
+  it("keeps the phone-context of a local tel: number", () => {
+    expect(normPhone("555-0100;phone-context=+1-202")).toBe("5550100@+1202");
+    expect(normPhone("555-0100;phone-context=Example.COM")).toBe("5550100@example.com");
+    expect(normPhone(normPhone("555-0100;phone-context=+1-202"))).toBe("5550100@+1202");
+    expect(normPhone("555-0100;phone-context=+1-202", "+1")).toBe("5550100@+1202");
   });
 
   it("reads vanity numbers on the keypad", () => {
@@ -142,7 +153,7 @@ describe("samePhone", () => {
     expect(samePhone("+39 02 1234 5678", "02 1234 5678")).toBe(true);
     expect(samePhone("(202) 555-0100", "+1 202 555 0100")).toBe(true);
     expect(samePhone("01 23 45 67 89", "+225 01 23 45 67 89")).toBe(true);
-    expect(samePhone("+44 020 7946 0000", "+44 (0)20 7946 0000")).toBe(true);
+    expect(samePhone("555-0100;phone-context=+1-202", "555-0100;phone-context=+1-202")).toBe(true);
   });
 
   it("tells different lines apart", () => {
@@ -150,6 +161,10 @@ describe("samePhone", () => {
     expect(samePhone("+44 20 7946 0000", "+49 20 7946 0000")).toBe(false);
     expect(samePhone("020 7946 0000", "020 7946 0001")).toBe(false);
     expect(samePhone("25550100", "+12025550100")).toBe(false);
+    expect(samePhone("+229 01 97 12 34 56", "+229 1 97 12 34 56")).toBe(false);
+    expect(samePhone("+44 020 7946 0000", "+44 20 7946 0000")).toBe(false);
+    expect(samePhone("555-0100;phone-context=+1-202", "555-0100;phone-context=+1-415")).toBe(false);
+    expect(samePhone("555-0100;phone-context=+1-202", "+12025550100")).toBe(false);
     expect(samePhone("12345", "+4412345")).toBe(false);
   });
 });
