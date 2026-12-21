@@ -242,11 +242,11 @@ The action runs the npm package and adds the report to the job summary.
 | `fail-on` | `high` | `high`, `medium`, `low` or `never` |
 | `min-score` | | Fail below this overall score (0 to 100) |
 | `max-pages` | `30` | Pages to read |
-| `version` | `0.4.0` | Version of `@axeeh/geocheck` to run |
+| `version` | `0.4.1` | Version of `@axeeh/geocheck` to run |
 
 | Output | |
 |---|---|
 | `report` | Path of the Markdown report |
 
 `v0` follows the latest 0.x release. To pin one version, use its tag, for example
-`Axeeh/geocheck@v0.4.0`.
+`Axeeh/geocheck@v0.4.1`.

@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-21
+
 ### Changed
 
 - Documentation rewritten. New pages: `docs/getting-started.md`, from the first
