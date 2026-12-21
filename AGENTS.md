@@ -41,7 +41,8 @@ links, it does not repeat option tables or formulas.
   step; `web/?mock=1` runs on `web/fixtures/`.
 - **Outcome**: `src/ai-agents.ts` (list of AI user agents and assistant
   referrers used by `logs` and `ga4`; `robots.ts` keeps its own crawler list),
-  `logs.ts`, `src/visibility/`: `config.ts` (typed panels, `panelHash`,
+  `logs.ts`, `ip-ranges.ts` (published crawler IP lists for `logs --verify-ips`),
+  `src/visibility/`: `config.ts` (typed panels, `panelHash`,
   anti-leak), `types.ts`, `errors.ts` (`EngineError` with `retryable`, `code`,
   `partialBilling`), `engines.ts` (raw-HTTP API adapters, `ENGINES`,
   `resolveLocationMode`), `cli-engines.ts` (`codex`, `claude-code`,
@@ -88,8 +89,8 @@ working as designed, never "site down".
 ## Rules
 
 - Zero runtime dependencies. Dev dependencies only.
-- Checks stay pure: network only in `fetch.ts`, `audit.ts` and
-  `visibility/engines.ts`. Agent CLI subprocesses only in
+- Checks stay pure: network only in `fetch.ts`, `audit.ts`,
+  `ip-ranges.ts` and `visibility/engines.ts`. Agent CLI subprocesses only in
   `visibility/cli-engines.ts` (`cli.ts` spawns only the OS browser opener in
   `openBrowser`).
 - Tests never call a paid API or a real agent CLI: inject `fetchImpl`, `ask`
@@ -103,7 +104,8 @@ working as designed, never "site down".
   phased out.)
 - "Not measured" is never "missing" or "not mentioned": unreadable robots.txt
   is `unknown`, an unreachable home throws `UnreachableError` (exit 2), a
-  failed visibility call is not measured.
+  failed visibility call is not measured, a crawler IP that cannot be checked is
+  `unverified`. IP list addresses come from the operator's own documentation.
 - Search crawlers, training crawlers and user-triggered fetchers are separate.
   User-fetch restrictions are informational; a crawl block never guarantees a
   URL cannot appear in search.

@@ -20,10 +20,12 @@ export { answerId, createLabels, evaluateLabels, labelAnswers, labelQueue, label
 export type { EvaluateOptions, LabelIO, LabelOptions } from "./visibility/labels.js";
 export { formatEvaluationText, formatEvaluationMarkdown } from "./visibility/label-report.js";
 export { parseLogLine, analyzeLogEntries, analyzeLogFiles, formatLogsText, formatLogsMarkdown } from "./logs.js";
+export { IP_RANGE_SOURCES, loadIpRanges } from "./ip-ranges.js";
 export { AI_AGENTS, AI_REFERRERS, classifyUserAgent, classifyReferrer, ga4SourceRegex } from "./ai-agents.js";
 export type * from "./types.js";
 export type * from "./visibility/types.js";
 export type { OpenVisibilityStoreOptions } from "./visibility/store.js";
-export type { LogEntry, LogReport, AgentStats, ReferralStats } from "./logs.js";
+export type { LogEntry, LogReport, LogOptions, AgentStats, IpCheck, ReferralStats } from "./logs.js";
+export type { IpList, IpRanges, IpRangeSource, IpVerdict } from "./ip-ranges.js";
 export type { AiAgent, AgentKind, AiReferrer } from "./ai-agents.js";
 export type * from "./dashboard/contract.js";

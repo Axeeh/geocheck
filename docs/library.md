@@ -142,6 +142,7 @@ console.log(formatVisibilityMarkdown(report));
 | `analyzeLogFiles`, `analyzeLogEntries`, `parseLogLine` | Read access logs |
 | `formatLogsText`, `formatLogsMarkdown` | Render a `LogReport` |
 | `AI_AGENTS`, `AI_REFERRERS`, `classifyUserAgent`, `classifyReferrer` | AI user agents and assistant referrers |
+| `loadIpRanges`, `IP_RANGE_SOURCES` | The IP ranges AI operators publish. Pass the result as `ipRanges` in the options of `analyzeLogFiles` or `analyzeLogEntries` |
 | `ga4SourceRegex` | The regex `geocheck ga4` prints |
 
 The types of the audit, the dashboard API, AI visibility, logs and agents are

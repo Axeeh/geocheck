@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `geocheck logs --verify-ips` checks the address behind each AI crawler's
+  user agent against the IP ranges its operator publishes, and counts requests
+  as verified, outside the published ranges, or not verified. A crawler whose
+  operator publishes no list, or whose list cannot be read, is always "not
+  verified". Only the lists are downloaded: nothing from the log is sent. Also
+  in the library as `loadIpRanges`.
+
 ## [0.4.1] - 2026-12-21
 
 ### Changed

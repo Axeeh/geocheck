@@ -123,7 +123,6 @@ Issues (1 high, 3 medium, 5 low, 1 info)
 ## Roadmap
 
 - [ ] `hreflang` and multi-language checks
-- [ ] Check AI crawler IP addresses against the ranges their operators publish
 
 Ideas and bug reports are welcome in the
 [issues](https://github.com/Axeeh/geocheck/issues). Released changes are in the
