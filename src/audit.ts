@@ -6,16 +6,21 @@ import { evaluateRobots, parseRobots, unknownBots } from "./robots.js";
 import { readSitemaps } from "./sitemap.js";
 import {
   checkHome, checkPage, checkPageSpeed, checkRedirects, checkRobots, checkSitemap, checkSiteWide, sortIssues, summarize,
-  checkPageRobots, checkCanonicalTarget, hasNoindex, llmsMeasured,
+  checkPageRobots, checkCanonicalTarget, hasNoindex, llmsMeasured, pathOf, sitemapReadUnavailable,
 } from "./checks.js";
+import { alternateUrl, checkHreflang, checkHreflangMissing, hreflangFromHeader, urlKey, type HreflangTarget } from "./hreflang.js";
 import { computeScore } from "./score.js";
 import { computeDualScore } from "./dual-score.js";
-import type { AuditOptions, AuditResult, CanonicalTarget, Category, FetchResult, Issue, PageResult, PageSpeed, SiteData } from "./types.js";
+import type { AuditOptions, AuditResult, CanonicalTarget, Category, FetchResult, HreflangLink, Issue, PageResult, PageSpeed, SiteData } from "./types.js";
 
 export const DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; geocheck; +https://github.com/Axeeh/geocheck)";
 
 /** Keep the same legacy score inputs for CLI thresholds and historical baselines. */
 const DUAL_SCORE_ONLY = new Set(["nosnippet", "same-as-missing", "no-dates", "no-author", "heading-skip"]);
+const inLegacyScore = (id: string): boolean => !DUAL_SCORE_ONLY.has(id) && !id.startsWith("hreflang-");
+
+/** Language versions fetched only to check their links back, beyond the audited pages. */
+const MAX_HREFLANG_TARGETS = 30;
 
 /** Thrown when the home page gives no answer at all: nothing was checked, so nothing can be concluded. */
 export class UnreachableError extends Error {
@@ -149,6 +154,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   const scope = scopeOf(start);
   const sm = await readSitemaps(http, candidates, scope);
   const smUrls = isLocal ? sm.urls.map(toLocal) : sm.urls;
+  const smAlternates = new Map([...sm.alternates].map(([loc, links]) => [urlKey(isLocal ? toLocal(loc) : loc), links]));
+  /** The three ways to declare language versions are equivalent: read them together. */
+  const alternatesOf = (r: FetchResult, head: HreflangLink[]): HreflangLink[] =>
+    [...head, ...hreflangFromHeader(r.headers?.get("link")), ...(smAlternates.get(urlKey(r.url)) ?? [])];
 
   const sitemapStatus: SiteData["sitemapStatus"] = [];
   // Spread the status checks over the sitemap's sections instead of its first entries.
@@ -224,7 +233,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     if (canonicalKey) canonicalSeen.add(variantKey);
     const url = u === start.href ? u : r.url;
     pages.push({ ok: true, url, finalUrl: r.url, status: r.status, ms: r.ms, kb: Math.round(r.body.length / 1024), xRobots: r.headers?.get("x-robots-tag") ?? null,
-      inSitemap: sitemapKeys.has(key) || sitemapKeys.has(finalKey), ...p });
+      inSitemap: sitemapKeys.has(key) || sitemapKeys.has(finalKey), ...p, alternates: alternatesOf(r, p.alternates ?? []) });
     for (const l of p.internal) {
       const linkKey = pageKey(l);
       // Follow only links in scope that search engines may crawl: a cart or login page
@@ -265,6 +274,50 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     }
     issues.push(...checkCanonicalTarget(p, canonicalTargets.get(url)!));
   }
+
+  // Language versions. Return links need the other page too: reuse the audited ones and
+  // fetch a limited number of others on this origin that search engines may crawl.
+  const indexable = ok.filter((p) => !hasNoindex(p.robots) && !hasNoindex(p.xRobots));
+  // A dev server stands in for the public site its canonicals and sitemap name.
+  const publicOrigins = new Set(isLocal ? [...ok.map((p) => p.canonical), ...sm.urls].flatMap((u) => { try { return [new URL(u ?? "").origin]; } catch { return []; } }) : []);
+  const localize = (u: string): string => {
+    const url = new URL(u);
+    return publicOrigins.has(url.origin) ? origin + url.pathname + url.search : u;
+  };
+  const responses = new Map([...fetched].map(([u, r]) => [urlKey(u), r]));
+  const wanted = new Map<string, string>();
+  const versionsOf = new Map(indexable.map((p) => [p, (p.alternates ?? []).flatMap((l) => {
+    const u = alternateUrl(l.href, p.finalUrl);
+    const url = u ? localize(u) : null;
+    const self = url && [p.url, p.finalUrl].some((own) => urlKey(own) === urlKey(url));
+    return url && !self && new URL(url).origin === origin ? [url] : [];
+  })]));
+  for (const urls of versionsOf.values()) for (const url of urls) {
+    if (!responses.has(urlKey(url)) && (!robotsReadable || isLocal || evaluateRobots(robotsParsed, "Googlebot", url).allowed)) wanted.set(urlKey(url), url);
+  }
+  const extra = [...wanted].slice(0, MAX_HREFLANG_TARGETS);
+  for (let i = 0; i < extra.length; i += 8) {
+    progress(`language versions ${i + 1}-${Math.min(i + 8, extra.length)} of ${extra.length}`);
+    await Promise.all(extra.slice(i, i + 8).map(async ([key, url]) => { responses.set(key, await http.get(url)); }));
+  }
+  const hreflangTargets = new Map<string, HreflangTarget>();
+  for (const key of new Set([...versionsOf.values()].flat().map(urlKey))) {
+    const r = responses.get(key);
+    if (!r) continue;
+    // A bot wall or a rate limit is not proof that the version is broken.
+    const unread = Boolean(wallOf(r)) || r.status === 429;
+    const data = !unread && r.status === 200 && /html/i.test(r.headers?.get("content-type") ?? "text/html") ? parsePage(r.url, r.body, { origin }) : null;
+    hreflangTargets.set(key, { status: unread ? 0 : r.status, finalUrl: r.url,
+      noindex: hasNoindex(data?.robots ?? null) || hasNoindex(r.headers?.get("x-robots-tag") ?? null), alternates: alternatesOf(r, data?.alternates ?? []) });
+  }
+  for (const p of indexable) issues.push(...checkHreflang(p, pathOf(p.url), { localize, targets: hreflangTargets }));
+  // Annotations can sit in a sitemap that was not read: then nothing is "missing".
+  if (sm.complete && !sitemapReadUnavailable(sm.read)) issues.push(...checkHreflangMissing(indexable));
+  const hreflang: SiteData["hreflang"] = {
+    annotated: indexable.filter((p) => p.alternates?.length).length,
+    checked: [...hreflangTargets.values()].filter((t) => t.status !== 0).length,
+    unverified: [...versionsOf].filter(([, urls]) => urls.some((u) => !hreflangTargets.get(urlKey(u))?.status)).map(([p]) => pathOf(p.url)),
+  };
   const { nap, geo } = summarize(ok, options.phonePrefix);
   issues.push(...checkSiteWide(ok, { nap, geo, llmsTxt }, origin, start.href));
 
@@ -294,6 +347,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
     coverage: { discovered: discovered.size, audited: pages.length, ...(consolidated ? { consolidated } : {}),
       truncated: queue.some((u) => !seen.has(pageKey(u))), sitemapChecked: sitemapStatus.length, sitemapTruncated: smUrls.length > maxCheck },
     canonicalTargets: [...canonicalTargets.values()],
+    hreflang,
     nap,
     geo,
     ...(pageSpeed ? { pageSpeed } : {}),
@@ -308,7 +362,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditResult> {
   if (site.nap.localBusiness === false && !unmeasured.includes("local")) unmeasured.push("local");
   return {
     site, pages, issues: sorted,
-    score: computeScore(sorted.filter((i) => !DUAL_SCORE_ONLY.has(i.id)), ok.length, { unmeasured }),
+    score: computeScore(sorted.filter((i) => inLegacyScore(i.id)), ok.length, { unmeasured }),
     scores: { seo: scores.seo.value, geo: scores.geo.value },
   };
 }
