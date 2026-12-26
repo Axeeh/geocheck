@@ -24,7 +24,7 @@ const dashboardStatus = (r: Awaited<ReturnType<typeof audit>>, rule: string) =>
 
 describe("hreflang values", () => {
   it("accepts what Google documents", () => {
-    for (const ok of ["en", "en-GB", "EN-gb", "x-default", "X-Default", "zh-Hant", "zh-Hans-US", "pt-BR", "ar", "ja", "he", "iw", " de-CH "]) expect(hreflangProblem(ok), ok).toBeNull();
+    for (const ok of ["en", "en-GB", "EN-gb", "x-default", "X-Default", "zh-Hant", "zh-hant", "ZH-HANS-US", "pt-BR", "ar", "ja", "he", "iw", " de-CH "]) expect(hreflangProblem(ok), ok).toBeNull();
   });
   it("rejects the rest, with a suggestion when there is an obvious one", () => {
     expect(hreflangProblem("en-UK")).toContain('use "en-GB"');
@@ -105,6 +105,10 @@ describe("hreflang audit", () => {
     const r = await audit({ ...good(), [`${O}/it/`]: version("/it/", "en", PAIR, `${O}/en/`) });
     expect(hreflang(r)).toEqual(["hreflang-canonical-conflict /it/", "hreflang-lang-mismatch /it/"]);
   });
+  it("reports a language mismatch when hreflang includes a script", async () => {
+    const r = await audit({ ...good(), [`${O}/`]: version("/", "en", alt({ "zh-Hant": `${O}/` })) }, { maxPages: 1 });
+    expect(hreflang(r)).toEqual(["hreflang-lang-mismatch /"]);
+  });
   it("treats nb and no as the same language", async () => {
     const set = alt({ no: `${O}/`, en: `${O}/en/` });
     expect(hreflang(await audit({ ...good(), [`${O}/`]: version("/", "nb-NO", set), [`${O}/en/`]: version("/en/", "en", set) }, { maxPages: 1 }))).toEqual([]);
@@ -140,6 +144,13 @@ describe("hreflang audit", () => {
     expect(incomplete.site.hreflang?.sitemapComplete).toBe(false);
     expect(dashboardStatus(incomplete, "hreflang-missing")).toBe("not-measured");
     expect(compareAudits(await audit(plain), incomplete).unverified.map((i) => i.id)).toContain("hreflang-missing");
+    const withAnnotations = await audit({
+      ...good(),
+      ...Object.fromEntries(sitemaps.map((u) => [u, good()[`${O}/sitemap.xml`]])),
+      [`${O}/sitemap.xml`]: sitemapIndex,
+    });
+    expect(withAnnotations.site.hreflang?.annotated).toBeGreaterThan(0);
+    expect(dashboardStatus(withAnnotations, "hreflang-invalid-code")).toBe("not-measured");
   });
   it("combines alternate declarations for a page across sitemap files", async () => {
     const sitemaps = ["en", "it"].map((lang) => `${O}/sitemap-${lang}.xml`);
