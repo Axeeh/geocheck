@@ -25,6 +25,7 @@ const REGIONS = new Set(("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB 
   "UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW").split(" "));
 
 const X_DEFAULT = "x-default";
+const SCRIPTS = new Intl.DisplayNames("en", { type: "script", fallback: "none" });
 
 /** Why a value is not a code Google supports, with a suggestion when there is an obvious one; null when it is fine. */
 export function hreflangProblem(value: string): string | null {
@@ -41,6 +42,7 @@ export function hreflangProblem(value: string): string | null {
   const m = /^([a-z]{2,3})(?:-([a-z]{4}))?(?:-([a-z]{2}|\d{3}))?$/i.exec(code);
   if (!m) return `${quoted} is not a language or language-region code`;
   if (!LANGUAGES.has(m[1].toLowerCase())) return `${quoted} does not start with a two-letter ISO 639-1 language code${suggest(code)}`;
+  if (m[2] && !SCRIPTS.of(m[2])) return `${quoted} has an unrecognized ISO 15924 script code`;
   if (m[3] && !REGIONS.has(m[3].toUpperCase())) return `${quoted} has a region that is not an ISO 3166-1 alpha-2 country code${suggest(code)}`;
   return null;
 }
@@ -108,7 +110,7 @@ export interface HreflangTarget {
 export interface HreflangContext {
   /** Maps a declared URL to the one audited (a dev server stands in for the public site). */
   localize?: (url: string) => string;
-  /** Targets by `urlKey`. A missing one was not checked. */
+  /** Targets by exact absolute URL without its fragment. A missing one was not checked. */
   targets: Map<string, HreflangTarget>;
 }
 
@@ -160,20 +162,25 @@ export function checkHreflang(p: OkPage, where: string, { localize = (u) => u, t
   if (versions.length && !versions.some((v) => self.has(v.key))) add("hreflang-self-missing", "medium", "The hreflang links do not include the page itself");
 
   const lang = p.lang ? languageOf(p.lang) : null;
-  const declaredLanguages = ownCodes.filter((c) => hreflangProblem(c) === null).map(languageOf);
+  const validOwnCodes = ownCodes.filter((c) => hreflangProblem(c) === null);
+  const declaredLanguages = validOwnCodes.map(languageOf);
   if (lang && declaredLanguages.length && !declaredLanguages.includes(lang)) {
-    add("hreflang-lang-mismatch", "low", `hreflang says the page is "${ownCodes[0]}", but its html lang is "${p.lang}"`);
+    add("hreflang-lang-mismatch", "low", `hreflang says the page is "${validOwnCodes[0]}", but its html lang is "${p.lang}"`);
   }
 
   const errors: string[] = [], redirects: string[] = [], noindex: string[] = [], noReturn: string[] = [];
-  const done = new Set<string>();
-  for (const v of versions) {
-    if (own.has(v.key) || done.has(v.key)) continue;
-    done.add(v.key);
-    const t = targets.get(v.key);
+  const ownUrls = new Set([alternateUrl(p.url, p.url), alternateUrl(p.finalUrl, p.finalUrl)]);
+  const uniqueTargets = new Map<string, (typeof versions)[number]>();
+  for (const version of versions) {
+    if (ownUrls.has(version.url)) continue;
+    const previous = uniqueTargets.get(version.url);
+    if (!previous || previous.code === X_DEFAULT) uniqueTargets.set(version.url, version);
+  }
+  for (const v of uniqueTargets.values()) {
+    const t = targets.get(v.url);
     if (!t || t.status === 0) continue;
     if (t.status !== 200) { errors.push(`${v.code} answers ${t.status} (${v.url})`); continue; }
-    if (urlKey(t.finalUrl) !== v.key) {
+    if (alternateUrl(t.finalUrl, v.url) !== v.url) {
       // Google suggests x-default for home pages that redirect by language.
       if (v.code !== X_DEFAULT) redirects.push(`${v.code} goes to ${t.finalUrl}`);
       continue;

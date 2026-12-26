@@ -64,7 +64,7 @@ An id that ends in `:<bot>` fires once per crawler, for example
 | `viewport-missing` | high | page | No meta viewport. Check the layout on a phone before calling it broken. |
 | `lang-missing` | low | page | No `lang` on `<html>`. |
 | `hreflang-canonical-conflict` | high | page | The page is listed as one language version, but its canonical selects another: it asks to be dropped in favour of a translation. |
-| `hreflang-invalid-code` | medium | page | A value Google does not support: not an ISO 639-1 language, a region that is not an ISO 3166-1 alpha-2 country (`en-UK`, `es-419`), an underscore. |
+| `hreflang-invalid-code` | medium | page | An unsupported language, script, region or separator, such as `zh-Hnat`, `en-UK`, `es-419` or `en_US`. |
 | `hreflang-invalid-url` | medium | page | The link is empty, relative or not HTTP(S). Google asks for full URLs. |
 | `hreflang-conflict` | medium | page | One hreflang value points to several URLs. |
 | `hreflang-self-missing` | medium | page | The annotations do not include the page itself, or its canonical address. |

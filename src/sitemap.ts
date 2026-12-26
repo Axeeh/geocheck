@@ -34,7 +34,9 @@ export async function readSitemaps(http: Fetcher, candidates: string[], scope = 
     if (isIndex) queue.push(...preferScope(locs, scope));
     else {
       locs.forEach((l) => urls.add(l));
-      for (const [loc, links] of hreflangFromSitemap(r.body, decode)) alternates.set(loc, links);
+      for (const [loc, links] of hreflangFromSitemap(r.body, decode)) {
+        alternates.set(loc, [...(alternates.get(loc) ?? []), ...links]);
+      }
     }
   }
   return { read, urls: [...urls], alternates, complete: !queue.some((sm) => !seen.has(sm)) };

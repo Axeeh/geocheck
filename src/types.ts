@@ -156,7 +156,7 @@ export interface SiteData {
     consolidated?: number };
   canonicalTargets?: CanonicalTarget[];
   /** Language versions: pages with annotations, versions read, and pages (paths) with a same-origin version that could not be read. */
-  hreflang?: { annotated: number; checked: number; unverified: string[] };
+  hreflang?: { annotated: number; checked: number; unverified: string[]; sitemapComplete: boolean };
   nap: { phonesInLinks: string[]; phonesInJsonLd: string[]; emails: string[]; whatsapp: boolean; localBusiness?: boolean };
   geo: { questionHeadings: number; answerBlocks: number; nearAnswerBlocks: number; blocksMeasured: number };
   pageSpeed?: PageSpeed;

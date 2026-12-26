@@ -44,6 +44,7 @@ on Node.js 20, 22 and 24.
 |---|---|
 | `src/audit.ts` | Runs an audit: fetches, reads, checks, scores |
 | `src/checks.ts` | The rules, as pure functions from measured data to findings |
+| `src/hreflang.ts` | Language annotations and rules for alternate versions |
 | `src/score.ts`, `src/dual-score.ts` | Overall, SEO and GEO scores |
 | `src/advice.ts` | The reason and the fix for each rule, in English and Italian |
 | `src/report/` | Text, Markdown and HTML reports |
