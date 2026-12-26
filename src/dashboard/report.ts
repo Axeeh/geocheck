@@ -47,7 +47,8 @@ function checkOutcomes({ site, pages }: AuditResult, failed: Set<string>): Check
   const httpBlocked = site.redirects?.http.some((h) => h.blocked) ? "Bot protection answered the HTTP address." : undefined;
   const homeBlocked = site.home.blocked ? "Bot protection answered instead of the home page." : undefined;
   const noBusiness = business.length ? undefined : "No business or organization markup was detected.";
-  const noHreflang = site.hreflang?.annotated ? undefined : "No hreflang links were declared.";
+  const incompleteHreflang = !site.hreflang?.sitemapComplete ? "Sitemap coverage was incomplete." : undefined;
+  const noHreflang = incompleteHreflang ?? (site.hreflang?.annotated ? undefined : "No hreflang links were declared.");
   const hreflangTargets = noHreflang ?? (site.hreflang?.unverified.length ? "Some language versions were not verified."
     : site.hreflang?.checked ? undefined : "No language versions on this site address were checked.");
   const languages = pageLanguages(ok.filter((page) => !hasNoindex(page.robots) && !hasNoindex(page.xRobots)));
@@ -82,8 +83,7 @@ function checkOutcomes({ site, pages }: AuditResult, failed: Set<string>): Check
     "canonical-target-unverified": noCanonicalTargets,
     ...Object.fromEntries(["invalid-code", "invalid-url", "conflict", "self-missing", "canonical-conflict", "lang-mismatch"].map((id) => [`hreflang-${id}`, noHreflang])),
     ...Object.fromEntries(["target-error", "target-redirect", "target-noindex", "no-return"].map((id) => [`hreflang-${id}`, hreflangTargets])),
-    "hreflang-missing": !site.hreflang?.sitemapComplete ? "Sitemap coverage was incomplete."
-      : languages.length > 1 ? undefined : "The audited indexable pages declare fewer than two languages.",
+    "hreflang-missing": incompleteHreflang ?? (languages.length > 1 ? undefined : "The audited indexable pages declare fewer than two languages."),
     "og-image-relative": ok.some((page) => page.og.image) ? undefined : "No social preview images were declared.",
     "heading-skip": ok.some((page) => page.contentSignals) ? undefined : "Heading levels were not collected.",
     "img-alt-missing": ok.some((page) => page.imgCount > 0) ? undefined : "No images were found.",

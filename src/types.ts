@@ -155,7 +155,7 @@ export interface SiteData {
     /** Sampled URLs skipped because they declare an already audited page as canonical. */
     consolidated?: number };
   canonicalTargets?: CanonicalTarget[];
-  /** Language versions: pages with annotations, versions read, and pages (paths) with a same-origin version that could not be read. */
+  /** Language versions: pages with annotations, targets checked, paths with unverified versions, and sitemap coverage. */
   hreflang?: { annotated: number; checked: number; unverified: string[]; sitemapComplete: boolean };
   nap: { phonesInLinks: string[]; phonesInJsonLd: string[]; emails: string[]; whatsapp: boolean; localBusiness?: boolean };
   geo: { questionHeadings: number; answerBlocks: number; nearAnswerBlocks: number; blocksMeasured: number };

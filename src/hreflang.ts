@@ -42,7 +42,10 @@ export function hreflangProblem(value: string): string | null {
   const m = /^([a-z]{2,3})(?:-([a-z]{4}))?(?:-([a-z]{2}|\d{3}))?$/i.exec(code);
   if (!m) return `${quoted} is not a language or language-region code`;
   if (!LANGUAGES.has(m[1].toLowerCase())) return `${quoted} does not start with a two-letter ISO 639-1 language code${suggest(code)}`;
-  if (m[2] && !SCRIPTS.of(m[2])) return `${quoted} has an unrecognized ISO 15924 script code`;
+  if (m[2]) {
+    const script = m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
+    if (!SCRIPTS.of(script)) return `${quoted} has an unrecognized ISO 15924 script code`;
+  }
   if (m[3] && !REGIONS.has(m[3].toUpperCase())) return `${quoted} has a region that is not an ISO 3166-1 alpha-2 country code${suggest(code)}`;
   return null;
 }
