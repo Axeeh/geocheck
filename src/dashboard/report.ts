@@ -1,6 +1,7 @@
 import { ADVICE, getAdvice } from "../advice.js";
-import { isBusinessType, isContentPage, llmsMeasured, pathOf, sitemapReadUnavailable } from "../checks.js";
+import { hasNoindex, isBusinessType, isContentPage, llmsMeasured, pathOf, sitemapReadUnavailable } from "../checks.js";
 import { baseRule, computeDualScore, ruleImpact, SCORE_KINDS } from "../dual-score.js";
+import { pageLanguages } from "../hreflang.js";
 import { BOTS, CLASSIC_SEARCH } from "../robots.js";
 import type { AuditResult, Severity } from "../types.js";
 import type { CheckOutcome, DashboardReport, Finding, PageSummary, Text } from "./contract.js";
@@ -46,6 +47,10 @@ function checkOutcomes({ site, pages }: AuditResult, failed: Set<string>): Check
   const httpBlocked = site.redirects?.http.some((h) => h.blocked) ? "Bot protection answered the HTTP address." : undefined;
   const homeBlocked = site.home.blocked ? "Bot protection answered instead of the home page." : undefined;
   const noBusiness = business.length ? undefined : "No business or organization markup was detected.";
+  const noHreflang = site.hreflang?.annotated ? undefined : "No hreflang links were declared.";
+  const hreflangTargets = noHreflang ?? (site.hreflang?.unverified.length ? "Some language versions were not verified."
+    : site.hreflang?.checked ? undefined : "No language versions on this site address were checked.");
+  const languages = pageLanguages(ok.filter((page) => !hasNoindex(page.robots) && !hasNoindex(page.xRobots)));
   const psi = site.pageSpeed?.performance;
   const notes: Record<string, string | undefined> = {
     "home-status": homeBlocked,
@@ -75,6 +80,10 @@ function checkOutcomes({ site, pages }: AuditResult, failed: Set<string>): Check
     "canonical-target-redirect": noCanonicalTargets ?? canonicalUnavailable,
     "canonical-target-noindex": noCanonicalTargets ?? canonicalUnavailable ?? (alternateTargets ? undefined : "No canonical links to another same-origin page were checked."),
     "canonical-target-unverified": noCanonicalTargets,
+    ...Object.fromEntries(["invalid-code", "invalid-url", "conflict", "self-missing", "canonical-conflict", "lang-mismatch"].map((id) => [`hreflang-${id}`, noHreflang])),
+    ...Object.fromEntries(["target-error", "target-redirect", "target-noindex", "no-return"].map((id) => [`hreflang-${id}`, hreflangTargets])),
+    "hreflang-missing": !site.hreflang?.sitemapComplete ? "Sitemap coverage was incomplete."
+      : languages.length > 1 ? undefined : "The audited indexable pages declare fewer than two languages.",
     "og-image-relative": ok.some((page) => page.og.image) ? undefined : "No social preview images were declared.",
     "heading-skip": ok.some((page) => page.contentSignals) ? undefined : "Heading levels were not collected.",
     "img-alt-missing": ok.some((page) => page.imgCount > 0) ? undefined : "No images were found.",
@@ -109,7 +118,7 @@ function checkOutcomes({ site, pages }: AuditResult, failed: Set<string>): Check
     });
   };
 
-  const usesPages = /^(title-|description-|canonical-|page-noindex$|noindex-in-sitemap$|viewport-|lang-|og-image-|h1-|heading-|img-|thin-|jsonld-|html-|self-rating$|js-rendered-|nosnippet$|entity-|same-as-|no-(question|answer|author|dates|structured|click)|phone-)/;
+  const usesPages = /^(title-|description-|canonical-|page-noindex$|noindex-in-sitemap$|viewport-|lang-|hreflang-|og-image-|h1-|heading-|img-|thin-|jsonld-|html-|self-rating$|js-rendered-|nosnippet$|entity-|same-as-|no-(question|answer|author|dates|structured|click)|phone-)/;
   for (const rule of Object.keys(ADVICE)) {
     if (rule.startsWith("pagespeed-") || ["ai-bot-blocked", "page-bot-blocked", "user-fetch-restricted", "ai-training-blocked"].includes(rule)) continue;
     add(rule, notes[rule] ?? (usesPages.test(rule) ? noHtml : undefined));

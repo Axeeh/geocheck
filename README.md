@@ -90,7 +90,7 @@ Issues (1 high, 3 medium, 5 low, 1 info)
 | Area | Examples |
 |---|---|
 | **Crawl and index** | HTTPS and redirects, `www` and apex duplicates, robots.txt, sitemap URLs that fail or redirect, `noindex` conflicts |
-| **On-page** | Titles, descriptions, canonicals and their targets, headings, image `alt`, thin pages, broken JSON-LD |
+| **On-page** | Titles, descriptions, canonicals and their targets, `hreflang` language versions, headings, image `alt`, thin pages, broken JSON-LD |
 | **AI readiness** | AI search crawlers that are blocked, text that needs JavaScript, `nosnippet`, entity markup, short quotable answers, dates and authors |
 | **Local** | Clickable phone numbers that match the structured data. Only for sites that declare a local business |
 
@@ -120,15 +120,11 @@ Issues (1 high, 3 medium, 5 low, 1 info)
 - It does not read Search Console, Analytics, business listings or reviews.
 - It does not change your site.
 
-## Roadmap
-
-- [ ] `hreflang` and multi-language checks
+## Contributing
 
 Ideas and bug reports are welcome in the
 [issues](https://github.com/Axeeh/geocheck/issues). Released changes are in the
 [changelog](CHANGELOG.md).
-
-## Contributing
 
 The most useful thing you can send is a page where geocheck got something
 wrong. [CONTRIBUTING.md](CONTRIBUTING.md) covers that, the development setup

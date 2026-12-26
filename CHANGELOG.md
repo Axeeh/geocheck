@@ -14,6 +14,15 @@ All notable changes to this project are documented here. The format follows
   operator publishes no list, or whose list cannot be read, is always "not
   verified". Only the lists are downloaded: nothing from the log is sent. Also
   in the library as `loadIpRanges`.
+- Language version checks. `hreflang` links are read from the page, the HTTP
+  `Link` header and the sitemap, and eleven new rules cover unsupported codes
+  (`en-UK`), incomplete or conflicting URLs, missing self and return links,
+  versions that fail, redirect or have noindex, canonicals that point to
+  another language, a wrong `<html lang>`, and multi-language sites without
+  hreflang. They count in the SEO score, not in the overall score that
+  `--min-score` reads. `hreflang-canonical-conflict` is `high`, so it can fail
+  the default `--fail-on high`, and `--fail-on-new` can report the new rules the
+  first time it compares with an older baseline.
 
 ## [0.4.1] - 2026-12-21
 

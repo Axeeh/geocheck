@@ -44,6 +44,9 @@ export function compareAudits(before: AuditResult, after: AuditResult): AuditCom
       if (after.site.bots.some((b) => b.status === "unknown")) return false;
     }
     if (i.id.startsWith("canonical-target-") && after.issues.some((j) => j.id === "canonical-target-unverified" && j.where === i.where)) return false;
+    // Annotations can come from the sitemap, and return links need the other version to answer.
+    if (i.id.startsWith("hreflang-") && !after.site.hreflang?.sitemapComplete) return false;
+    if (/^hreflang-(?:target-|no-return$)/.test(i.id) && after.site.hreflang?.unverified.includes(i.where ?? "")) return false;
     if (i.id.startsWith("pagespeed-") && after.site.pageSpeed?.performance === undefined) return false;
     if (i.id === "llms-txt-missing" && !llmsMeasured(after.site.llmsTxt)) return false;
     // Phone matching improved over versions: if today's matching finds no mismatch in the

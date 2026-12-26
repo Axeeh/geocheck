@@ -22,7 +22,8 @@ links, it does not repeat option tables or formulas.
 - **Audit core**: `src/fetch.ts` (fetch wrapper, status 0 = no answer, manual
   redirects), `html.ts` (regex HTML reading, `parsePage`, `normPhone`),
   `robots.ts` (REP groups, per-crawler and per-URL verdicts), `sitemap.ts`,
-  `checks.ts` (pure rules), `score.ts` (explainable score), `audit.ts`
+  `hreflang.ts` (language versions: parsing and pure rules), `checks.ts` (pure
+  rules), `score.ts` (explainable score), `audit.ts`
   (`runAudit`, the only orchestrator), `compare.ts` (baselines, comparisons),
   `types.ts`, `index.ts` (public API).
 - **Reports**: `src/report/` (`text.ts`, `markdown.ts`, `html.ts` offline
