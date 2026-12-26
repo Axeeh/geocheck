@@ -40,10 +40,28 @@ describe("published IP ranges", () => {
     expect(() => parseIpRanges(list())).toThrow();
     expect(() => parseIpRanges("null")).toThrow();
   });
+  it("uses both families when a prefix entry lists both", () => {
+    const parsed = parseIpRanges(list({ ipv4Prefix: "192.0.2.0/28", ipv6Prefix: "2001:db8::/32" }));
+    expect(parsed.prefixes).toBe(2);
+    expect(parsed.blocks.check("192.0.2.9", "ipv4")).toBe(true);
+    expect(parsed.blocks.check("2001:db8::9", "ipv6")).toBe(true);
+    expect(() => parseIpRanges(list({ ipv4Prefix: "192.0.2.0/28", ipv6Prefix: "192.0.2.9" }))).toThrow();
+  });
+  it("rejects multiple sources for one agent before fetching", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    await expect(loadIpRanges({ fetch, sources: [
+      { url: GPT, agents: ["GPTBot"] }, { url: BROKEN, agents: ["GPTBot"] },
+    ] })).rejects.toThrow("More than one published IP list configured for GPTBot");
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("only uses addresses that identify the visitor", () => {
     expect(publicAddress("192.0.2.9")?.ip).toBe("192.0.2.9");
     expect(publicAddress("192.0.2.9:443")?.ip).toBe("192.0.2.9");
     expect(publicAddress("::ffff:192.0.2.9")).toEqual({ ip: "192.0.2.9", family: "ipv4" });
+    expect(publicAddress("0:0:0:0:0:ffff:192.0.2.9")).toEqual({ ip: "192.0.2.9", family: "ipv4" });
+    expect(publicAddress("[::ffff:c000:209]:443")).toEqual({ ip: "192.0.2.9", family: "ipv4" });
+    expect(publicAddress("::ffff:c000:200")).toBeNull();
+    expect(publicAddress("::ffff:a00:1")).toBeNull();
     expect(publicAddress("[2001:DB8:1::5]:443")).toEqual({ ip: "2001:db8:1::5", family: "ipv6" });
     for (const unusable of [null, "", "crawler.example", "10.1.2.3", "172.20.0.5", "127.0.0.1", "::1", "fd00::1", "fe80::1%eth0", "192.0.2.0", "2001:db8:1::", "2001:db8:1:0:0:0:0:0", "192.0.2.xxx"]) {
       expect(publicAddress(unusable), String(unusable)).toBeNull();
@@ -56,6 +74,7 @@ describe("published IP ranges", () => {
     expect(r.check("GPTBot", "192.0.2.200")).toBe("outside");
     expect(r.check("GPTBot", "10.0.0.1")).toBe("unverified");
     expect(r.check("ChatGPT-User", "2001:db8:1::5")).toBe("unverified"); // IPv4-only list
+    expect(r.check("ChatGPT-User", "::ffff:c633:6407")).toBe("verified");
     expect(r.check("PerplexityBot", "192.0.2.200")).toBe("unverified"); // unreadable list
     expect(r.check("CCBot", "192.0.2.200")).toBe("unverified"); // 404
     expect(r.check("Bytespider", "192.0.2.200")).toBe("unverified"); // no list

@@ -67,26 +67,33 @@ export function parseIpRanges(json: string): ParsedRanges {
   if (!data || !Array.isArray(data.prefixes) || !data.prefixes.length) throw new Error("no prefixes in the file");
   const blocks = new BlockList();
   const families = new Set<Family>();
+  let prefixes = 0;
   for (const entry of data.prefixes as ({ ipv4Prefix?: unknown; ipv6Prefix?: unknown } | null)[]) {
-    const value = entry?.ipv4Prefix ?? entry?.ipv6Prefix;
-    // Amazon lists single addresses without a length.
-    const m = typeof value === "string" ? /^([^/\s]+)(?:\/(\d{1,3}))?$/.exec(value.trim()) : null;
-    const version = m ? isIP(m[1]) : 0;
-    const max = version === 4 ? 32 : 128;
-    const length = m?.[2] === undefined ? max : Number(m[2]);
-    if (!m || !version || length > max) throw new Error(`unreadable range ${JSON.stringify(value ?? entry)}`);
-    const family: Family = version === 4 ? "ipv4" : "ipv6";
-    blocks.addSubnet(m[1], length, family);
-    families.add(family);
+    if (entry?.ipv4Prefix === undefined && entry?.ipv6Prefix === undefined) throw new Error(`unreadable range ${JSON.stringify(entry)}`);
+    for (const [family, version, max, value] of [
+      ["ipv4", 4, 32, entry.ipv4Prefix], ["ipv6", 6, 128, entry.ipv6Prefix],
+    ] as const) {
+      if (value === undefined) continue;
+      // Amazon lists single addresses without a length.
+      const m = typeof value === "string" ? /^([^/\s]+)(?:\/(\d{1,3}))?$/.exec(value.trim()) : null;
+      const length = m?.[2] === undefined ? max : Number(m[2]);
+      if (!m || isIP(m[1]) !== version || length > max) throw new Error(`unreadable range ${JSON.stringify(value)}`);
+      blocks.addSubnet(m[1], length, family);
+      families.add(family);
+      prefixes++;
+    }
   }
-  return { blocks, families, prefixes: data.prefixes.length, ...(typeof data.creationTime === "string" ? { created: data.creationTime } : {}) };
+  return { blocks, families, prefixes, ...(typeof data.creationTime === "string" ? { created: data.creationTime } : {}) };
 }
 
 const NOT_PUBLIC = new BlockList();
-for (const [net, length] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.168.0.0", 16]] as const) {
+for (const [net, length] of [
+  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16],
+  ["172.16.0.0", 12], ["192.168.0.0", 16], ["224.0.0.0", 4], ["240.0.0.0", 4],
+] as const) {
   NOT_PUBLIC.addSubnet(net, length, "ipv4");
 }
-for (const [net, length] of [["::1", 128], ["fc00::", 7], ["fe80::", 10]] as const) NOT_PUBLIC.addSubnet(net, length, "ipv6");
+for (const [net, length] of [["::1", 128], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]] as const) NOT_PUBLIC.addSubnet(net, length, "ipv6");
 
 /**
  * The visitor's public address, or null when the log does not really have it:
@@ -97,14 +104,21 @@ export function publicAddress(raw: string | null | undefined): { ip: string; fam
   let ip = (raw ?? "").trim();
   // "192.0.2.1:443" and "[2001:db8::1]:443", as some load balancers write them.
   ip = /^\[([^\]]+)\](?::\d+)?$/.exec(ip)?.[1] ?? /^(\d+(?:\.\d+){3}):\d+$/.exec(ip)?.[1] ?? ip;
-  // An IPv4 visitor on a dual-stack socket.
-  ip = /^::ffff:(\d+(?:\.\d+){3})$/i.exec(ip)?.[1] ?? ip;
   const version = isIP(ip);
   if (!version || ip.includes("%")) return null;
-  const family: Family = version === 4 ? "ipv4" : "ipv6";
-  // The URL parser gives the shortest form, so "...:0:0:0:0" becomes "...::".
-  if (version === 6) ip = new URL(`http://[${ip}]/`).hostname.slice(1, -1);
-  if (version === 4 ? ip.endsWith(".0") : ip.endsWith("::")) return null;
+  let family: Family = version === 4 ? "ipv4" : "ipv6";
+  if (version === 6) {
+    // URL normalization compresses IPv6 and represents mapped IPv4 in hex.
+    ip = new URL(`http://[${ip}]/`).hostname.slice(1, -1);
+    const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(ip);
+    if (mapped) {
+      const high = Number.parseInt(mapped[1], 16);
+      const low = Number.parseInt(mapped[2], 16);
+      ip = [high >>> 8, high & 255, low >>> 8, low & 255].join(".");
+      family = "ipv4";
+    }
+  }
+  if (family === "ipv4" ? ip.endsWith(".0") : ip.endsWith("::")) return null;
   return NOT_PUBLIC.check(ip, family) ? null : { ip, family };
 }
 
@@ -117,8 +131,14 @@ export async function loadIpRanges({ fetch, timeoutMs = 15000, sources = IP_RANG
   /** Injected fetch, for tests. */
   fetch?: typeof globalThis.fetch;
   timeoutMs?: number;
+  /** One source per agent, so a verdict never depends on which download completes first. */
   sources?: readonly IpRangeSource[];
 } = {}): Promise<IpRanges> {
+  const configured = new Set<string>();
+  for (const { agents } of sources) for (const agent of agents) {
+    if (configured.has(agent)) throw new Error(`More than one published IP list configured for ${agent}`);
+    configured.add(agent);
+  }
   const http = createFetcher({ userAgent: DEFAULT_USER_AGENT, timeoutMs, fetchImpl: fetch });
   const byAgent = new Map<string, ParsedRanges>();
   const lists = await Promise.all(sources.map(async ({ url, agents }): Promise<IpList> => {

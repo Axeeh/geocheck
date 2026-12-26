@@ -136,7 +136,7 @@ export function parseLogLine(line: string): LogEntry | null {
       status: Number.isInteger(status) && status > 0 ? status : null,
       userAgent: ua,
       referer: typeof referer === "string" && referer !== "-" ? referer : null,
-      ip: typeof ip === "string" ? ip : null,
+      ip: typeof ip === "string" && ip !== "-" ? ip : null,
     };
   }
   const m = COMBINED.exec(text);
@@ -356,7 +356,10 @@ export function formatLogsMarkdown(r: LogReport): string {
   L.push(`| ${r.byKind.search} | ${r.byKind.user} | ${r.byKind.training} | ${r.referrals.reduce((n, x) => n + x.visits, 0)} |`, "");
   const checked = Boolean(r.ipLists);
   L.push("## Agents", "", `| Agent | Operator | Kind | Hits |${checked ? " IP verified | Outside ranges | Not verified |" : ""} Refused | First | Last |`, `|---|---|---|---:|${checked ? "---:|---:|---:|" : ""}---:|---|---|`);
-  for (const a of r.agents) L.push(`| ${a.name} | ${a.operator} | ${KIND_LABEL[a.kind]} | ${a.hits} |${a.ipCheck ? ` ${a.ipCheck.verified} | ${a.ipCheck.outside} | ${a.ipCheck.unverified} |` : ""} ${a.refused} | ${a.firstDay ?? ""} | ${a.lastDay ?? ""} |`);
+  for (const a of r.agents) {
+    const ip = checked ? ` ${a.ipCheck?.verified ?? ""} | ${a.ipCheck?.outside ?? ""} | ${a.ipCheck?.unverified ?? ""} |` : "";
+    L.push(`| ${a.name} | ${a.operator} | ${KIND_LABEL[a.kind]} | ${a.hits} |${ip} ${a.refused} | ${a.firstDay ?? ""} | ${a.lastDay ?? ""} |`);
+  }
   if (r.liveAnswerPages.length) {
     L.push("", "## Pages read during live AI answers", "", "| Page | Hits | Agents |", "|---|---:|---|");
     for (const p of r.liveAnswerPages) L.push(`| \`${p.path}\` | ${p.hits}${p.outside ? ` (${p.outside} outside published ranges)` : ""} | ${p.agents.join(", ")} |`);
