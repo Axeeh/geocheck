@@ -200,6 +200,7 @@ geocheck logs access.log access.log.1.gz
 
 | Option | Default | |
 |---|---|---|
+| `--verify-ips` | off | Check each crawler's IP address against the [ranges its operator publishes](logs-and-analytics.md#check-the-ip-addresses) |
 | `--format <text\|md\|json>` | `text` | Output format |
 | `-o, --output <file>` | | Write the report to a file |
 

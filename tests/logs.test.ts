@@ -42,7 +42,7 @@ describe("AI agent and referrer lists", () => {
 describe("parseLogLine", () => {
   it("reads the combined log format", () => {
     expect(parseLogLine(clf("/menu?x=1", 200, UA.chatgptUser, "https://chatgpt.com/"))).toEqual({
-      day: "2026-12-03", path: "/menu?x=1", status: 200, userAgent: UA.chatgptUser, referer: "https://chatgpt.com/",
+      day: "2026-12-03", path: "/menu?x=1", status: 200, userAgent: UA.chatgptUser, referer: "https://chatgpt.com/", ip: "203.0.113.9",
     });
   });
   it("reads JSON lines with Cloudflare-style and nested field names", () => {

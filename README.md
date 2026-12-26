@@ -120,15 +120,11 @@ Issues (1 high, 3 medium, 5 low, 1 info)
 - It does not read Search Console, Analytics, business listings or reviews.
 - It does not change your site.
 
-## Roadmap
-
-- [ ] Check AI crawler IP addresses against the ranges their operators publish
+## Contributing
 
 Ideas and bug reports are welcome in the
 [issues](https://github.com/Axeeh/geocheck/issues). Released changes are in the
 [changelog](CHANGELOG.md).
-
-## Contributing
 
 The most useful thing you can send is a page where geocheck got something
 wrong. [CONTRIBUTING.md](CONTRIBUTING.md) covers that, the development setup

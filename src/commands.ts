@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { AI_REFERRERS, ga4SourceRegex } from "./ai-agents.js";
 import { readVisibilityReport } from "./dashboard/visibility-view.js";
 import { analyzeLogFiles, formatLogsMarkdown, formatLogsText } from "./logs.js";
+import { loadIpRanges } from "./ip-ranges.js";
 import { compareVisibility } from "./visibility/analyze.js";
 import { API_ENGINE_IDS, CLI_ENGINE_IDS, computePanelHash, ENGINE_IDS, EXAMPLE_CONFIG, readVisibilityConfig } from "./visibility/config.js";
 import { ENGINES, engineKey, resolveLocationMode } from "./visibility/engines.js";
@@ -533,6 +534,9 @@ from AI assistants. Reads the combined log format and JSON lines (Cloudflare,
 Vercel, Netlify log drains, nginx JSON...). Files may be .gz; "-" reads stdin.
 
 Options
+  --verify-ips              Check each crawler's IP address against the ranges its
+                            operator publishes (downloads the lists; nothing from
+                            your log is sent)
   --format <text|md|json>   Output format (default: text)
   -o, --output <file>       Write the report to a file
 `;
@@ -546,6 +550,7 @@ export async function logsCommand(argv: string[]): Promise<number> {
       options: {
         format: { type: "string", default: "text" },
         output: { type: "string", short: "o" },
+        "verify-ips": { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
       },
     }));
@@ -557,7 +562,7 @@ export async function logsCommand(argv: string[]): Promise<number> {
   } catch (e) {
     return usage((e as Error).message, "logs");
   }
-  const report = await analyzeLogFiles(positionals);
+  const report = await analyzeLogFiles(positionals, process.stdin, v["verify-ips"] ? { ipRanges: await loadIpRanges() } : {});
   const text = v.format === "json" ? JSON.stringify(report, null, 2) : v.format === "md" ? formatLogsMarkdown(report) : formatLogsText(report);
   emit(text, v.output, `${report.lines} requests: ${report.byKind.search} AI search, ${report.byKind.user} live-answer fetches, ${report.referrals.reduce((n, r) => n + r.visits, 0)} visits from AI assistants.`);
   return EXIT.ok;

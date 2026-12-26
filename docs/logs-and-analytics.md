@@ -16,8 +16,8 @@ cat cloudflare-*.json | geocheck logs - --format md -o ai-traffic.md
 - JSON lines with a user agent and a path field, such as Cloudflare Logpush,
   Vercel and Netlify log drains, or nginx JSON logs.
 
-Files can be plain or `.gz`, and `-` reads standard input. Nothing is sent
-anywhere.
+Files can be plain or `.gz`, and `-` reads standard input. Nothing from your
+logs is sent anywhere.
 
 The report separates what each visit means:
 
@@ -29,8 +29,53 @@ The report separates what each visit means:
 | **Refused requests** | Any of the above that got a 401, 403 or 429 | A firewall, bot protection or rate limit is turning them away, whatever robots.txt says |
 | **Visits from AI assistants** | People arriving from ChatGPT, Perplexity, Gemini, Copilot, Claude and others | Real visitors, with the pages they land on. Recognized by referrer, or by the `utm_source=chatgpt.com` that ChatGPT adds to its links |
 
+### Check the IP addresses
+
 A user agent is a claim, not an identity: anyone can send a request that says
-"GPTBot".
+"GPTBot". Most operators publish the addresses their crawlers use, so the claim
+can be checked:
+
+```bash
+geocheck logs access.log --verify-ips
+```
+
+geocheck downloads the lists below and compares them with the addresses in your
+log on your machine. Each request gets one of three answers:
+
+| Answer | Meaning |
+|---|---|
+| **Verified** | The address is in the ranges the operator publishes for that crawler |
+| **Outside published ranges** | The list was read and the address is not in it. Usually someone else is using the name |
+| **Not verified** | The check could not be made. It says nothing about who it was |
+
+A request is "not verified" when the operator publishes no list, the list could
+not be read, or the log has no usable address: missing, private, masked for
+privacy (ending in `.0` or `::`), or of an IP version the list does not cover.
+
+| Crawler | List | Documented by |
+|---|---|---|
+| OAI-SearchBot, ChatGPT-User, GPTBot | [searchbot.json](https://openai.com/searchbot.json), [chatgpt-user.json](https://openai.com/chatgpt-user.json), [gptbot.json](https://openai.com/gptbot.json) | [OpenAI](https://developers.openai.com/api/docs/bots) |
+| PerplexityBot, Perplexity-User | [perplexitybot.json](https://www.perplexity.ai/perplexitybot.json), [perplexity-user.json](https://www.perplexity.ai/perplexity-user.json) | [Perplexity](https://docs.perplexity.ai/docs/resources/perplexity-crawlers) |
+| Claude-SearchBot, Claude-User, ClaudeBot | [bots.json](https://claude.com/crawling/bots.json) | [Anthropic](https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler) |
+| MistralAI-User | [mistralai-user-ips.json](https://mistral.ai/mistralai-user-ips.json) | [Mistral](https://docs.mistral.ai/robots) |
+| DuckAssistBot | [duckassistbot.json](https://duckduckgo.com/duckassistbot.json) | [DuckDuckGo](https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot) |
+| CCBot | [ccbot.json](https://index.commoncrawl.org/ccbot.json) | [Common Crawl](https://commoncrawl.org/ccbot) |
+| Amazonbot | [amazonbot-ip-addresses.json](https://amzndevresources.com/amazonbot/amazonbot-ip-addresses.json) | [Amazon](https://developer.amazon.com/amazonbot) |
+| Applebot | [applebot.json](https://search.developer.apple.com/applebot.json) | [Apple](https://support.apple.com/en-us/119829) |
+| Googlebot | [common-crawlers.json](https://developers.google.com/static/crawling/ipranges/common-crawlers.json) | [Google](https://developers.google.com/crawling/docs/crawlers-fetchers/verify-google-requests) |
+| bingbot | [bingbot.json](https://www.bing.com/toolbox/bingbot.json) | The file itself, on bing.com |
+
+Always "not verified", because we found no list published by the operator:
+meta-externalagent and meta-externalfetcher
+([Meta's crawler page](https://developers.facebook.com/documentation/sharing/webmasters/web-crawlers)
+links none), Bytespider, cohere-ai and anthropic-ai.
+
+Two things can put a real crawler outside the ranges:
+
+- **A CDN or proxy in front of your server.** If the log holds its address
+  instead of the visitor's, nothing matches. Log the real client address first,
+  for example with nginx's `real_ip` module.
+- **An old log.** The lists are today's, and operators change them.
 
 ## Google Analytics 4
 

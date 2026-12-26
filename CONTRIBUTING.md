@@ -49,7 +49,7 @@ on Node.js 20, 22 and 24.
 | `src/advice.ts` | The reason and the fix for each rule, in English and Italian |
 | `src/report/` | Text, Markdown and HTML reports |
 | `src/visibility/` | AI visibility: engines, matching, statistics, labels |
-| `src/logs.ts`, `src/ai-agents.ts` | Server logs, AI crawlers and referrers |
+| `src/logs.ts`, `src/ai-agents.ts`, `src/ip-ranges.ts` | Server logs, AI crawlers, their published IP ranges, and referrers |
 | `src/dashboard/`, `src/server.ts`, `web/` | The dashboard. `web/` is plain HTML, CSS and JavaScript with no build step |
 | `src/cli.ts`, `src/commands.ts` | The command line |
 
