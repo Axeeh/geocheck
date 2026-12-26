@@ -63,6 +63,17 @@ An id that ends in `:<bot>` fires once per crawler, for example
 | `canonical-invalid` | high | page | Canonical is not a valid HTTP(S) URL. |
 | `viewport-missing` | high | page | No meta viewport. Check the layout on a phone before calling it broken. |
 | `lang-missing` | low | page | No `lang` on `<html>`. |
+| `hreflang-canonical-conflict` | high | page | The page is listed as one language version, but its canonical selects another: it asks to be dropped in favour of a translation. |
+| `hreflang-invalid-code` | medium | page | An unsupported language, script, region or separator, such as `zh-Hnat`, `en-UK`, `es-419` or `en_US`. |
+| `hreflang-invalid-url` | medium | page | The link is empty, relative or not HTTP(S). Google asks for full URLs. |
+| `hreflang-conflict` | medium | page | One hreflang value points to several URLs. |
+| `hreflang-self-missing` | medium | page | The annotations do not include the page itself, or its canonical address. |
+| `hreflang-no-return` | medium | page | A language version that was read does not link back, so Google may ignore the pair. |
+| `hreflang-target-error` | medium | page | A language version answers something other than 200. |
+| `hreflang-target-noindex` | medium | page | A language version has noindex. |
+| `hreflang-target-redirect` | low | page | A language version redirects. `x-default` may: Google suggests it for home pages that redirect by language. |
+| `hreflang-lang-mismatch` | low | page | The page's own hreflang value and its `<html lang>` name different languages. |
+| `hreflang-missing` | low | site | Audited pages declare two or more languages in `<html lang>` and none has hreflang. Fine if they are not translations of each other. |
 | `og-image-missing` / `og-image-relative` | low | page | Shared links get no preview, or a broken one. |
 | `h1-missing` / `h1-multiple` | medium / low | page | No H1, or several. |
 | `heading-skip` | low | page | A heading opens a subsection more than one level deeper than the preceding heading, for example H2 to H4. |
@@ -98,6 +109,21 @@ An id that ends in `:<bot>` fires once per crawler, for example
 |---|---|---|---|
 | `phone-mismatch` | medium | site | The JSON-LD phone differs from the clickable ones. Numbers are compared as lines: digits of any script are read, a label, an extension (`ext. 12`, `x12`) and `tel:` URI parameters (`;ext=`) are left out, a local number keeps its `;phone-context=`, a vanity ending in capitals (`1-800-FLOWERS`) is read on the keypad, `00` counts as `+`, and `(0)` right after the calling code (`+44 (0)20`) is dropped where the country does not dial it from abroad. Any other `0` is a digit: `+44 020 ...` is not `+44 20 ...`. A national number written without a country code matches its international form on the site (`020 7946 0000` and `+44 20 7946 0000`). `--phone-prefix` also turns national numbers into international ones in the report. |
 | `no-click-to-call` | medium | site | No `tel:` or WhatsApp link on the audited pages. Applies only to sites detected as a local business via JSON-LD (`site.nap.localBusiness`): a schema.org LocalBusiness type or subtype, or an organization with a postal `address` plus `telephone` or opening hours. A web shop (`OnlineStore`, `OnlineBusiness`) counts only with that address, even when it also names a store subtype. |
+
+## Language versions
+
+`hreflang` annotations are read from the page `<head>`, the HTTP `Link` header
+and the sitemap, which Google treats as equivalent. Pages with noindex are
+skipped.
+
+Return links need the other page too. geocheck uses the pages it already
+audited and fetches up to 30 more language versions on the same origin, leaving
+out those robots.txt disallows for Googlebot. Versions on another domain, over
+the limit, or that do not answer are not measured: they never produce a finding.
+On a dev server, links to the public site are checked on the local copy.
+
+`hreflang-missing` is reported only when every sitemap found could be read,
+because the annotations may be there.
 
 ## Bot protection
 
@@ -138,6 +164,7 @@ can.
 
 ## Sources
 
+- [Google: localized versions of your pages](https://developers.google.com/search/docs/specialty/international/localized-versions)
 - [Google: robots.txt specification](https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec)
 - [RFC 9309: Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309.html)
 - [OpenAI: crawlers and their purposes](https://developers.openai.com/api/docs/bots)

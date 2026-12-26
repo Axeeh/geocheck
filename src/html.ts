@@ -2,6 +2,7 @@
  * Regex-based HTML reading. No DOM, no dependencies: it only needs to be good
  * enough to measure the head, the headings, the text volume and a few links.
  */
+import { hreflangFromHead } from "./hreflang.js";
 import type { JsonLdItem, PageData } from "./types.js";
 
 const NAMED: Record<string, string> = {
@@ -394,6 +395,7 @@ export function parsePage(url: string, html: string, { origin, phonePrefix }: { 
     lang,
     icon,
     hreflang,
+    alternates: hreflangFromHead(head),
     og: { title: meta("og:title"), description: meta("og:description"), url: meta("og:url"), image: meta("og:image") },
     twitterCard: meta("twitter:card"),
     h1: headings.filter((h) => h.level === 1).map((h) => h.text),

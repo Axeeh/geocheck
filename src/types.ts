@@ -58,6 +58,13 @@ export interface JsonLdItem {
   error?: string;
 }
 
+/** One declared language version. The href is kept as written. */
+export interface HreflangLink {
+  hreflang: string;
+  href: string;
+  source: "html" | "header" | "sitemap";
+}
+
 export interface PageData {
   title: string | null;
   titleLen: number;
@@ -69,6 +76,8 @@ export interface PageData {
   lang: string | null;
   icon: boolean;
   hreflang: string[];
+  /** hreflang annotations from the head, the Link header and the sitemap. Older JSON reports omit them. */
+  alternates?: HreflangLink[];
   og: { title: string | null; description: string | null; url: string | null; image: string | null };
   twitterCard: string | null;
   h1: string[];
@@ -146,6 +155,8 @@ export interface SiteData {
     /** Sampled URLs skipped because they declare an already audited page as canonical. */
     consolidated?: number };
   canonicalTargets?: CanonicalTarget[];
+  /** Language versions: pages with annotations, targets checked, paths with unverified versions, and sitemap coverage. */
+  hreflang?: { annotated: number; checked: number; unverified: string[]; sitemapComplete: boolean };
   nap: { phonesInLinks: string[]; phonesInJsonLd: string[]; emails: string[]; whatsapp: boolean; localBusiness?: boolean };
   geo: { questionHeadings: number; answerBlocks: number; nearAnswerBlocks: number; blocksMeasured: number };
   pageSpeed?: PageSpeed;

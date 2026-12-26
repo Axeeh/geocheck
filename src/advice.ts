@@ -145,6 +145,50 @@ export const ADVICE: Readonly<Record<string, Advice>> = {
     ["A phone browser may render the page at desktop width and shrink it.", "Il browser del telefono può ridurre una pagina pensata per uno schermo grande."],
     ["Add the viewport setting and check the page on a phone.", "Aggiungi l'impostazione e controlla la pagina su un telefono."],
     snippet("html", '<meta name="viewport" content="width=device-width, initial-scale=1">')),
+  "hreflang-canonical-conflict": advice(
+    ["Canonical points to another language", "Il canonical porta a un'altra lingua"], ["Canonicals stay within each language", "I canonical restano nella stessa lingua"],
+    ["The canonical link says this translation is a copy of another language, so search engines may leave it out.", "Il link canonical dice che questa traduzione è la copia di un'altra lingua, quindi i motori di ricerca potrebbero escluderla."],
+    ["Point each language version's canonical at itself and keep the other languages in the hreflang links.", "Fai puntare il canonical di ogni versione a se stessa e lascia le altre lingue nei link hreflang."], { learnMore: "https://developers.google.com/search/docs/specialty/international/localized-versions" }),
+  "hreflang-invalid-code": advice(
+    ["Unsupported language code", "Codice lingua non supportato"], ["Language codes are valid", "I codici lingua sono validi"],
+    ["Google ignores language or country codes outside the ISO lists, such as en-UK.", "Google ignora i codici di lingua o Paese fuori dagli elenchi ISO, per esempio en-UK."],
+    ["Use a two-letter language code, optionally followed by a two-letter country code, or x-default.", "Usa un codice lingua di due lettere, seguito se serve dal codice Paese di due lettere, oppure x-default."], { ...snippet("html", '<link rel="alternate" hreflang="en-GB" href="https://example.com/uk/">'), learnMore: "https://developers.google.com/search/docs/specialty/international/localized-versions" }),
+  "hreflang-invalid-url": advice(
+    ["Incomplete language link", "Link a un'altra lingua incompleto"], ["Language links use full addresses", "I link alle altre lingue usano indirizzi completi"],
+    ["Google asks for complete addresses in hreflang links, including https.", "Google chiede indirizzi completi nei link hreflang, https compreso."],
+    ["Write the whole address, starting with https://.", "Scrivi l'indirizzo intero, a partire da https://."], { learnMore: "https://developers.google.com/search/docs/specialty/international/localized-versions" }),
+  "hreflang-conflict": advice(
+    ["One language, several addresses", "Una lingua, più indirizzi"], ["One address per language", "Un solo indirizzo per lingua"],
+    ["Two addresses for the same language leave search engines to guess which page to show.", "Con due indirizzi per la stessa lingua i motori di ricerca devono indovinare quale pagina mostrare."],
+    ["Keep one address for each hreflang value, and check that the head, the sitemap and the HTTP headers agree.", "Lascia un solo indirizzo per ogni valore hreflang e controlla che pagina, sitemap e intestazioni HTTP dicano la stessa cosa."], { learnMore: "https://developers.google.com/search/docs/specialty/international/localized-versions" }),
+  "hreflang-self-missing": advice(
+    ["Page missing from its own language list", "La pagina manca dal suo elenco di lingue"], ["Pages list themselves among the languages", "Le pagine compaiono nel proprio elenco di lingue"],
+    ["Google asks every version to list itself along with the others.", "Google chiede che ogni versione elenchi anche se stessa insieme alle altre."],
+    ["Add an hreflang link to the page's own address, and use the same list on every version.", "Aggiungi un link hreflang all'indirizzo della pagina stessa e usa lo stesso elenco in tutte le versioni."], { learnMore: "https://developers.google.com/search/docs/specialty/international/localized-versions" }),
+  "hreflang-no-return": advice(
+    ["Language version without a link back", "Versione in un'altra lingua senza link di ritorno"], ["Checked language versions link back", "Le versioni in altre lingue controllate rimandano indietro"],
+    ["When two versions do not point to each other, Google ignores the link between them.", "Se due versioni non rimandano l'una all'altra, Google ignora il collegamento."],
+    ["Add this page to the hreflang links of the versions listed.", "Aggiungi questa pagina ai link hreflang delle versioni indicate."], { effort: "medium", learnMore: "https://developers.google.com/search/docs/specialty/international/localized-versions" }),
+  "hreflang-target-error": advice(
+    ["Language link to a broken page", "Link a una versione che non si apre"], ["Checked language versions open", "Le versioni in altre lingue controllate si aprono"],
+    ["Search engines cannot offer a version that does not open.", "I motori di ricerca non possono proporre una versione che non si apre."],
+    ["Restore the page or remove its hreflang link from every version.", "Ripristina la pagina o togli il suo link hreflang da tutte le versioni."], { learnMore: "https://developers.google.com/search/docs/specialty/international/localized-versions" }),
+  "hreflang-target-noindex": advice(
+    ["Language version excluded from search", "Versione in un'altra lingua esclusa dalla ricerca"], ["Checked language versions can be indexed", "Le versioni in altre lingue controllate sono indicizzabili"],
+    ["The page is offered as a language version but asks search engines to leave it out.", "La pagina è proposta come versione in un'altra lingua, ma chiede ai motori di ricerca di escluderla."],
+    ["Remove noindex if the version should be found, otherwise remove its hreflang link.", "Togli noindex se la versione deve comparire, altrimenti togli il suo link hreflang."], { learnMore: "https://developers.google.com/search/docs/specialty/international/localized-versions" }),
+  "hreflang-target-redirect": advice(
+    ["Language link that redirects", "Link a un'altra lingua che reindirizza"], ["Language links go directly to the page", "I link alle altre lingue portano direttamente alla pagina"],
+    ["Language links are clearer when they point at the final address.", "I link alle altre lingue sono più chiari se puntano all'indirizzo definitivo."],
+    ["Replace the link with the final address.", "Sostituisci il link con l'indirizzo definitivo."], { learnMore: "https://developers.google.com/search/docs/specialty/international/localized-versions" }),
+  "hreflang-lang-mismatch": advice(
+    ["Two different languages declared", "Due lingue diverse dichiarate"], ["Declared languages agree", "Le lingue dichiarate coincidono"],
+    ["A wrong lang makes screen readers mispronounce the text, and often comes from a template copied between languages.", "Un lang sbagliato fa pronunciare male il testo ai lettori di schermo e spesso viene da un modello copiato tra le lingue."],
+    ["Set lang on the html element, or the hreflang value, to the language of the text.", "Correggi lang nell'elemento html, o il valore hreflang, con la lingua del testo."], { learnMore: "https://developers.google.com/search/docs/specialty/international/localized-versions" }),
+  "hreflang-missing": advice(
+    ["Languages not linked to each other", "Lingue non collegate tra loro"], ["Language versions are declared", "Le versioni in altre lingue sono dichiarate"],
+    ["If the pages are translations, hreflang helps Google show each person the right language.", "Se le pagine sono traduzioni, hreflang aiuta Google a mostrare a ognuno la lingua giusta."],
+    ["Add hreflang links between translations of the same page. Ignore this if the pages are not translations.", "Aggiungi i link hreflang tra le traduzioni della stessa pagina. Se le pagine non sono traduzioni, ignora questo punto."], { effort: "medium", learnMore: "https://developers.google.com/search/docs/specialty/international/localized-versions" }),
   "lang-missing": advice(
     ["Page language not declared", "Lingua della pagina non dichiarata"], ["Page language declared", "Lingua della pagina dichiarata"],
     ["A language declaration helps screen readers pronounce the page correctly.", "Indicare la lingua aiuta i lettori di schermo a pronunciare il testo correttamente."],

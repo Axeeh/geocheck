@@ -102,6 +102,11 @@ neither. [Checks](checks.md) explains what each rule means.
 | `canonical-target-redirect` | Crawl 8 | |
 | `viewport-missing` | Technical 23 | |
 | `lang-missing` | On-page 3 | |
+| `hreflang-canonical-conflict` | Crawl 16 | |
+| `hreflang-invalid-code`, `hreflang-invalid-url`, `hreflang-conflict` | On-page 6 | |
+| `hreflang-no-return`, `hreflang-target-error`, `hreflang-target-noindex` | On-page 6 | |
+| `hreflang-self-missing` | On-page 5 | |
+| `hreflang-target-redirect`, `hreflang-lang-mismatch`, `hreflang-missing` | On-page 3 | |
 | `og-image-missing`, `og-image-relative` | On-page 2 | |
 | `h1-missing` | On-page 10 | |
 | `h1-multiple` | On-page 3 | |
@@ -160,6 +165,6 @@ Local need at least one page, and Local also needs a site that declares a local
 business. AI readiness is out when no page was read and neither robots.txt nor
 llms.txt could be. Behind bot protection, llms.txt alone is not enough.
 
-Five rules added after version 0.1.0 do not count here, so that existing
+Some rules added after version 0.1.0 do not count here, so that existing
 `--min-score` thresholds keep their meaning: `nosnippet`, `same-as-missing`,
-`no-dates`, `no-author` and `heading-skip`. They do count in SEO and GEO.
+`no-dates`, `no-author`, `heading-skip` and every `hreflang-` rule. They do count in SEO and GEO.
